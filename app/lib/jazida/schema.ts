@@ -1,5 +1,6 @@
 import { z, msgTipo } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
+import type { Cancelamento } from "@/lib/cancelamento/schema";
 
 /**
  * Schema Zod de Jazidas/Pedreiras (Fase 5, plano dos 5 módulos).
@@ -212,7 +213,7 @@ export interface JazidaListRow {
   ativo: boolean;
 }
 
-export interface JazidaDetalheRow extends JazidaListRow {
+export interface JazidaDetalheRow extends JazidaListRow, Cancelamento {
   variacoes: string | null;
   rodovia: string | null;
   sentido: string | null;

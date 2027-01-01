@@ -3564,7 +3564,9 @@ begin
   insert into public.rap_ajuste_estoque (tenant_id, obra_id, usina_id, quantidade_m3, motivo)
   values ('00000000-0000-0000-0000-0000000000a1'::uuid, '00000000-0000-0000-0000-00000000a100'::uuid, v_usina_id, 3, 'Inventário RLS teste C112');
 
-  select saldo_m3 into v_saldo from public.vw_estoque_rap_saldo where usina_id = v_usina_id;
+  -- desde a 0265 o saldo é em toneladas: volume x densidade do fresado solto
+  select saldo_t / (select r.valor_t_m3 from public.densidade_referencia r join public.material_petreo_padrao m on m.id = r.material_id where m.codigo = 'RECICLADO-RAP' and r.estado = 'solto')
+    into v_saldo from public.vw_estoque_rap_saldo where usina_id = v_usina_id;
   if v_saldo = 15 then
     insert into _test_results values ('C112_vw_rap_saldo_dono_ve_correto', 'PASS', 'tenant A vê saldo correto (15 = 12 transferência + 3 ajuste)')
       on conflict (caso) do update set status='PASS', detalhe=excluded.detalhe;
@@ -35635,6 +35637,192 @@ begin
     and marca = 'ensaiotrue' and fora = '0' and escreve = 'E:42501';
   perform pg_temp.tp_res('C1625_0263_recebido_depois_da_parada', coalesce(ok, false), format('recusas=%s · aceitas=%s · marcas=%s · lida=%s · outro cliente=%s · apagar=%s · parada mantida=%s/%s limpa=%s', recusas, aceitas, n, marca, fora, escreve, v_mantida = v_parada, v_forjada = v_parada, v_limpa is null));
 exception when others then perform pg_temp.tp_res('C1625_0263_recebido_depois_da_parada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0265 e 0266: densidades por etapa, fresado em toneladas e cancelamento com motivo. Casos C1626 a C1634.
+-- Cenário (fictício): usina 265a na obra a100, pilha 2651 sem usina, pilha 2652 na usina 265a. Papéis pela letra, como na 0249.
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+insert into public.usina (id, tenant_id, nome, codigo) values ('00000000-0000-0000-0000-00000026500a', '00000000-0000-0000-0000-0000000000a1', 'Usina 265', 'U265');
+insert into public.usina_obra (tenant_id, usina_id, obra_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000026500a', '00000000-0000-0000-0000-00000000a100');
+insert into public.estoque_pilha (id, tenant_id, obra_id, nome, usina_id) values
+  ('00000000-0000-0000-0000-000000265001', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'Pilha 265 pátio', null),
+  ('00000000-0000-0000-0000-000000265002', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'Pilha 265 usina', '00000000-0000-0000-0000-00000026500a');
+-- Monta o insert de fresagem; p_destino: a coluna e o id.
+create function pg_temp.q_fres(p_id text, p_medida text, p_volume numeric, p_massa numeric, p_patio text, p_usina text, p_data text default '2026-12-10') returns text language sql as $$
+  select format($q$with x as (insert into public.fresagem_registro (id, tenant_id, obra_id, trecho_id, empreiteira_id, equipamento_id, patio_id, usina_id, data, medida, volume_m3, massa_t, largura_m, placa_caminhao, criado_por)
+    select %L, f.tenant_id, f.obra_id, f.trecho_id, f.empreiteira_id, f.equipamento_id, %L, %L, %L, %L, %L, %L, 2, 'RLS2650', auth.uid()
+      from public.fresagem_registro f where f.placa_caminhao = 'RLS1C69' order by f.criado_em limit 1 returning 1) select count(*)::text from x$q$,
+    '00000000-0000-0000-0000-00000026' || p_id, p_patio, p_usina, p_data, p_medida, p_volume, p_massa) $$;
+create function pg_temp.q_dens(p_id text, p_estado text, p_valor numeric, p_data text) returns text language sql as $$
+  select format($q$with x as (insert into public.densidade_obra (id, tenant_id, obra_id, material_id, estado, valor_t_m3, data, metodo, criado_por)
+    select %L, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', m.id, %L, %L, %L, 'Caminhão pesado e medido', auth.uid()
+      from public.material_petreo_padrao m where m.codigo = 'RECICLADO-RAP' returning 1) select count(*)::text from x$q$,
+    '00000000-0000-0000-0000-00000026' || p_id, p_estado, p_valor, p_data) $$;
+create function pg_temp.q_cancela(p_tabela text, p_id text, p_motivo text default 'Lançado em duplicidade') returns text language sql as $$
+  select format('select public.cancelar_registro(%L, %L, %L)::text', p_tabela, '00000000-0000-0000-0000-00000026' || p_id, p_motivo) $$;
+
+-- C1626 — referência da literatura: todo material ativo tem valor dos quatro estados ou diz que falta; o fresado tem solto e natural; só se lê.
+do $$
+declare n int; rap text; papeis text; lab text; escreve text; anonimo boolean; fora int; ok boolean;
+begin
+  select count(*) into n from public.densidade_referencia;
+  select string_agg(r.estado, ' ' order by r.estado) into rap from public.densidade_referencia r join public.material_petreo_padrao m on m.id = r.material_id where m.codigo = 'RECICLADO-RAP';
+  select count(*) into fora from public.densidade_referencia where valor_t_m3 not between 0.8 and 3.5 or (fonte is not null and btrim(fonte) = '');
+  papeis := pg_temp.lg_multi('G O F P R A B', 'select (count(*) > 0)::text from public.densidade_referencia');
+  lab := pg_temp.lg_val('L', 'select count(*)::text from public.densidade_referencia');
+  escreve := concat_ws(' ', pg_temp.lg_val('A', 'with x as (update public.densidade_referencia set valor_t_m3 = 1 returning 1) select count(*)::text from x'),
+    pg_temp.lg_val('A', 'with x as (delete from public.densidade_referencia returning 1) select count(*)::text from x'));
+  anonimo := has_table_privilege('anon', 'public.densidade_referencia', 'select') or has_table_privilege('anon', 'public.densidade_obra', 'select') or has_table_privilege('anon', 'public.vw_rap_massa', 'select');
+  ok := n > 0 and rap like '%natural%' and rap like '%solto%' and fora = 0 and papeis = 'true true true true true true true' and lab = '0' and escreve = 'E:42501 E:42501' and not anonimo;
+  perform pg_temp.tp_res('C1626_0265_densidade_da_literatura_so_leitura', coalesce(ok, false), format('linhas=%s · rap=%s · fora da faixa=%s · leem=%s · laboratório=%s · gravar=%s · anônimo=%s', n, rap, fora, papeis, lab, escreve, anonimo));
+exception when others then perform pg_temp.tp_res('C1626_0265_densidade_da_literatura_so_leitura', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1627 — densidade de campo: gestor da obra e administrador lançam; os outros papéis, não; ninguém edita nem apaga; outro cliente e o laboratório não leem.
+do $$
+declare sim text; nao text; muda text; le text; quem text; ok boolean;
+begin
+  nao := concat_ws(' ', pg_temp.lg_val('O', pg_temp.q_dens('65a0', 'solto', 1.5, '2026-12-01')), pg_temp.lg_val('F', pg_temp.q_dens('65a0', 'solto', 1.5, '2026-12-01')),
+    pg_temp.lg_val('P', pg_temp.q_dens('65a0', 'solto', 1.5, '2026-12-01')), pg_temp.lg_val('R', pg_temp.q_dens('65a0', 'solto', 1.5, '2026-12-01')), pg_temp.lg_val('B', pg_temp.q_dens('65a0', 'solto', 1.5, '2026-12-01')));
+  sim := concat_ws(' ', pg_temp.lg_val('G', pg_temp.q_dens('65a1', 'solto', 1.5, '2026-12-05')), pg_temp.lg_val('A', pg_temp.q_dens('65a2', 'solto', 1.6, '2026-12-15')));
+  muda := concat_ws(' ', pg_temp.lg_val('A', 'with x as (update public.densidade_obra set valor_t_m3 = 2 returning 1) select count(*)::text from x'),
+    pg_temp.lg_val('A', 'with x as (delete from public.densidade_obra returning 1) select count(*)::text from x'));
+  le := concat_ws(' ', pg_temp.lg_val('O', 'select count(*)::text from public.densidade_obra'), pg_temp.lg_val('B', 'select count(*)::text from public.densidade_obra'), pg_temp.lg_val('L', 'select count(*)::text from public.densidade_obra'));
+  select count(*)::text into quem from public.auditoria where entidade_tipo = 'densidade_obra' and acao = 'INSERT';
+  ok := nao = 'E:42501 E:42501 E:42501 E:42501 E:42501' and sim = '1 1' and muda = 'E:42501 E:42501' and le = '2 0 0' and quem = '2';
+  perform pg_temp.tp_res('C1627_0265_densidade_de_campo_quem_lanca', coalesce(ok, false), format('recusados=%s · aceitos=%s · mudar=%s · leem=%s · trilha=%s', nao, sim, muda, le, quem));
+exception when others then perform pg_temp.tp_res('C1627_0265_densidade_de_campo_quem_lanca', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1628 — qual densidade vale: a medição em vigor na data; antes da primeira medição, a primeira; sem medição, a literatura; cancelada não conta.
+do $$
+declare v text; lit text; cancela text; depois text; ok boolean;
+  q constant text := $q$select string_agg(x.valor_t_m3::float8 || '/' || x.origem, ' ' order by d) from unnest(array['2026-12-01', '2026-12-10', '2026-12-20']::date[]) d,
+    lateral public.densidade_em_vigor('00000000-0000-0000-0000-00000000a100', 'RECICLADO-RAP', 'solto', d) x$q$;
+begin
+  v := pg_temp.lg_val('O', q);
+  lit := pg_temp.lg_val('O', $q$select origem from public.densidade_em_vigor('00000000-0000-0000-0000-00000000a100', 'RECICLADO-RAP', 'natural', '2026-12-10')$q$);
+  cancela := pg_temp.lg_r('G', pg_temp.q_cancela('densidade_obra', '65a2', 'Caminhão pesado errado'));
+  depois := pg_temp.lg_val('O', q);
+  ok := v = '1.5/campo 1.5/campo 1.6/campo' and lit = 'literatura' and cancela = 'ok' and depois = '1.5/campo 1.5/campo 1.5/campo';
+  perform pg_temp.tp_res('C1628_0265_densidade_em_vigor', coalesce(ok, false), format('três datas=%s · sem medição=%s · cancelar=%s · depois=%s', v, lit, cancela, depois));
+exception when others then perform pg_temp.tp_res('C1628_0265_densidade_em_vigor', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1629 — três medidas: peso vai direto, volume solto e cortado usam a densidade do estado certo; quantidade que não combina com a medida é recusada.
+do $$
+declare boas text; ruins text; massas text; nat numeric; ok boolean;
+  u constant text := '00000000-0000-0000-0000-00000026500a';
+begin
+  ruins := concat_ws(' ', pg_temp.lg_val('O', pg_temp.q_fres('65b0', 'peso', 10, null, null, u)), pg_temp.lg_val('O', pg_temp.q_fres('65b0', 'peso', 10, 12, null, u)),
+    pg_temp.lg_val('O', pg_temp.q_fres('65b0', 'volume_solto', null, 12, null, u)), pg_temp.lg_val('O', pg_temp.q_fres('65b0', 'volume_cortado', null, null, null, u)),
+    pg_temp.lg_val('O', pg_temp.q_fres('65b0', 'peso', null, -1, null, u)), pg_temp.lg_val('O', pg_temp.q_fres('65b0', 'olho', 10, null, null, u)));
+  boas := concat_ws(' ', pg_temp.lg_val('O', pg_temp.q_fres('65b1', 'peso', null, 20, null, u)), pg_temp.lg_val('O', pg_temp.q_fres('65b2', 'volume_solto', 10, null, null, u)),
+    pg_temp.lg_val('O', pg_temp.q_fres('65b3', 'volume_cortado', 10, null, '00000000-0000-0000-0000-000000265002', null)));
+  select r.valor_t_m3 into nat from public.densidade_referencia r join public.material_petreo_padrao m on m.id = r.material_id where m.codigo = 'RECICLADO-RAP' and r.estado = 'natural';
+  massas := pg_temp.lg_val('O', $q$select string_agg(massa_t::float8 || '/' || origem, ' ' order by id) from public.vw_rap_massa where id::text like '%2665b_'$q$);
+  ok := ruins = 'E:23514 E:23514 E:23514 E:23514 E:23514 E:23514' and boas = '1 1 1' and massas = format('20/balanca 15/campo %s/literatura', (10 * nat)::float8);
+  perform pg_temp.tp_res('C1629_0265_tres_medidas_em_toneladas', coalesce(ok, false), format('recusadas=%s · aceitas=%s · massas=%s', ruins, boas, massas));
+exception when others then perform pg_temp.tp_res('C1629_0265_tres_medidas_em_toneladas', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1630 — saldo da usina em toneladas: entrada direta, pela pilha da usina e por transferência, menos o lote, mais o ajuste. Ajuste antigo em volume vira massa.
+do $$
+declare antes numeric; v text; recusa text; nat numeric; ok boolean;
+  s constant text := $q$select saldo_t::float8 || '/' || estimado from public.vw_estoque_rap_saldo where usina_id = '00000000-0000-0000-0000-00000026500a'$q$;
+begin
+  select r.valor_t_m3 into nat from public.densidade_referencia r join public.material_petreo_padrao m on m.id = r.material_id where m.codigo = 'RECICLADO-RAP' and r.estado = 'natural';
+  antes := split_part(pg_temp.lg_val('O', s), '/', 1)::numeric;
+  insert into public.transferencia_rap (tenant_id, obra_id, pilha_origem_id, usina_destino_id, data, hora, medida, massa_t, placa_caminhao)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-000000265001', '00000000-0000-0000-0000-00000026500a', '2026-12-10', '08:00', 'peso', 8, 'RLS2651');
+  insert into public.projeto_dosagem (id, tenant_id, project_id, numero, tipo_ligante, status, teor_rap_alvo)
+  select '00000000-0000-0000-0000-00000026d265', o.tenant_id, o.projeto_id, 'T265', 'CAP 50/70', 'aprovado', 10 from public.obra o where o.id = '00000000-0000-0000-0000-00000000a100';
+  insert into public.lote_usinagem (tenant_id, obra_id, dosagem_id, usina_id, data_usinagem, quantidade_usinada_t, ticket)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000026d265', '00000000-0000-0000-0000-00000026500a', '2026-12-10', 50, 'T265');
+  insert into public.rap_ajuste_estoque (tenant_id, obra_id, usina_id, quantidade_t, quantidade_m3, motivo) values
+    ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000026500a', -2, null, 'Inventário'),
+    ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000026500a', null, 4, 'Antigo, em volume');
+  recusa := pg_temp.tp_try($q$insert into public.rap_ajuste_estoque (tenant_id, obra_id, usina_id, quantidade_t, quantidade_m3, motivo) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-00000026500a', 1, 1, 'Dois')$q$);
+  v := pg_temp.lg_val('O', s);
+  -- 20 + 15 + 10 x natural; depois + 8 (transferência) - 5 (10% de 50 t) - 2 + 6 (4 m³ x 1,5)
+  ok := antes = 35 + 10 * nat and v = format('%s/true', (antes + 7)::float8) and recusa = '23514' and pg_temp.lg_val('B', s) is null;
+  perform pg_temp.tp_res('C1630_0265_saldo_da_usina_em_toneladas', coalesce(ok, false), format('antes=%s · depois=%s · dois campos=%s', antes, v, recusa));
+exception when others then perform pg_temp.tp_res('C1630_0265_saldo_da_usina_em_toneladas', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1631 — cancelar fresagem: quem lançou e o gestor cancelam, com motivo; os outros, não; ninguém cancela por fora; o cancelado sai do saldo e não muda mais.
+do $$
+declare antes numeric; depois numeric; recusas text; direto text; sim text; de_novo text; mexe text; restaura text; grav text; aud uuid; ok boolean;
+  s constant text := $q$select saldo_t::text from public.vw_estoque_rap_saldo where usina_id = '00000000-0000-0000-0000-00000026500a'$q$;
+  f constant text := '00000000-0000-0000-0000-0000002665b1';
+begin
+  antes := pg_temp.lg_val('O', s)::numeric;
+  perform pg_temp.lg_val('O', format('with x as (update public.fresagem_registro set observacao = ''versão'' where id = %L returning 1) select count(*) from x', f));
+  select id into aud from public.auditoria where entidade_tipo = 'fresagem_registro' and entidade_id = f::uuid and acao = 'UPDATE' order by ts desc limit 1;
+  recusas := concat_ws(' ', pg_temp.lg_r('F', pg_temp.q_cancela('fresagem_registro', '65b1')), pg_temp.lg_r('R', pg_temp.q_cancela('fresagem_registro', '65b1')),
+    pg_temp.lg_r('B', pg_temp.q_cancela('fresagem_registro', '65b1')), pg_temp.lg_r('O', pg_temp.q_cancela('fresagem_registro', '65b1', '  ')), pg_temp.lg_r('O', pg_temp.q_cancela('fresagem_registro', '65b1', null)),
+    pg_temp.lg_r('O', pg_temp.q_cancela('obra', '65b1')));
+  direto := pg_temp.lg_val('A', format('with x as (update public.fresagem_registro set cancelado_em = now(), cancelamento_motivo = ''x'' where id = %L returning 1) select count(*)::text from x', f));
+  sim := concat_ws(' ', pg_temp.lg_r('O', pg_temp.q_cancela('fresagem_registro', '65b1')), pg_temp.lg_r('G', pg_temp.q_cancela('fresagem_registro', '65b2')));
+  de_novo := pg_temp.lg_r('G', pg_temp.q_cancela('fresagem_registro', '65b1'));
+  mexe := concat_ws(' ', pg_temp.lg_val('A', format('with x as (update public.fresagem_registro set massa_t = 1 where id = %L returning 1) select count(*)::text from x', f)),
+    pg_temp.lg_val('A', format('with x as (update public.fresagem_registro set cancelado_em = null, cancelado_por = null, cancelamento_motivo = null where id = %L returning 1) select count(*)::text from x', f)),
+    pg_temp.lg_val('A', format('with x as (delete from public.fresagem_registro where id = %L returning 1) select count(*)::text from x', f)));
+  update public.auditoria a set depois = a.depois || '{"observacao": "outra"}' where id = aud;
+  restaura := pg_temp.lg_r('A', format('select public.restaurar_versao(''fresagem_registro'', %L, %L)::text', f, aud));
+  depois := pg_temp.lg_val('O', s)::numeric;
+  select concat_ws('/', cancelado_por = pg_temp.lg_u('O')::uuid, cancelamento_motivo) into grav from public.fresagem_registro where id = f::uuid;
+  ok := recusas = 'E:42501 E:42501 E:P0002 E:23514 E:23514 E:42501' and direto = 'E:42501' and sim = 'ok ok' and de_novo = 'E:23505' and mexe = 'E:23514 E:23514 E:42501'
+    and restaura = 'E:23514' and antes - depois = 35 and grav = 't/Lançado em duplicidade';
+  perform pg_temp.tp_res('C1631_0265_cancelar_fresagem_com_motivo', coalesce(ok, false), format('recusas=%s · por fora=%s · cancelar=%s · de novo=%s · mexer=%s · restaurar=%s · saldo %s -> %s · gravado=%s', recusas, direto, sim, de_novo, mexe, restaura, antes, depois, grav));
+exception when others then perform pg_temp.tp_res('C1631_0265_cancelar_fresagem_com_motivo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1632 — pilha: com lançamento ligado não cancela; cancelada não recebe mais nada, sai de ativa e libera o nome.
+do $$
+declare presa text; t text; livre text; novo text; nome text; ativa boolean; ok boolean;
+begin
+  presa := pg_temp.lg_r('G', pg_temp.q_cancela('estoque_pilha', '5001'));
+  select id::text into t from public.transferencia_rap where placa_caminhao = 'RLS2651';
+  livre := concat_ws(' ', pg_temp.lg_r('G', format('select public.cancelar_registro(''transferencia_rap'', %L, ''Peso trocado'')::text', t)), pg_temp.lg_r('G', pg_temp.q_cancela('estoque_pilha', '5001')));
+  novo := concat_ws(' ', pg_temp.lg_val('O', pg_temp.q_fres('65b9', 'peso', null, 5, '00000000-0000-0000-0000-000000265001', null)),
+    pg_temp.lg_val('O', $q$with x as (insert into public.levantamento_rap (tenant_id, obra_id, pilha_id, data, volume_m3) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-000000265001', '2026-12-10', 1) returning 1) select count(*)::text from x$q$));
+  nome := pg_temp.lg_val('O', $q$select nome from public.create_pilha('Pilha 265 pátio', '00000000-0000-0000-0000-00000000a100')$q$);
+  select ativo into ativa from public.estoque_pilha where id = '00000000-0000-0000-0000-000000265001';
+  ok := presa = 'E:23514' and livre = 'ok ok' and novo = 'E:23514 E:23514' and nome = 'Pilha 265 pátio' and not ativa;
+  perform pg_temp.tp_res('C1632_0265_cancelar_pilha', coalesce(ok, false), format('com lançamento=%s · depois=%s · lançar nela=%s · mesmo nome=%s · ativa=%s', presa, livre, novo, nome, ativa));
+exception when others then perform pg_temp.tp_res('C1632_0265_cancelar_pilha', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1633 — jazida: só o administrador do cliente cancela, mesmo que outra pessoa a tenha cadastrado; apagar a pessoa que cancelou não trava.
+do $$
+declare nao text; sim text; ativa boolean; ok boolean;
+begin
+  insert into public.jazida (id, tenant_id, codigo, nome_curto, tipo, criado_por) values ('00000000-0000-0000-0000-000000265c01', '00000000-0000-0000-0000-0000000000a1', 'JZ-265', 'Jazida 265', 'jazida', pg_temp.lg_u('G')::uuid);
+  nao := concat_ws(' ', pg_temp.lg_r('G', pg_temp.q_cancela('jazida', '5c01')), pg_temp.lg_r('O', pg_temp.q_cancela('jazida', '5c01')), pg_temp.lg_r('B', pg_temp.q_cancela('jazida', '5c01')));
+  sim := pg_temp.lg_r('A', pg_temp.q_cancela('jazida', '5c01', 'Cadastro repetido'));
+  update public.jazida set cancelado_por = null, criado_por = null where id = '00000000-0000-0000-0000-000000265c01';
+  select ativo into ativa from public.jazida where id = '00000000-0000-0000-0000-000000265c01';
+  ok := nao = 'E:42501 E:42501 E:P0002' and sim = 'ok' and not ativa;
+  perform pg_temp.tp_res('C1633_0265_cancelar_jazida', coalesce(ok, false), format('recusas=%s · administrador=%s · ativa=%s', nao, sim, ativa));
+exception when others then perform pg_temp.tp_res('C1633_0265_cancelar_jazida', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1634 — massa da pilha: a densidade do levantamento vence; sem ela, a da obra; dois levantamentos no mesmo dia, vale o último gravado.
+do $$
+declare um text; dois text; ok boolean;
+  q constant text := $q$select concat_ws('/', volume_m3::float8, massa_t::float8, densidade_usada::float8, densidade_origem, contaminacao) from public.vw_pilha_ultimo_levantamento where pilha_id = '00000000-0000-0000-0000-000000265002'$q$;
+begin
+  insert into public.levantamento_rap (tenant_id, obra_id, pilha_id, data, volume_m3, contaminacao, criado_em) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-000000265002', '2026-12-20', 100, 'organica', now());
+  um := pg_temp.lg_val('O', q);
+  insert into public.levantamento_rap (tenant_id, obra_id, pilha_id, data, volume_m3, densidade, contaminacao, criado_em) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', '00000000-0000-0000-0000-000000265002', '2026-12-20', 90, 1.7, 'limpo', now() + interval '1 minute');
+  dois := pg_temp.lg_val('O', q);
+  ok := um = '100/150/1.5/campo/organica' and dois = '90/153/1.7/levantamento/limpo';
+  perform pg_temp.tp_res('C1634_0265_massa_da_pilha', coalesce(ok, false), format('sem densidade=%s · com densidade=%s', um, dois));
+exception when others then perform pg_temp.tp_res('C1634_0265_massa_da_pilha', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

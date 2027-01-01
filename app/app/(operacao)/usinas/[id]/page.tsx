@@ -7,6 +7,7 @@
  */
 
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { requireUser, requireActiveObra, podeGerirUsina, podeAbrirLote, podeReabrirLote, podeVerLigantes, podeVerRelatorios } from "@/lib/auth";
 import { listLotesDaUsina, listDosagensDaUsina } from "@/lib/lote/ciclo/queries";
@@ -27,15 +28,21 @@ import { LigantesDaUsina } from "./LigantesDaUsina";
 import { TanqueFormPanel } from "./TanqueFormPanel";
 import { TanqueListagem } from "./TanqueListagem";
 
-function SaldoRap({ valor }: { valor: number }) {
+function SaldoRap({ valor, estimado }: { valor: number; estimado: boolean }) {
   return (
     <div className="bg-paper border border-subtle rounded-lg p-4 flex items-center gap-3" data-testid="usina-saldo-rap-card">
       <span aria-hidden className="inline-block w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: CHART_COLORS.chartOlive }} />
       <div className="min-w-0">
         <p className="text-app-label text-lichen">Saldo de RAP</p>
         <p className={`font-mono font-semibold text-lg tabular-nums ${valor < 0 ? "text-status-block-text" : "text-forest-ink"}`}>
-          {formatDecimal(valor, 1)} m³
+          {formatDecimal(valor, 1)} t
         </p>
+        {estimado && (
+          <p className="text-app-label text-lichen" data-testid="usina-saldo-rap-estimado">
+            Estimado: parte do volume usa a densidade da literatura.{" "}
+            <Link href="/densidades" className="text-forest-ink underline">Informar a densidade da obra</Link>
+          </p>
+        )}
       </div>
     </div>
   );
@@ -68,7 +75,7 @@ export default async function UsinaDetalhePage({
   ]);
 
   const cadastros = podeAbrir && (!usina.codigo || dosagens.length === 0) ? await cadastrosPendentes(obraId) : [];
-  const saldoRapM3 = saldosRap.find((s) => s.usina_id === id)?.saldo_m3 ?? 0;
+  const saldoRap = saldosRap.find((s) => s.usina_id === id);
 
   const subParts = [
     usina.cnpj ? formatCnpj(usina.cnpj) : null,
@@ -122,7 +129,7 @@ export default async function UsinaDetalhePage({
       {verLigantes && <LigantesDaUsina contas={contas && contas.filter((c) => c.usinaId === id)} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        <SaldoRap valor={saldoRapM3} />
+        <SaldoRap valor={saldoRap?.saldo_t ?? 0} estimado={saldoRap?.estimado ?? false} />
         {podeGerir && <AjusteRapFormPanel usinaId={id} />}
       </div>
 

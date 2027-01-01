@@ -7,11 +7,14 @@ import { logger } from "@/lib/logger";
 import { LISTAGEM_PAGE_SIZE, rangeForPage } from "@/lib/domain/pagination";
 import type { GeoCaptura } from "@/lib/hooks/useGeoCaptura";
 import { buildGeoAuditPayload } from "@/lib/domain/geo_audit";
+import { buscarMassas } from "@/lib/fresado/massa";
+import { quantidadeDaLinha } from "@/lib/fresado/medida";
 import type { TransferenciaRapInsertPayload, TransferenciaRapRow } from "./schema";
 
 
 const MSG_ERRO: MensagensErroBanco = {
   rls: "Acesso negado — verifique se você tem acesso a esta obra.",
+  checagem: "O banco recusou a transferência: a pilha de origem pode ter sido cancelada. Atualize a página.",
   padrao: "Falha ao salvar a transferência. Tente novamente; se persistir, contate o suporte.",
 };
 
@@ -61,7 +64,7 @@ export async function listTransferenciasRap(
   let query = supabase
     .from("transferencia_rap")
     .select(
-      "id, data, hora, volume_m3, placa_caminhao, observacao, criado_em, pilha_origem_id, usina_destino_id",
+      "id, data, hora, medida, massa_t, volume_m3, cancelado_em, cancelamento_motivo, criado_por, placa_caminhao, observacao, criado_em, pilha_origem_id, usina_destino_id",
       { count: "exact" }
     )
     .eq("obra_id", obraId)
@@ -83,9 +86,10 @@ export async function listTransferenciasRap(
   const pilhaIds = [...new Set(rows.map((r) => r.pilha_origem_id))] as string[];
   const usinaIds = [...new Set(rows.map((r) => r.usina_destino_id))] as string[];
 
-  const [{ data: pilhas }, { data: usinas }] = await Promise.all([
+  const [{ data: pilhas }, { data: usinas }, massas] = await Promise.all([
     supabase.from("estoque_pilha").select("id, nome").in("id", pilhaIds),
     supabase.from("usina").select("id, nome").in("id", usinaIds),
+    buscarMassas(supabase, "transferencia", rows.map((r) => r.id as string)),
   ]);
 
   const pilhaMap = new Map((pilhas ?? []).map((p) => [p.id as string, p.nome as string]));
@@ -97,7 +101,11 @@ export async function listTransferenciasRap(
     hora: (r.hora as string | null) ?? null,
     pilha_origem_nome: pilhaMap.get(r.pilha_origem_id as string) ?? "—",
     usina_destino_nome: usinaMap.get(r.usina_destino_id as string) ?? "—",
-    volume_m3: Number(r.volume_m3),
+    ...quantidadeDaLinha(r),
+    massa: massas.get(r.id as string) ?? null,
+    cancelado_em: r.cancelado_em as string | null,
+    cancelamento_motivo: r.cancelamento_motivo as string | null,
+    criado_por: r.criado_por as string | null,
     placa_caminhao: r.placa_caminhao as string,
     observacao: r.observacao as string | null,
     criado_em: r.criado_em as string,

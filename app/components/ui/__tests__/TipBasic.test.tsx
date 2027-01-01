@@ -96,14 +96,11 @@ const { container } = render(<TipBasic label="GC" text="x" />);
 const trigger = container.querySelector("[data-tipbasic]") as HTMLElement;
 const tip = container.querySelector('[role="tooltip"]') as HTMLElement;
 
-// estado inicial: opacity-0 + invisible
-expect(tip.className).toMatch(/opacity-0/);
-expect(tip.className).toMatch(/invisible/);
+// fechado não ocupa lugar: invisível, o balão perto da borda fazia a página rolar para o lado
+expect(tip.className.split(" ")).toContain("hidden");
 
 fireEvent.mouseEnter(trigger);
-expect(tip.className).toMatch(/opacity-100/);
-expect(tip.className).toMatch(/visible/);
-expect(tip.className).not.toMatch(/opacity-0/);
+expect(tip.className.split(" ")).not.toContain("hidden");
 });
 });
 

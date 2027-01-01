@@ -7,6 +7,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/BackLink";
 import { CadastroLeitura } from "@/components/ui/CadastroLeitura";
+import { AvisoCancelado } from "@/components/cancelamento/AvisoCancelado";
+import { CancelarRegistro } from "@/components/cancelamento/CancelarRegistro";
 import {
   getJazidaById,
   listPontosByJazida,
@@ -56,7 +58,7 @@ export default async function JazidaDetalhePage(
     evidencias,
     ncs,
     analiseAtiva,
-    isAdmin,
+    podeGerir,
     malhas,
     amostras,
     ensaiosRef,
@@ -74,6 +76,9 @@ export default async function JazidaDetalhePage(
     listAmostrasByJazida(params.id),
     listEnsaiosByJazidaRef(params.id),
   ]);
+
+  // Jazida cancelada abre só para consulta.
+  const isAdmin = podeGerir && !jazida.cancelado_em;
 
   /** T-127 — ponte ensaio↔camada: derivação na leitura (pura). Ensaios FE02/
    * FE20 vinculados a pontos/amostras alimentam o badge da matriz de
@@ -123,14 +128,27 @@ export default async function JazidaDetalhePage(
             </p>
           )}
         </div>
-        <Link
-          href={`/jazidas/${jazida.id}/campo`}
-          className="btn btn-outline btn-sm shrink-0"
-          data-testid="jazida-link-ficha-campo"
-        >
-          Ficha de campo (Etapa 1)
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/jazidas/${jazida.id}/campo`}
+            className="btn btn-outline btn-sm shrink-0"
+            data-testid="jazida-link-ficha-campo"
+          >
+            Ficha de campo (Etapa 1)
+          </Link>
+          {isAdmin && (
+            <CancelarRegistro
+              tabela="jazida"
+              id={jazida.id}
+              rotulo="Cancelar jazida"
+              titulo={`Cancelar a jazida ${jazida.codigo}`}
+              efeito="A jazida sai das listas e o cadastro não pode mais ser editado. Os ensaios e estudos já feitos continuam guardados."
+            />
+          )}
+        </div>
       </header>
+
+      <AvisoCancelado registro={jazida} />
 
       <JazidaDetalheTabs
         cadastro={

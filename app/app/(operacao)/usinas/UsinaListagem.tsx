@@ -1,7 +1,7 @@
 /**
  * UsinaListagem — DataTable de usinas (T-BrasilAPI + T-98 item 3).
  * Espelha FornecedorListagem. Usina é obra-scoped. A coluna Estoques vem de
- * `listUsinasEstoque`: pior situação das contas de ligante e saldo de RAP (m³).
+ * `listUsinasEstoque`: pior situação das contas de ligante e saldo de RAP (t).
  */
 
 import Link from "next/link";
@@ -26,20 +26,20 @@ function LiganteDaUsina({ situacao }: { situacao: LiganteUsina }) {
   return <StatusBadge status={STATUS_CONTA[situacao]} label={rotulo} />;
 }
 
-function SaldoRap({ valor }: { valor: number }) {
+function SaldoRap({ valor, estimado }: { valor: number; estimado: boolean }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-subtle text-app-label ${
         valor < 0 ? "text-status-block-text font-semibold" : "text-forest-ink"
       }`}
-      title="Saldo de RAP"
+      title={estimado ? "Saldo de RAP. Parte do volume usa a densidade da literatura." : "Saldo de RAP"}
     >
       <span
         className="inline-block w-2 h-2 rounded-full shrink-0"
         style={{ backgroundColor: CHART_COLORS.chartOlive }}
         aria-hidden="true"
       />
-      RAP: {formatDecimal(valor, 1)} m³
+      RAP: {formatDecimal(valor, 1)} t{estimado && " (estimado)"}
     </span>
   );
 }
@@ -90,7 +90,7 @@ export function UsinaListagem({ rows, estoques, podeGerir = false }: UsinaListag
               <td className="px-4 py-3" data-testid={`usina-estoque-${r.id}`}>
                 <div className="flex flex-col items-start gap-1">
                   <LiganteDaUsina situacao={estoquePorUsina.get(r.id)?.ligante ?? "indisponivel"} />
-                  <SaldoRap valor={estoquePorUsina.get(r.id)?.saldoRapM3 ?? 0} />
+                  <SaldoRap valor={estoquePorUsina.get(r.id)?.saldoRapT ?? 0} estimado={estoquePorUsina.get(r.id)?.saldoRapEstimado ?? false} />
                 </div>
               </td>
               <td className="px-4 py-3 font-mono text-forest-ink">

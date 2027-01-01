@@ -70,7 +70,8 @@ export async function atualizarFresagemAction(
   const obraId = await requireActiveObra();
 
   const raw = {
-    volume_m3: parseFormNumber(formData.get("volume_m3")),
+    medida: String(formData.get("medida") ?? "").trim(),
+    quantidade: parseFormNumber(formData.get("quantidade")),
     largura_m: parseFormNumber(formData.get("largura_m")),
     placa_caminhao: String(formData.get("placa_caminhao") ?? "").trim(),
     observacao: String(formData.get("observacao") ?? "").trim() || undefined,

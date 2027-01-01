@@ -14,7 +14,8 @@ describe("parseTransferenciaRapRaw", () => {
       usina_destino_id: "usina-1",
       data: "2026-08-30",
       hora: "10:00",
-      volume_m3: "12",
+      medida: "peso",
+      quantidade: "12",
       placa_caminhao: "abc1234",
       observacao: "teste",
     });
@@ -24,7 +25,8 @@ describe("parseTransferenciaRapRaw", () => {
       usina_destino_id: "usina-1",
       data: "2026-08-30",
       hora: "10:00",
-      volume_m3: 12,
+      medida: "peso",
+      quantidade: 12,
       placa_caminhao: "abc1234",
       observacao: "teste",
     });

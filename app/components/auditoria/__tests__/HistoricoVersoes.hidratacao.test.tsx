@@ -40,7 +40,11 @@ const versao: AuditoriaRow = {
 const fresagem = {
   id: "f-1",
   data: "2026-12-10",
-  volume_m3: 50,
+  medida: "volume_solto",
+  quantidade: 50,
+  massa: null,
+  cancelado_em: null,
+  cancelamento_motivo: null,
   largura_m: 3,
   placa_caminhao: "ABC1D23",
   observacao: null,
@@ -62,7 +66,7 @@ describe("datas com hora de /fresagem/<id> (#418)", () => {
 
     it(`"Cadastrado em" e "atualizado em" escrevem a hora de Brasília com o ambiente em ${tz}`, () => {
       process.env.TZ = tz;
-      render(<FresagemDetalhe fresagem={fresagem} versoes={[]} podeRestaurar={false} />);
+      render(<FresagemDetalhe fresagem={fresagem} versoes={[]} podeRestaurar={false} podeCancelar={false} />);
       const texto = document.body.textContent ?? "";
       expect(texto).toMatch(/Cadastrado em 10\/12\/2026,? 22:30/);
       expect(texto).toMatch(/atualizado em 10\/12\/2026,? 22:30/i);

@@ -53,6 +53,10 @@ function buildPilha(overrides: Partial<PilhaDetail> = {}): PilhaDetail {
     volume_m3: 100,
     massa_t: 150,
     densidade: 1.5,
+    densidade_origem: "levantamento",
+    cancelado_em: null,
+    cancelamento_motivo: null,
+    criado_por: null,
     contaminacao: "limpo",
     latitude: -25.4,
     longitude: -49.3,
@@ -156,6 +160,23 @@ describe("PilhaDetalhe", () => {
       expect(root).toHaveAttribute("data-pilha-id", "pilha-1");
       expect(root).toHaveAttribute("data-pilha-status", "disponivel");
     });
+  });
+
+  it("cancelada: mostra o motivo, sem situação nem levantamento novo", () => {
+    render(
+      <PilhaDetalhe
+        pilha={buildPilha({ cancelado_em: "2026-07-20T12:00:00Z", cancelamento_motivo: "cadastrada em dobro" })}
+        levantamentos={[]}
+        lotes={[]}
+        fotos={[]}
+        anexarFotoAction={vi.fn()}
+        criarLevantamentoAction={vi.fn()}
+        anexarLevantamentoFotoAction={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId("aviso-cancelado")).toHaveTextContent("cadastrada em dobro");
+    expect(screen.queryByText("Disponível")).not.toBeInTheDocument();
+    expect(screen.queryByText("Novo levantamento")).not.toBeInTheDocument();
   });
 
   describe("Métricas (grid 4 colunas)", () => {

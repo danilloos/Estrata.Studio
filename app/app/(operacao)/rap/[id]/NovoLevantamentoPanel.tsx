@@ -75,6 +75,7 @@ export function NovoLevantamentoPanel({
     defaultValues: {
       data: "",
       volume_m3: undefined,
+      densidade: undefined,
       forma_levantamento: undefined,
       contaminacao: undefined,
       observacao: "",
@@ -93,6 +94,7 @@ export function NovoLevantamentoPanel({
     fd.append("pilha_id", pilhaId);
     fd.append("data", values.data);
     fd.append("volume_m3", String(values.volume_m3));
+    if (values.densidade) fd.append("densidade", String(values.densidade));
     fd.append("forma_levantamento", values.forma_levantamento);
     fd.append("contaminacao", values.contaminacao);
     if (values.observacao) fd.append("observacao", values.observacao);
@@ -196,6 +198,23 @@ ctaLabel="+ Novo levantamento"
               placeholder="Ex.: 850"
               className={inputClsPaper(!!fieldError("volume_m3"))}
             />
+          </FieldGroup>
+
+          <FieldGroup label="Densidade medida (t/m³)" error={fieldError("densidade")} htmlFor="levantamento-densidade">
+            <input
+              id="levantamento-densidade"
+              type="number"
+              step="0.001"
+              min="0"
+              inputMode="decimal"
+              data-testid="levantamento-densidade"
+              aria-describedby="levantamento-densidade-dica"
+              {...register("densidade", { valueAsNumber: true })}
+              className={inputClsPaper(!!fieldError("densidade"))}
+            />
+            <p id="levantamento-densidade-dica" className="text-app-label text-lichen mt-1">
+              Sem medição, a massa usa a densidade da obra ou a da literatura.
+            </p>
           </FieldGroup>
 
           <FieldGroup

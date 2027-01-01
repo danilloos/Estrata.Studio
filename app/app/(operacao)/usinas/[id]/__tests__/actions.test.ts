@@ -44,7 +44,7 @@ const USINA_ID = "11111111-1111-1111-1111-111111111111";
 const LIGANTE_ID = "22222222-2222-2222-2222-222222222222";
 
 function validRap(overrides: Record<string, unknown> = {}) {
-  return { modo: "entrada", quantidade_m3: 3.5, motivo: "Medição topográfica", ...overrides };
+  return { modo: "entrada", quantidade_t: 3.5, motivo: "Medição topográfica", ...overrides };
 }
 
 function validTanque(overrides: Record<string, unknown> = {}) {
@@ -64,10 +64,10 @@ beforeEach(() => {
 });
 
 describe("criarAjusteRapAction", () => {
-  it("rejeita quantidade_m3 <= 0", async () => {
-    const result = await criarAjusteRapAction(USINA_ID, validRap({ quantidade_m3: 0 }));
+  it("rejeita quantidade_t <= 0", async () => {
+    const result = await criarAjusteRapAction(USINA_ID, validRap({ quantidade_t: 0 }));
     expect(result.ok).toBe(false);
-    expect(result.fieldErrors?.quantidade_m3).toBeDefined();
+    expect(result.fieldErrors?.quantidade_t).toBeDefined();
   });
 
   it("rejeita usina fora da obra do cookie (defense-in-depth)", async () => {
@@ -79,12 +79,12 @@ describe("criarAjusteRapAction", () => {
   });
 
   it("cria com sucesso, converte pro delta assinado e revalida os saldos", async () => {
-    const result = await criarAjusteRapAction(USINA_ID, validRap({ modo: "saida", quantidade_m3: 3.5 }));
+    const result = await criarAjusteRapAction(USINA_ID, validRap({ modo: "saida", quantidade_t: 3.5 }));
     expect(result).toEqual({ ok: true, id: "rae-1" });
     expect(createAjusteRapMock).toHaveBeenCalledWith({
       obra_id: OBRA_ID,
       usina_id: USINA_ID,
-      quantidade_m3: -3.5,
+      quantidade_t: -3.5,
       motivo: "Medição topográfica",
     });
     expect(revalidatePathMock).toHaveBeenCalledWith(`/usinas/${USINA_ID}`);

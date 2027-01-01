@@ -9,6 +9,7 @@ import { UsinagemIcon } from "./UsinagemIcon";
 import { SaidasCargaIcon } from "./SaidasCargaIcon";
 import { LigantesIcon } from "./LigantesIcon";
 import { PilhasRapIcon } from "./PilhasRapIcon";
+import { DensidadesIcon } from "./DensidadesIcon";
 import { FresagemIcon } from "./FresagemIcon";
 import { DescargaIcon } from "./DescargaIcon";
 import { AplicacaoIcon } from "./AplicacaoIcon";
@@ -63,6 +64,7 @@ export {
   SaidasCargaIcon,
   LigantesIcon,
   PilhasRapIcon,
+  DensidadesIcon,
   FresagemIcon,
   DescargaIcon,
   AplicacaoIcon,
@@ -118,6 +120,7 @@ export const NAV_ICON_BY_HREF: Record<string, ComponentType<SVGProps<SVGSVGEleme
   "/saidas": SaidasCargaIcon,
   "/ligantes": LigantesIcon,
   "/rap": PilhasRapIcon,
+  "/densidades": DensidadesIcon,
   "/fresagem": FresagemIcon,
   "/descarga": DescargaIcon,
   "/aplicacoes": AplicacaoIcon,

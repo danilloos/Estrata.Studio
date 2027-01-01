@@ -22,8 +22,8 @@ function buildRow(overrides: Partial<UsinaListRow> = {}): UsinaListRow {
 }
 
 const ESTOQUES: MapaUsinaEstoque[] = [
-  { usinaId: "usina-1", nome: "Usina A", latitude: null, longitude: null, ligante: "em_dia", saldoRapM3: 18.5 },
-  { usinaId: "usina-2", nome: "Usina B", latitude: null, longitude: null, ligante: "divergencia", saldoRapM3: -2 },
+  { usinaId: "usina-1", nome: "Usina A", latitude: null, longitude: null, ligante: "em_dia", saldoRapT: 18.5, saldoRapEstimado: true },
+  { usinaId: "usina-2", nome: "Usina B", latitude: null, longitude: null, ligante: "divergencia", saldoRapT: -2, saldoRapEstimado: false },
 ];
 
 vi.mock("@/lib/usina/actions", () => ({ definirCodigoUsinaAction: vi.fn() }));
@@ -65,7 +65,7 @@ describe("UsinaListagem — coluna Estoques", () => {
   it("mostra a situação das contas de ligante e o RAP por usina", () => {
     render(<UsinaListagem rows={[buildRow()]} estoques={ESTOQUES} />);
     expect(screen.getByTestId("usina-estoque-usina-1").textContent).toContain("Ligante: Em dia");
-    expect(screen.getByTestId("usina-estoque-usina-1").textContent).toContain("18,5 m³");
+    expect(screen.getByTestId("usina-estoque-usina-1").textContent).toContain("18,5 t (estimado)");
   });
 
   it("divergência na conta de ligante aparece por escrito; RAP negativo fica em vermelho", () => {

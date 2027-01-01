@@ -19,7 +19,8 @@ function buildUsina(overrides: Partial<MapaUsinaEstoque> = {}): MapaUsinaEstoque
     latitude: -23.1,
     longitude: -46.1,
     ligante: "em_dia",
-    saldoRapM3: 18.5,
+    saldoRapT: 18.5,
+    saldoRapEstimado: false,
     ...overrides,
   };
 }

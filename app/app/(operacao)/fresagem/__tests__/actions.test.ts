@@ -41,7 +41,8 @@ function validFormData(overrides: Record<string, string> = {}): FormData {
     patio_id: PATIO_ID,
     data: "2026-08-21",
     hora: "14:30",
-    volume_m3: "50",
+    medida: "volume_solto",
+    quantidade: "50",
     largura_m: "3.5",
     placa_caminhao: "ABC1234",
     ...overrides,
@@ -72,7 +73,7 @@ describe("criarFresagemAction", () => {
     expect(createFresagemMock).toHaveBeenCalledWith(
       OBRA_ID,
       expect.objectContaining({ rodovia: "BR-116" }),
-      expect.objectContaining({ empreiteira_id: EMPREITEIRA_ID, volume_m3: 50 }),
+      expect.objectContaining({ empreiteira_id: EMPREITEIRA_ID, medida: "volume_solto", massa_t: null, volume_m3: 50 }),
       { lat: null, lng: null }
     );
     expect(revalidatePathMock).toHaveBeenCalledWith("/fresagem");
@@ -99,7 +100,8 @@ describe("atualizarFresagemAction", () => {
   function updateFormData(overrides: Record<string, string> = {}): FormData {
     const fields: Record<string, string> = {
       id: "fresagem-1",
-      volume_m3: "60",
+      medida: "peso",
+      quantidade: "60",
       largura_m: "4",
       placa_caminhao: "ABC1234",
       ...overrides,
@@ -111,7 +113,7 @@ describe("atualizarFresagemAction", () => {
 
   it("rejeita sem id", async () => {
     const fd = new FormData();
-    fd.append("volume_m3", "60");
+    fd.append("quantidade", "60");
     const result = await atualizarFresagemAction(null, fd);
     expect(result?.ok).toBe(false);
     expect(updateFresagemMock).not.toHaveBeenCalled();
@@ -123,7 +125,7 @@ describe("atualizarFresagemAction", () => {
     expect(updateFresagemMock).toHaveBeenCalledWith(
       "fresagem-1",
       OBRA_ID,
-      expect.objectContaining({ volume_m3: 60, largura_m: 4, placa_caminhao: "ABC1234" }),
+      expect.objectContaining({ medida: "peso", quantidade: 60, largura_m: 4, placa_caminhao: "ABC1234" }),
       { lat: null, lng: null }
     );
     expect(revalidatePathMock).toHaveBeenCalledWith("/fresagem");

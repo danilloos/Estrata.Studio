@@ -84,7 +84,7 @@ export function UsinaMapPanel({ usinas, height = 420 }: UsinaMapPanelProps) {
       el.style.backgroundColor = MARKER_COLOR;
       el.style.border = "2px solid white";
       el.style.boxShadow = "0 1px 4px rgba(0,0,0,0.4)";
-      el.title = `${u.nome}. Ligante: ${ROTULO_LIGANTE_USINA[u.ligante]}. RAP: ${formatDecimal(u.saldoRapM3, 1)} m³`;
+      el.title = `${u.nome}. Ligante: ${ROTULO_LIGANTE_USINA[u.ligante]}. RAP: ${formatDecimal(u.saldoRapT, 1)} t`;
       el.dataset.usinaId = u.usinaId;
 
       markersRef.current.set(

@@ -38,14 +38,14 @@ export default async function FresagemPage({
             {/* T-49: o contador vem do `count` da query, não de `rows.length` —
                 com paginação, `rows.length` seria o tamanho da página. */}
             {total} registro{total === 1 ? "" : "s"} · Operação de fresar — origem, empresa,
-            equipamento, volume e destino. Sem ticket rastreável — volume é declaração do operador.
+            equipamento, quantidade e destino. Sem ticket rastreável — a quantidade é declaração do operador.
           </p>
         </div>
         {/* T-165 f3: cadastro flutuante com estado na URL (?novo=1); a rota
             /fresagem/novo virou redirect para cá. */}
         <CadastroFlutuante
           title="Nova fresagem"
-          subtitle="Registre a operação de fresar — origem, empresa, equipamento, volume e destino (pátio de fresado ou direto na usina)."
+          subtitle="Registre a operação de fresar — origem, empresa, equipamento, quantidade e destino (pátio de fresado ou direto na usina)."
           ctaLabel="+ Nova fresagem"
           testId="fresagem-cadastro"
         >

@@ -13,19 +13,25 @@ import type { AuditoriaRow } from "@/lib/admin/schema";
 import { atualizarFresagemAction, type FresagemActionState } from "../actions";
 
 import { inputCls } from "@/components/ui/inputCls";
+import { AvisoCancelado } from "@/components/cancelamento/AvisoCancelado";
+import { CancelarRegistro } from "@/components/cancelamento/CancelarRegistro";
+import { QuantidadeFresado } from "@/components/fresado/QuantidadeFresado";
+import { explicacaoMassa, MEDIDAS_FRESAGEM, textoMassa, textoQuantidade } from "@/lib/fresado/medida";
 export interface FresagemDetalheProps {
   fresagem: FresagemDetail;
   versoes: readonly AuditoriaRow[];
   podeRestaurar: boolean;
+  podeCancelar: boolean;
 }
 
 
-export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDetalheProps) {
+export function FresagemDetalhe({ fresagem, versoes, podeRestaurar, podeCancelar }: FresagemDetalheProps) {
   const podeEscrever = usePodeEscrever();
   const router = useRouter();
   const capturarGeo = useGeoCaptura();
   const [editando, setEditando] = useState(false);
-  const [volume, setVolume] = useState(String(fresagem.volume_m3));
+  const [medida, setMedida] = useState(fresagem.medida);
+  const [quantidade, setQuantidade] = useState(String(fresagem.quantidade));
   const [largura, setLargura] = useState(String(fresagem.largura_m));
   const [placa, setPlaca] = useState(fresagem.placa_caminhao);
   const [observacao, setObservacao] = useState(fresagem.observacao ?? "");
@@ -42,7 +48,8 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
         const geo = await capturarGeo();
         const fd = new FormData();
         fd.append("id", fresagem.id);
-        fd.append("volume_m3", volume);
+        fd.append("medida", medida);
+        fd.append("quantidade", quantidade);
         fd.append("largura_m", largura);
         fd.append("placa_caminhao", placa);
         if (observacao) fd.append("observacao", observacao);
@@ -74,18 +81,33 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
             {rotuloFaixa(fresagem.faixa)}
           </p>
         </div>
-        {!editando && podeEscrever && (
-          <button
-            type="button"
-            onClick={() => setEditando(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 border border-subtle text-forest-ink rounded-md font-semibold text-app-body hover:bg-parchment/50 transition-colors"
-            data-testid="fresagem-btn-editar"
-          >
-            <EditarIcon width={20} height={20} />
-            Editar
-          </button>
+        {!editando && !fresagem.cancelado_em && (
+          <div className="flex flex-wrap gap-2">
+            {podeEscrever && (
+              <button
+                type="button"
+                onClick={() => setEditando(true)}
+                className="btn btn-outline btn-sm inline-flex items-center gap-2 whitespace-nowrap min-h-[44px]"
+                data-testid="fresagem-btn-editar"
+              >
+                <EditarIcon width={20} height={20} />
+                Editar
+              </button>
+            )}
+            {podeCancelar && (
+              <CancelarRegistro
+                tabela="fresagem_registro"
+                id={fresagem.id}
+                rotulo="Cancelar fresagem"
+                titulo="Cancelar esta fresagem"
+                efeito="A quantidade sai do saldo de fresado, e a fresagem não pode mais ser editada."
+              />
+            )}
+          </div>
         )}
       </header>
+
+      <AvisoCancelado registro={fresagem} />
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 bg-paper border border-subtle rounded-lg p-4">
         <Metric label="Data" value={formatDate(fresagem.data) ?? "—"} />
@@ -97,19 +119,15 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
 
       {editando ? (
         <form onSubmit={onSubmit} className="bg-paper border border-subtle rounded-lg p-6 space-y-4" data-testid="fresagem-edit-form">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Volume (m³)</label>
-              <input
-                type="number"
-                step="0.01"
-                value={volume}
-                onChange={(e) => setVolume(e.target.value)}
-                className={inputCls(!!fieldError("volume_m3"))}
-                data-testid="fresagem-edit-volume"
-              />
-              {fieldError("volume_m3") && <p className="text-app-label text-status-block-text mt-1">{fieldError("volume_m3")}</p>}
-            </div>
+          <QuantidadeFresado
+            id="fresagem-edit"
+            medidas={MEDIDAS_FRESAGEM}
+            medida={medida}
+            onMedida={setMedida}
+            input={{ value: quantidade, onChange: (e) => setQuantidade(e.target.value) }}
+            erro={fieldError("quantidade") ?? fieldError("medida")}
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">Largura (m)</label>
               <input
@@ -166,8 +184,9 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
           </div>
         </form>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-paper border border-subtle rounded-lg p-4">
-          <Metric label="Volume" value={`${fresagem.volume_m3.toLocaleString("pt-BR")} m³`} />
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 bg-paper border border-subtle rounded-lg p-4">
+          <Metric label="Medido" value={textoQuantidade(fresagem)} />
+          <Metric label="Massa" value={textoMassa(fresagem)} dica={fresagem.massa ? explicacaoMassa(fresagem.massa) : undefined} />
           <Metric label="Largura" value={`${fresagem.largura_m.toLocaleString("pt-BR")} m`} />
           <Metric label="Placa" value={fresagem.placa_caminhao} />
           <Metric label="Observação" value={fresagem.observacao ?? "—"} />
@@ -191,11 +210,12 @@ export function FresagemDetalhe({ fresagem, versoes, podeRestaurar }: FresagemDe
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({ label, value, dica }: { label: string; value: string; dica?: string }) {
   return (
     <div>
       <p className="text-[13px] font-semibold text-lichen">{label}</p>
       <p className="text-app-body text-forest-ink font-medium">{value}</p>
+      {dica && <p className="text-app-label text-lichen mt-0.5">{dica}</p>}
     </div>
   );
 }

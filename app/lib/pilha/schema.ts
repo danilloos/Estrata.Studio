@@ -1,6 +1,7 @@
 import { z, msgTipo } from "@/lib/zod";
 import { optionalString } from "@/lib/form/optional-string";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
+import type { Cancelamento } from "@/lib/cancelamento/schema";
 
 /**
  * Schema Zod da Pilha de RAP (T-19).
@@ -159,12 +160,8 @@ export const PILHA_TIPO_ESTOQUE_OPTIONS: {
  * Status de exibição da pilha — DERIVADO, não persistido.
  *
  * Heurística (implementada em `queries.ts:deriveStatus`):
- *   - "atencao" se `estoque_pilha.contaminacao` ∈ {"organica", "inorganica"}.
+ *   - "atencao" se a contaminação do último levantamento (ou, sem levantamento, a do cadastro) ∈ {"organica", "inorganica"}.
  *   - "disponivel" caso contrário (inclui pilha sem contaminação informada).
- *
- * T-106 trocou a fonte: era o último `levantamento_rap.contaminacao`, que
- * nunca teve caminho de escrita no sistema — o status era estruturalmente
- * sempre "disponivel". Agora vem do cadastro da pilha, que tem form.
  */
 export type PilhaStatus = "disponivel" | "atencao";
 
@@ -184,8 +181,7 @@ export const PILHA_STATUS_LABEL: Record<PilhaStatus, string> = {
  *
  * Campos:
  *  - `volume_m3` e `massa_t` vêm do último `levantamento_rap` (join client-side).
- *  - `massa_t = volume_m3 * densidade` computado em `queries.ts` quando
- *    `densidade` está disponível; caso contrário null.
+ *  - `massa_t` vem pronta de `vw_pilha_ultimo_levantamento`.
  *  - `contaminacao` é o valor string do último levantamento (pt-BR bruto).
  *  - `status` é derivado conforme regra acima.
  */
@@ -200,12 +196,21 @@ export interface PilhaSummary {
   municipio: string | null;
   volume_m3: number | null;
   massa_t: number | null;
-  /** T-106: vem de `estoque_pilha.contaminacao` (cadastro), não do levantamento. */
+  /** Do último levantamento; sem levantamento, a do cadastro. */
   contaminacao: string | null;
   latitude: number | null;
   longitude: number | null;
   atualizado_em: string;
 }
+
+/** De onde saiu a densidade da massa da pilha: do levantamento, da obra ou da literatura. */
+export type OrigemDensidadePilha = "levantamento" | "campo" | "literatura";
+
+export const ORIGEM_DENSIDADE_PILHA_LABEL: Record<OrigemDensidadePilha, string> = {
+  levantamento: "medida no levantamento",
+  campo: "medida na obra",
+  literatura: "média da literatura",
+};
 
 /** Campos de qualidade do RAP medidos no cadastro da pilha (T-106). */
 export interface QualidadeRap {
@@ -222,9 +227,11 @@ export interface QualidadeRap {
  * também `densidade` do último levantamento — necessária para o CalcPopover
  * da massa em `PilhaDetalhe.tsx` (Massa = Volume × Densidade).
  */
-export interface PilhaDetail extends PilhaSummary, QualidadeRap {
-  /** Densidade (t/m³) do último levantamento — null quando sem levantamento. */
+export interface PilhaDetail extends PilhaSummary, QualidadeRap, Cancelamento {
+  /** Densidade (t/m³) usada na massa — null quando sem levantamento. */
   densidade: number | null;
+  densidade_origem: OrigemDensidadePilha | null;
+  criado_por: string | null;
   sentido: string | null;
   cerca_tela: string | null;
   tipo_estoque: string | null;

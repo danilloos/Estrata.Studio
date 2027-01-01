@@ -21,7 +21,7 @@ function rotulos(papel: string | null | undefined) {
 const TODOS = [
   ["Acompanhar", ["Visão geral", "Indicadores", "Mapas"]],
   ["Fazer agora", ["Tarefas", "Não conformidades"]],
-  ["Usina", ["Notas fiscais", "Usinagem", "Saídas de carga", "Ligantes", "Pilhas de RAP"]],
+  ["Usina", ["Notas fiscais", "Usinagem", "Saídas de carga", "Ligantes", "Pilhas de RAP", "Densidades"]],
   ["Pista", ["Fresagem", "Descarga", "Aplicação", "Produção"]],
   [
     "Laboratório",
@@ -51,8 +51,8 @@ describe("nav — grupos e itens", () => {
     ]);
   });
 
-  it("31 itens da operação, com as rotas de hoje e sem Pendências, Controle Tecnológico nem Concreto moldado (vive em Fichas)", () => {
-    expect(NAV_ITEMS.filter((i) => !i.href.startsWith("/admin"))).toHaveLength(31);
+  it("32 itens da operação, com as rotas de hoje e sem Pendências, Controle Tecnológico nem Concreto moldado (vive em Fichas)", () => {
+    expect(NAV_ITEMS.filter((i) => !i.href.startsWith("/admin"))).toHaveLength(32);
     expect(NAV_ITEMS.map((i) => i.href)).not.toContain("/concreto");
     expect(NAV_ITEMS.map((i) => i.href)).toContain("/cadastro");
     expect(NAV_ITEMS.map((i) => i.href)).toContain("/cadastro/perfil");
@@ -85,7 +85,7 @@ describe("nav — menuDoPapel", () => {
     expect(getActiveNavItem("/cadastro")?.label).toBe("Cadastro rodoviário");
   });
 
-  it("gestor e administrador da concessão veem os 31 itens", () => {
+  it("gestor e administrador da concessão veem os 32 itens", () => {
     for (const papel of ["gestor", "admin"]) {
       expect(rotulos(papel)).toEqual(TODOS);
     }
@@ -103,7 +103,7 @@ describe("nav — menuDoPapel", () => {
     ]);
   });
 
-  it("operador: Fazer agora, Usina, Pista, Laboratório e Acervo (20 itens); saída e descarga ele faz pelo lote", () => {
+  it("operador: Fazer agora, Usina, Pista, Laboratório e Acervo (21 itens); saída e descarga ele faz pelo lote", () => {
     const menu = rotulos("operador");
     expect(menu.map(([g]) => g)).toEqual([
       "Fazer agora",
@@ -115,7 +115,7 @@ describe("nav — menuDoPapel", () => {
     expect(menu).toEqual(
       TODOS.filter(([g]) => menu.some(([m]) => m === g)).map(([g, itens]) => [g, (itens as string[]).filter((i) => i !== "Saídas de carga" && i !== "Descarga")]),
     );
-    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(20);
+    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(21);
   });
 
   it("leitor: Acompanhar, Fazer agora (só Não conformidades), Usina (só Ligantes), Laboratório e Acervo (14 itens)", () => {

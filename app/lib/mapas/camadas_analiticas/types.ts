@@ -126,7 +126,7 @@ export interface PontoRap {
   patioNome: string;
   latitude: number;
   longitude: number;
-  volumeM3: number;
+  massaT: number;
   /** ISO `yyyy-mm-dd`. */
   data: string;
 }
@@ -220,7 +220,7 @@ export const CAMADAS_ANALITICAS_META: readonly CamadaAnaliticaMeta[] = Object.fr
   { id: "ncs_tratamento", label: "NCs em tratamento", tipo: "bolha", cor: CHART_COLORS.mapNcBolha },
   { id: "ncs_encerradas", label: "NCs encerradas", tipo: "bolha", cor: CHART_COLORS.mapNcEncerradaBolha },
   { id: "ncs_canceladas", label: "NCs canceladas", tipo: "bolha", cor: CHART_COLORS.mapNcCanceladaBolha },
-  { id: "rap_patios", label: "Volumes de RAP", tipo: "bolha", cor: CHART_COLORS.mapRapBolha },
+  { id: "rap_patios", label: "RAP fresado", tipo: "bolha", cor: CHART_COLORS.mapRapBolha },
   { id: "aplicacao_massa", label: "Aplicação de massa", tipo: "calor", cor: CHART_COLORS.chartForest },
   { id: "nfe_usinas", label: "Recebimento de insumos", tipo: "bolha", cor: CHART_COLORS.mapNfeBolha },
   { id: "producao_empreiteira", label: "Produção por empreiteira", tipo: "calor", cor: CHART_COLORS.chartForest },

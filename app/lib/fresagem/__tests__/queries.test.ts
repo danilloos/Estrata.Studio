@@ -90,6 +90,8 @@ const fresagemPayload = {
   usina_id: null,
   data: "2026-08-21",
   hora: "14:30",
+  medida: "volume_solto" as const,
+  massa_t: null,
   volume_m3: 50,
   largura_m: 3.5,
   placa_caminhao: "ABC1234",
@@ -147,7 +149,7 @@ describe("updateFresagem", () => {
     const result = await updateFresagem(
       "fresagem-1",
       OBRA_ID,
-      { volume_m3: 10, largura_m: 3, placa_caminhao: "ABC1234", observacao: undefined },
+      { medida: "peso", quantidade: 10, largura_m: 3, placa_caminhao: "ABC1234", observacao: undefined },
       null
     );
     expect(result.ok).toBe(true);
@@ -160,7 +162,7 @@ describe("updateFresagem", () => {
     const result = await updateFresagem(
       "fresagem-1",
       OBRA_ID,
-      { volume_m3: 10, largura_m: 3, placa_caminhao: "ABC1234", observacao: undefined },
+      { medida: "peso", quantidade: 10, largura_m: 3, placa_caminhao: "ABC1234", observacao: undefined },
       null
     );
     expect(result.ok).toBe(false);
@@ -206,7 +208,10 @@ describe("listFresagens", () => {
             id: "f-1",
             data: "2026-08-21",
             hora: "14:30:00",
+            medida: "volume_cortado",
+            massa_t: null,
             volume_m3: "50.000",
+            cancelado_em: null,
             largura_m: "3.50",
             placa_caminhao: "ABC1234",
             criado_em: "2026-08-21T00:00:00Z",
@@ -224,6 +229,7 @@ describe("listFresagens", () => {
       equipamento: { data: [{ id: "eq-1", codigo: "EQ-001" }], error: null },
       estoque_pilha: { data: [{ id: "p-1", nome: "Pátio Norte" }], error: null },
       usina: { data: [], error: null },
+      vw_rap_massa: { data: [{ id: "f-1", massa_t: "120.000", densidade_t_m3: "2.400", origem: "literatura" }], error: null },
     });
     const { rows } = await listFresagens(OBRA_ID);
     expect(rows).toEqual([
@@ -237,7 +243,10 @@ describe("listFresagens", () => {
         empreiteira_nome: "Empreiteira X",
         equipamento_codigo: "EQ-001",
         destino_nome: "Pátio Norte",
-        volume_m3: 50,
+        medida: "volume_cortado",
+        quantidade: 50,
+        massa: { massa_t: 120, densidade: 2.4, origem: "literatura" },
+        cancelado_em: null,
         largura_m: 3.5,
         placa_caminhao: "ABC1234",
         criado_em: "2026-08-21T00:00:00Z",
@@ -253,7 +262,10 @@ describe("listFresagens", () => {
             id: "f-2",
             data: "2026-08-22",
             hora: "09:00:00",
-            volume_m3: "20.000",
+            medida: "peso",
+            massa_t: "20.000",
+            volume_m3: null,
+            cancelado_em: "2026-08-23T00:00:00Z",
             largura_m: "3.00",
             placa_caminhao: "ABC1234",
             criado_em: "2026-08-22T00:00:00Z",
@@ -274,6 +286,8 @@ describe("listFresagens", () => {
     });
     const { rows } = await listFresagens(OBRA_ID);
     expect(rows[0].destino_nome).toBe("Usina Central (direto)");
+    // Em peso a quantidade vem de `massa_t`; cancelada continua na lista, sem massa.
+    expect(rows[0]).toMatchObject({ medida: "peso", quantidade: 20, massa: null, cancelado_em: "2026-08-23T00:00:00Z" });
   });
 });
 

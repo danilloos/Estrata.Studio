@@ -12,7 +12,7 @@ export async function listEstoqueRap(obraId: string): Promise<EstoqueRapRow[]> {
   const supabase = await createServerClient();
   const { data, error } = await supabase
     .from("vw_estoque_rap_saldo")
-    .select("usina_id, usina_nome, saldo_m3")
+    .select("usina_id, usina_nome, saldo_t, estimado")
     .eq("obra_id", obraId)
     .order("usina_nome", { ascending: true });
 
@@ -24,7 +24,8 @@ export async function listEstoqueRap(obraId: string): Promise<EstoqueRapRow[]> {
   return (data ?? []).map((row) => ({
     usina_id: row.usina_id as string,
     usina_nome: row.usina_nome as string,
-    saldo_m3: Number(row.saldo_m3),
+    saldo_t: Number(row.saldo_t),
+    estimado: row.estimado === true,
   }));
 }
 
@@ -54,7 +55,7 @@ export async function createAjusteRap(
       tenant_id: tenantId,
       obra_id: payload.obra_id,
       usina_id: payload.usina_id,
-      quantidade_m3: payload.quantidade_m3,
+      quantidade_t: payload.quantidade_t,
       motivo: payload.motivo,
       criado_por: user.id,
     })

@@ -105,6 +105,7 @@ describe("buildLevantamentoInsert", () => {
       obra_id: "obra-1",
       data: "2026-09-07",
       volume_m3: 850,
+      densidade: null,
       forma_levantamento: "topografia",
       contaminacao: "limpo",
       observacao: null,
@@ -119,6 +120,12 @@ describe("buildLevantamentoInsert", () => {
     const parsed = LEVANTAMENTO_FORM_SCHEMA.parse(buildValid({ observacao: "" }));
     const payload = buildLevantamentoInsert(parsed, "pilha-1", "obra-1");
     expect(payload.observacao).toBeNull();
+  });
+
+  it("densidade medida vai para o banco; zero ou acima de 5 t/m³ é recusada", () => {
+    expect(buildLevantamentoInsert(LEVANTAMENTO_FORM_SCHEMA.parse(buildValid({ densidade: 1.62 })), "pilha-1", "obra-1").densidade).toBe(1.62);
+    expect(LEVANTAMENTO_FORM_SCHEMA.safeParse(buildValid({ densidade: 0 })).success).toBe(false);
+    expect(LEVANTAMENTO_FORM_SCHEMA.safeParse(buildValid({ densidade: 1620 })).success).toBe(false);
   });
 
   it("preserva observacao quando presente", () => {

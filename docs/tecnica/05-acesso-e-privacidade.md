@@ -100,7 +100,7 @@ O administrador da plataforma fica fora da matriz. Ele age como administrador do
 
 ### Matriz por assunto
 
-A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 96 ações, os 7 papéis e a coluna Administrador do cliente. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Até a migration 0262 havia também o papel Proprietário, com as mesmas permissões do Administrador da concessão; os dois viraram um.
+A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 99 ações, os 7 papéis e a coluna Administrador do cliente. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Até a migration 0262 havia também o papel Proprietário, com as mesmas permissões do Administrador da concessão; os dois viraram um.
 
 O administrador do cliente (`app_user.is_tenant_admin`) é uma marca da pessoa, não um papel da concessão. Ele faz tudo o que PA faz. Algumas ações são só dele: nelas, o papel Administrador da concessão não basta.
 
@@ -173,7 +173,9 @@ Caminhão e empreiteira:
 | Habilitar empreiteira | PA, G |
 | Cadastrar empreiteira | AC |
 | Cadastrar tanque de ligante, ajustar saldo de RAP | PA, G |
-| Cadastrar jazida, registrar análise, liberar etapa | AC |
+| Confirmar a densidade medida na obra | PA, G |
+| Cancelar fresagem, transferência de fresado, pilha ou densidade, com motivo | PA, G; O, só o que lançou |
+| Cadastrar jazida, registrar análise, liberar etapa, cancelar jazida com motivo | AC |
 
 Aplicação e descarga:
 

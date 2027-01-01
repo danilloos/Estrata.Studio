@@ -13,7 +13,7 @@ import { TransferenciaRapFormPanel } from "./TransferenciaRapFormPanel";
 import { listPilhasEstradaForSelect } from "@/lib/pilha/queries";
 import { listUsinas } from "@/lib/usina/queries";
 import { BackLink } from "@/components/ui/BackLink";
-import { requireUser, requireActiveObra } from "@/lib/auth";
+import { quemCancela, requireUser, requireActiveObra } from "@/lib/auth";
 import { listTransferenciasRap } from "@/lib/transferencia_rap/queries";
 import { parsePageParam } from "@/lib/domain/pagination";
 import { TransferenciaRapListagem } from "./TransferenciaRapListagem";
@@ -27,10 +27,11 @@ export default async function TransferenciasRapPage({
   const obraId = await requireActiveObra();
 
   const page = parsePageParam(await searchParams);
-  const [{ rows: transferencias, total }, pilhas, usinas] = await Promise.all([
+  const [{ rows: transferencias, total }, pilhas, usinas, podeCancelar] = await Promise.all([
     listTransferenciasRap(obraId, { page }),
     listPilhasEstradaForSelect(obraId),
     listUsinas(obraId),
+    quemCancela(obraId),
   ]);
 
   return (
@@ -68,7 +69,12 @@ export default async function TransferenciasRapPage({
         </CadastroFlutuante>
       </div>
 
-      <TransferenciaRapListagem rows={transferencias} page={page} total={total} />
+      <TransferenciaRapListagem
+        rows={transferencias}
+        page={page}
+        total={total}
+        cancelaveis={transferencias.filter((r) => !r.cancelado_em && podeCancelar(r.criado_por)).map((r) => r.id)}
+      />
     </div>
   );
 }

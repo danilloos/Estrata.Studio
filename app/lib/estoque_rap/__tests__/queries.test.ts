@@ -52,20 +52,20 @@ describe("listEstoqueRap", () => {
     expect(await listEstoqueRap(OBRA_ID)).toEqual([]);
   });
 
-  it("mapeia as rows do view, convertendo saldo_m3 pra number", async () => {
+  it("mapeia as rows do view, convertendo saldo_t pra number", async () => {
     supabaseMock = buildSupabase({
       vw_estoque_rap_saldo: {
         data: [
-          { usina_id: "usina-1", usina_nome: "Usina Central", saldo_m3: "18.500" },
-          { usina_id: "usina-2", usina_nome: "Usina Sul", saldo_m3: 30 },
+          { usina_id: "usina-1", usina_nome: "Usina Central", saldo_t: "18.500", estimado: true },
+          { usina_id: "usina-2", usina_nome: "Usina Sul", saldo_t: 30, estimado: false },
         ],
         error: null,
       },
     });
     const rows = await listEstoqueRap(OBRA_ID);
     expect(rows).toEqual([
-      { usina_id: "usina-1", usina_nome: "Usina Central", saldo_m3: 18.5 },
-      { usina_id: "usina-2", usina_nome: "Usina Sul", saldo_m3: 30 },
+      { usina_id: "usina-1", usina_nome: "Usina Central", saldo_t: 18.5, estimado: true },
+      { usina_id: "usina-2", usina_nome: "Usina Sul", saldo_t: 30, estimado: false },
     ]);
   });
 });
@@ -84,7 +84,7 @@ describe("createAjusteRap", () => {
     const result = await createAjusteRap({
       obra_id: OBRA_ID,
       usina_id: "usina-1",
-      quantidade_m3: -18.5,
+      quantidade_t: -18.5,
       motivo: "Inventário",
     });
     expect(result).toEqual({ id: "rae-1" });
@@ -94,7 +94,7 @@ describe("createAjusteRap", () => {
         tenant_id: "tenant-1",
         obra_id: OBRA_ID,
         usina_id: "usina-1",
-        quantidade_m3: -18.5,
+        quantidade_t: -18.5,
         motivo: "Inventário",
         criado_por: "user-1",
       },
@@ -108,7 +108,7 @@ describe("createAjusteRap", () => {
     const result = await createAjusteRap({
       obra_id: OBRA_ID,
       usina_id: "usina-1",
-      quantidade_m3: 5,
+      quantidade_t: 5,
       motivo: "x",
     });
     expect(result.id).toBeUndefined();
@@ -129,7 +129,7 @@ describe("createAjusteRap", () => {
     const result = await createAjusteRap({
       obra_id: OBRA_ID,
       usina_id: "usina-1",
-      quantidade_m3: 5,
+      quantidade_t: 5,
       motivo: "x",
     });
     expect(result.error).toBe(
@@ -145,7 +145,7 @@ describe("createAjusteRap", () => {
     const result = await createAjusteRap({
       obra_id: OBRA_ID,
       usina_id: "usina-1",
-      quantidade_m3: 5,
+      quantidade_t: 5,
       motivo: "x",
     });
     expect(result.error).toBe(

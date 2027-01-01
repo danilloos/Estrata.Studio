@@ -13,6 +13,8 @@ import type { PilhaOption } from "@/lib/pilha/schema";
 import type { UsinaOption } from "@/lib/usina/schema";
 import { criarTransferenciaRapAction, type TransferenciaRapActionState } from "./actions";
 
+import { QuantidadeFresado } from "@/components/fresado/QuantidadeFresado";
+import { MEDIDAS_TRANSFERENCIA, type Medida } from "@/lib/fresado/medida";
 import { inputCls } from "@/components/ui/inputCls";
 import { mensagemDeCampo } from "@/lib/form/field-errors";
 import { NovoIcon } from "@/components/icons/acao";
@@ -34,7 +36,8 @@ function buildDefaults(): TransferenciaRapFormValues {
     usina_destino_id: "",
     data: "",
     hora: "",
-    volume_m3: 0,
+    medida: "volume_solto",
+    quantidade: 0,
     placa_caminhao: "",
     observacao: undefined,
   };
@@ -49,6 +52,8 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<TransferenciaRapFormValues>({
     resolver: zodResolver(TRANSFERENCIA_RAP_FORM_SCHEMA),
@@ -65,7 +70,8 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
     fd.append("usina_destino_id", values.usina_destino_id);
     fd.append("data", values.data);
     fd.append("hora", values.hora);
-    fd.append("volume_m3", String(values.volume_m3));
+    fd.append("medida", values.medida);
+    fd.append("quantidade", String(values.quantidade));
     fd.append("placa_caminhao", values.placa_caminhao);
     if (values.observacao) fd.append("observacao", values.observacao);
 
@@ -130,7 +136,7 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="transferencia-data" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
               Data *
@@ -157,22 +163,16 @@ export function TransferenciaRapFormPanel({ pilhas, usinas }: TransferenciaRapFo
             />
             {fieldError("hora") && <p className="text-app-label text-status-block-text mt-1">{fieldError("hora")}</p>}
           </div>
-          <div>
-            <label htmlFor="transferencia-volume" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">
-              Volume (m³) *
-            </label>
-            <input
-              id="transferencia-volume"
-              type="number"
-              step="0.01"
-              inputMode="decimal"
-              className={inputCls(!!fieldError("volume_m3"))}
-              data-testid="transferencia-input-volume"
-              {...register("volume_m3", { valueAsNumber: true })}
-            />
-            {fieldError("volume_m3") && <p className="text-app-label text-status-block-text mt-1">{fieldError("volume_m3")}</p>}
-          </div>
         </div>
+
+        <QuantidadeFresado
+          id="transferencia"
+          medidas={MEDIDAS_TRANSFERENCIA}
+          medida={watch("medida")}
+          onMedida={(m: Medida) => setValue("medida", m as TransferenciaRapFormValues["medida"])}
+          input={register("quantidade", { valueAsNumber: true })}
+          erro={fieldError("quantidade") ?? fieldError("medida")}
+        />
 
         <div>
           <label htmlFor="transferencia-placa" className="block font-sans font-semibold text-lichen text-[13px] mb-1.5">

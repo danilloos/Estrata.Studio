@@ -113,9 +113,9 @@ function normalizarFresagem(rows: MapaPatioFresagem[]): MarcadorNormalizado[] {
     nome: r.nome,
     latitude: r.latitude,
     longitude: r.longitude,
-    valor: r.volumeM3,
+    valor: r.massaT,
     cor: CAMADA_COR.fresagem,
-    label: `${r.nome} — ${r.volumeM3.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} m³ (mês)`,
+    label: `${r.nome} — ${r.massaT.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} t (mês)`,
   }));
 }
 

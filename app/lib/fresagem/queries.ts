@@ -15,10 +15,13 @@ import type {
   FresagemUpdateValues,
 } from "./schema";
 import { listEquipamentos } from "@/lib/equipamento/queries";
+import { buscarMassas } from "@/lib/fresado/massa";
+import { colunasDaMedida, quantidadeDaLinha } from "@/lib/fresado/medida";
 
 
 const MSG_ERRO: MensagensErroBanco = {
   rls: "Acesso negado — verifique se você tem acesso a esta obra.",
+  checagem: "O banco recusou a fresagem: a pilha de destino ou o registro pode ter sido cancelado. Atualize a página.",
   padrao: "Falha ao salvar a fresagem. Tente novamente; se persistir, contate o suporte.",
 };
 
@@ -60,6 +63,8 @@ export async function createFresagem(
       usina_id: values.usina_id,
       data: values.data,
       hora: values.hora,
+      medida: values.medida,
+      massa_t: values.massa_t,
       volume_m3: values.volume_m3,
       largura_m: values.largura_m,
       placa_caminhao: values.placa_caminhao,
@@ -94,7 +99,7 @@ export async function listFresagens(
   let query = supabase
     .from("fresagem_registro")
     .select(
-      "id, data, hora, volume_m3, largura_m, placa_caminhao, criado_em, trecho_id, empreiteira_id, equipamento_id, patio_id, usina_id",
+      "id, data, hora, medida, massa_t, volume_m3, cancelado_em, largura_m, placa_caminhao, criado_em, trecho_id, empreiteira_id, equipamento_id, patio_id, usina_id",
       { count: "exact" }
     )
     .eq("obra_id", obraId)
@@ -119,7 +124,7 @@ export async function listFresagens(
   const patioIds = [...new Set(rows.map((r) => r.patio_id).filter(Boolean))] as string[];
   const usinaIds = [...new Set(rows.map((r) => r.usina_id).filter(Boolean))] as string[];
 
-  const [{ data: trechos }, { data: empreiteiras }, { data: equipamentos }, { data: patios }, { data: usinas }] =
+  const [{ data: trechos }, { data: empreiteiras }, { data: equipamentos }, { data: patios }, { data: usinas }, massas] =
     await Promise.all([
       supabase.from("trecho").select("id, rodovia, km_inicial, km_final").in("id", trechoIds),
       supabase.from("empreiteira").select("id, nome").in("id", empreiteiraIds),
@@ -130,6 +135,7 @@ export async function listFresagens(
       usinaIds.length > 0
         ? supabase.from("usina").select("id, nome").in("id", usinaIds)
         : Promise.resolve({ data: [] as { id: string; nome: string }[] }),
+      buscarMassas(supabase, "fresagem", rows.map((r) => r.id as string)),
     ]);
 
   const trechoMap = new Map((trechos ?? []).map((t) => [t.id as string, t]));
@@ -155,7 +161,9 @@ export async function listFresagens(
       empreiteira_nome: empreiteiraMap.get(r.empreiteira_id as string) ?? "—",
       equipamento_codigo: equipamentoMap.get(r.equipamento_id as string) ?? "—",
       destino_nome: destinoNome,
-      volume_m3: Number(r.volume_m3),
+      ...quantidadeDaLinha(r),
+      massa: massas.get(r.id as string) ?? null,
+      cancelado_em: r.cancelado_em as string | null,
       largura_m: Number(r.largura_m),
       placa_caminhao: r.placa_caminhao as string,
       criado_em: r.criado_em as string,
@@ -172,7 +180,7 @@ export async function getFresagemById(id: string, obraId: string): Promise<Fresa
   const { data: row, error } = await supabase
     .from("fresagem_registro")
     .select(
-      "id, data, hora, volume_m3, largura_m, placa_caminhao, observacao, criado_em, atualizado_em, criado_por, trecho_id, empreiteira_id, equipamento_id, patio_id, usina_id"
+      "id, data, hora, medida, massa_t, volume_m3, cancelado_em, cancelamento_motivo, largura_m, placa_caminhao, observacao, criado_em, atualizado_em, criado_por, trecho_id, empreiteira_id, equipamento_id, patio_id, usina_id"
     )
     .eq("id", id)
     .eq("obra_id", obraId)
@@ -183,7 +191,7 @@ export async function getFresagemById(id: string, obraId: string): Promise<Fresa
     return null;
   }
 
-  const [{ data: trecho }, { data: empreiteira }, { data: equipamento }, { data: destino }, { data: criador }] =
+  const [{ data: trecho }, { data: empreiteira }, { data: equipamento }, { data: destino }, { data: criador }, massas] =
     await Promise.all([
       supabase
         .from("trecho")
@@ -198,6 +206,7 @@ export async function getFresagemById(id: string, obraId: string): Promise<Fresa
       row.criado_por
         ? supabase.from("app_user").select("nome").eq("id", row.criado_por).maybeSingle()
         : Promise.resolve({ data: null }),
+      buscarMassas(supabase, "fresagem", [id]),
     ]);
 
   const destinoNome = row.patio_id
@@ -223,11 +232,15 @@ export async function getFresagemById(id: string, obraId: string): Promise<Fresa
     patio_id: row.patio_id as string | null,
     usina_id: row.usina_id as string | null,
     destino_nome: destinoNome,
-    volume_m3: Number(row.volume_m3),
+    ...quantidadeDaLinha(row),
+    massa: massas.get(id) ?? null,
+    cancelado_em: row.cancelado_em as string | null,
+    cancelamento_motivo: row.cancelamento_motivo as string | null,
     largura_m: Number(row.largura_m),
     placa_caminhao: row.placa_caminhao as string,
     observacao: row.observacao as string | null,
     trecho_id: row.trecho_id as string,
+    criado_por: row.criado_por as string | null,
     criado_por_nome: (criador?.nome as string) ?? null,
     criado_em: row.criado_em as string,
     atualizado_em: row.atualizado_em as string,
@@ -235,7 +248,7 @@ export async function getFresagemById(id: string, obraId: string): Promise<Fresa
 }
 
 /**
- * Atualiza campos operacionais de uma fresagem (volume/largura/placa/
+ * Atualiza campos operacionais de uma fresagem (quantidade/largura/placa/
  * observação) — habilita o ciclo edição→auditoria→restauro (infra 0037).
  */
 export async function updateFresagem(
@@ -249,7 +262,7 @@ export async function updateFresagem(
   const { error } = await supabase
     .from("fresagem_registro")
     .update({
-      volume_m3: values.volume_m3,
+      ...colunasDaMedida(values.medida, values.quantidade),
       largura_m: values.largura_m,
       placa_caminhao: values.placa_caminhao,
       observacao: values.observacao ?? null,

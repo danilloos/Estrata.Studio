@@ -51,7 +51,7 @@ describe("raioPorValor", () => {
 
 describe("camada de ligante", () => {
   it("todas as usinas têm o mesmo tamanho; o rótulo diz a situação da conta", () => {
-    const base = { latitude: -1, longitude: -2, saldoRapM3: 0 };
+    const base = { latitude: -1, longitude: -2, saldoRapT: 0, saldoRapEstimado: false };
     const pontos = normalizarEstoque([
       { ...base, usinaId: "u1", nome: "Usina A", ligante: "saldo_baixo" },
       { ...base, usinaId: "u2", nome: "Usina B", ligante: "sem_conta" },

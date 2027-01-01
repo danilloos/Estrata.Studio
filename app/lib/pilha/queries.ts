@@ -7,6 +7,7 @@ import { listFotosPorEntidade, attachFoto } from "@/lib/anexo/queries";
 import {
   type PilhaSummary,
   type PilhaDetail,
+  type OrigemDensidadePilha,
   type PilhaStatus,
   type PilhaOption,
   type CreatePilhaRpcArgs,
@@ -25,15 +26,14 @@ import {
  * O `obra_id` é filtrado explicitamente aqui (escopo ativo).
  *
  * Sobre a regra de status (DERIVADA):
- *   `status = "atencao"` quando `estoque_pilha.contaminacao` ∈ {"organica",
- *   "inorganica"} — material estranho identificado na pilha. Caso contrário
- *   "disponivel".
+ *   `status = "atencao"` quando a contaminação em vigor ∈ {"organica",
+ *   "inorganica"}. Caso contrário "disponivel".
  *
- *   T-106 trocou a fonte da contaminação: era o último `levantamento_rap`,
- *   tabela sem nenhum caminho de escrita no sistema (nem form, nem RPC, nem
- *   seed), o que deixava o status estruturalmente preso em "disponivel".
- *   Volume e massa continuam vindo do levantamento — troca de fonte deles é
- *   outra fatia (o ledger 0059 é o sucessor natural), fora do escopo do T-106.
+ *   A contaminação em vigor é a do último levantamento; sem levantamento, a do
+ *   cadastro. Assim a pilha contaminada volta quando um levantamento novo a
+ *   encontra limpa. Volume, massa e densidade saem de
+ *   `vw_pilha_ultimo_levantamento` (0265): densidade do levantamento, da obra ou
+ *   da literatura, nesta ordem.
  */
 
 interface PilhaRow {
@@ -52,9 +52,13 @@ interface PilhaRow {
 interface LevantamentoRow {
   pilha_id: string;
   volume_m3: number;
-  densidade: number | null;
   contaminacao: string | null;
+  massa_t: number | null;
+  densidade_usada: number | null;
+  densidade_origem: OrigemDensidadePilha | null;
 }
+
+const COLUNAS_LEVANTAMENTO = "pilha_id, volume_m3, contaminacao, massa_t, densidade_usada, densidade_origem";
 
 /**
  * Lista pilhas da obra ativa com último levantamento (join client-side).
@@ -96,7 +100,7 @@ export async function listPilhas(obraId: string): Promise<PilhaSummary[]> {
   const pilhaIds = pilhas.map((p) => p.id);
   const { data: levantData, error: levantErr } = await supabase
     .from("vw_pilha_ultimo_levantamento")
-    .select("pilha_id, volume_m3, densidade, contaminacao")
+    .select(COLUNAS_LEVANTAMENTO)
     .in("pilha_id", pilhaIds);
 
   if (levantErr) {
@@ -120,12 +124,8 @@ export async function listPilhas(obraId: string): Promise<PilhaSummary[]> {
   return pilhas.map((p) => {
     const lev = ultimos.get(p.id);
     const volume_m3 = lev?.volume_m3 ?? null;
-    const densidade = lev?.densidade ?? null;
-    const massa_t =
-      volume_m3 !== null && densidade !== null
-        ? Number((volume_m3 * densidade).toFixed(3))
-        : null;
-    const contaminacao = p.contaminacao;
+    const massa_t = lev?.massa_t ?? null;
+    const contaminacao = lev?.contaminacao ?? p.contaminacao;
     const status: PilhaStatus = deriveStatus(contaminacao);
     return {
       id: p.id,
@@ -149,12 +149,8 @@ export async function listPilhas(obraId: string): Promise<PilhaSummary[]> {
 /**
  * Detalhe de uma pilha (T-20).
  *
- * Estratégia: 2 queries sequenciais (pilha → último levantamento). PostgREST
- * não suporta `DISTINCT ON`, então repetimos o padrão de T-19 (join client-
- * side do último levantamento via `order + limit 1`).
- *
  * Retorna null quando:
- *   - pilha não existe ou foi soft-deleted (`ativo=false`)
+ *   - pilha não existe ou está inativa (a cancelada abre, com o motivo)
  *   - RLS bloqueou acesso (obra não acessível ao usuário)
  *   - erro de comunicação (loga warning, não lança)
  *
@@ -174,11 +170,11 @@ export async function getPilha(
     .select(
       "id, nome, usina_id, rodovia, km, municipio, sentido, cerca_tela, tipo_estoque, " +
         "latitude, longitude, observacao, criado_em, atualizado_em, criado_por, " +
-        "contaminacao, teor_cap_residual_percent, umidade_percent, finos_percent"
+        "contaminacao, teor_cap_residual_percent, umidade_percent, finos_percent, cancelado_em, cancelamento_motivo"
     )
     .eq("id", id)
     .eq("obra_id", obraId)
-    .eq("ativo", true)
+    .or("ativo.eq.true,cancelado_em.not.is.null")
     .maybeSingle();
 
   if (error || !pilhaRow) {
@@ -206,16 +202,17 @@ export async function getPilha(
     teor_cap_residual_percent: number | null;
     umidade_percent: number | null;
     finos_percent: number | null;
+    cancelado_em: string | null;
+    cancelamento_motivo: string | null;
   };
 
   // 2. Último levantamento + usina + criador em paralelo.
-  const [{ data: levantRows }, { data: usinaRow }, { data: criadorRow }] = await Promise.all([
+  const [{ data: levantRow }, { data: usinaRow }, { data: criadorRow }] = await Promise.all([
     supabase
-      .from("levantamento_rap")
-      .select("pilha_id, volume_m3, densidade, contaminacao, data")
+      .from("vw_pilha_ultimo_levantamento")
+      .select(COLUNAS_LEVANTAMENTO)
       .eq("pilha_id", id)
-      .order("data", { ascending: false })
-      .limit(1),
+      .maybeSingle(),
     row.usina_id
       ? supabase.from("usina").select("nome").eq("id", row.usina_id).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -224,16 +221,11 @@ export async function getPilha(
       : Promise.resolve({ data: null }),
   ]);
 
-  const lev = (levantRows?.[0] ?? null) as unknown as LevantamentoRow | null;
+  const lev = (levantRow ?? null) as unknown as LevantamentoRow | null;
 
-  // Computa massa_t + status (mesma lógica de listPilhas).
   const volume_m3 = lev?.volume_m3 ?? null;
-  const densidade = lev?.densidade ?? null;
-  const massa_t =
-    volume_m3 !== null && densidade !== null
-      ? Number((volume_m3 * densidade).toFixed(3))
-      : null;
-  const contaminacao = row.contaminacao;
+  const massa_t = lev?.massa_t ?? null;
+  const contaminacao = lev?.contaminacao ?? row.contaminacao;
 
   return {
     id: row.id,
@@ -246,7 +238,8 @@ export async function getPilha(
     municipio: row.municipio,
     volume_m3,
     massa_t,
-    densidade,
+    densidade: lev?.densidade_usada ?? null,
+    densidade_origem: lev?.densidade_origem ?? null,
     contaminacao,
     latitude: row.latitude,
     longitude: row.longitude,
@@ -256,6 +249,9 @@ export async function getPilha(
     tipo_estoque: row.tipo_estoque,
     observacao: row.observacao,
     criado_em: row.criado_em,
+    criado_por: row.criado_por,
+    cancelado_em: row.cancelado_em,
+    cancelamento_motivo: row.cancelamento_motivo,
     criado_por_nome: (criadorRow?.nome as string | undefined) ?? null,
     teor_cap_residual_percent: row.teor_cap_residual_percent,
     umidade_percent: row.umidade_percent,
@@ -286,6 +282,7 @@ export async function listLevantamentosByPilha(
     .eq("pilha_id", pilhaId)
     .eq("obra_id", obraId)
     .order("data", { ascending: false })
+    .order("criado_em", { ascending: false })
     .limit(20);
 
   if (error || !data) {

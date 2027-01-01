@@ -836,6 +836,11 @@ export async function podeHabilitarEmpreiteira(obraId: string): Promise<boolean>
   return adminOuGestorDaObra(obraId);
 }
 
+/** Confirmar densidade medida em campo: espelha a política `densidade_obra_insert` (0265). */
+export async function podeConfirmarDensidade(obraId: string): Promise<boolean> {
+  return adminOuGestorDaObra(obraId);
+}
+
 /** Habilitar laboratório na obra: espelha a política `ol_manage` de `obra_laboratorio`. */
 export async function podeHabilitarLaboratorio(obraId: string): Promise<boolean> {
   if (!obraId) return false;
@@ -974,6 +979,16 @@ export async function podeGerirLaboratorio(): Promise<boolean> {
 /** Cadastrar e editar jazida, liberar etapa e registrar análise: só o administrador do cliente (`jazida_write`, `jazida_analise_write`). */
 export async function podeGerirJazida(): Promise<boolean> {
   return podeNoCliente("is_tenant_admin");
+}
+
+/**
+ * Quem cancela fresagem, transferência, pilha e densidade: administrador do cliente, gestor da obra ou quem lançou, se
+ * ainda escreve na obra. Espelha `cancelar_registro` (0265). Recebe o autor do registro; jazida usa `podeGerirJazida`.
+ */
+export async function quemCancela(obraId: string): Promise<(criadoPor: string | null) => boolean> {
+  const [user, supabase, escreve] = await Promise.all([requireUser(), createServerClient(), podeEscrever(obraId)]);
+  const { is_tenant_admin, is_gestor_obra } = await resolveUserContext(supabase, user.id, obraId);
+  return (criadoPor) => is_tenant_admin || is_gestor_obra || (escreve && criadoPor === user.id);
 }
 
 /** Regra que vale no cliente inteiro, sem obra. Erro na leitura nega. */

@@ -25,7 +25,8 @@ export interface MapaUsinaEstoque {
   longitude: number | null;
   /** Pior situação entre as contas de ligante da usina. */
   ligante: LiganteUsina;
-  saldoRapM3: number;
+  saldoRapT: number;
+  saldoRapEstimado: boolean;
 }
 
 export interface MapaPatioFresagem {
@@ -33,7 +34,7 @@ export interface MapaPatioFresagem {
   nome: string;
   latitude: number;
   longitude: number;
-  volumeM3: number;
+  massaT: number;
 }
 
 /** Só pontos com coordenada válida entram no mapa — filtro compartilhado pelas 4 camadas. */

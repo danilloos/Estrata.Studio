@@ -1,4 +1,5 @@
-import { z, msgTipo } from "@/lib/zod";
+import { z } from "@/lib/zod";
+import { colunasDaMedida, MEDIDAS_TRANSFERENCIA, QUANTIDADE_FIELD, type QuantidadeRegistrada } from "@/lib/fresado/medida";
 import { PLACA_REGEX, PLACA_MENSAGEM, normalizarPlaca } from "@/lib/domain/placa";
 
 /**
@@ -27,10 +28,8 @@ export const TRANSFERENCIA_RAP_FORM_SCHEMA = z.object({
     .trim()
     .min(1, "Hora é obrigatória")
     .regex(/^\d{2}:\d{2}$/, "Use o formato HH:MM"),
-  volume_m3: z
-    .number({ error: msgTipo("Volume deve ser numérico") })
-    .positive("Volume deve ser > 0")
-    .max(100_000, "Volume máximo: 100.000 m³"),
+  medida: z.enum(MEDIDAS_TRANSFERENCIA, { error: "Escolha como a quantidade foi medida" }),
+  quantidade: QUANTIDADE_FIELD,
   placa_caminhao: z
     .string()
     .transform(normalizarPlaca)
@@ -45,12 +44,11 @@ export const TRANSFERENCIA_RAP_FORM_SCHEMA = z.object({
 
 export type TransferenciaRapFormValues = z.infer<typeof TRANSFERENCIA_RAP_FORM_SCHEMA>;
 
-export interface TransferenciaRapInsertPayload {
+export interface TransferenciaRapInsertPayload extends ReturnType<typeof colunasDaMedida> {
   pilha_origem_id: string;
   usina_destino_id: string;
   data: string;
   hora: string;
-  volume_m3: number;
   placa_caminhao: string;
   observacao: string | null;
   obra_id: string;
@@ -65,7 +63,7 @@ export function buildTransferenciaRapInsert(
     usina_destino_id: values.usina_destino_id,
     data: values.data,
     hora: values.hora,
-    volume_m3: values.volume_m3,
+    ...colunasDaMedida(values.medida, values.quantidade),
     placa_caminhao: values.placa_caminhao,
     observacao: values.observacao ?? null,
     obra_id: obraId,
@@ -73,13 +71,14 @@ export function buildTransferenciaRapInsert(
 }
 
 /** Row da listagem — junta `transferencia_rap` + nome da pilha de origem + nome da usina. */
-export interface TransferenciaRapRow {
+export interface TransferenciaRapRow extends QuantidadeRegistrada {
   id: string;
   data: string;
   hora: string | null;
   pilha_origem_nome: string;
   usina_destino_nome: string;
-  volume_m3: number;
+  cancelamento_motivo: string | null;
+  criado_por: string | null;
   placa_caminhao: string;
   observacao: string | null;
   criado_em: string;
