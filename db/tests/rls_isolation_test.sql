@@ -35602,6 +35602,41 @@ begin
 exception when others then perform pg_temp.tp_res('C1624_0264_falta_receita_aprovada', false, 'erro: ' || sqlerrm);
 end $$;
 
+-- C1625 — registrado no celular antes da parada e recebido depois: entra com marca; depois da parada, com hora futura, inválida ou ausente, é recusado. A hora da parada não se grava à mão.
+do $$
+declare v_obra uuid; v_linha public.ensaio; v_novo uuid := gen_random_uuid(); v_parada timestamptz; v_mantida timestamptz; v_forjada timestamptz; v_limpa timestamptz;
+  recusas text[] := '{}'; aceitas text[] := '{}'; h text; t text; marca text; fora text; escreve text; n int; ok boolean;
+begin
+  select e.* into v_linha from public.ensaio e join public.obra o on o.id = e.obra_id
+   where o.status = 'ativo' and e.tenant_id = '00000000-0000-0000-0000-0000000000a1' limit 1;
+  v_obra := v_linha.obra_id;
+  update public.obra set status = 'pausado' where id = v_obra returning parada_em into v_parada;
+  update public.obra set status = 'encerrado' where id = v_obra returning parada_em into v_mantida;
+  update public.obra set parada_em = now() + interval '1 year' where id = v_obra returning parada_em into v_forjada;
+  foreach h in array array['', '{}', '{"x-registrado-em":"ontem"}', json_build_object('x-registrado-em', v_parada + interval '1 second')::text, json_build_object('x-registrado-em', now() + interval '1 year')::text] loop
+    perform set_config('request.headers', h, true);
+    recusas := recusas || pg_temp.op_ins('ensaio', v_obra);
+  end loop;
+  perform set_config('request.headers', json_build_object('x-registrado-em', v_parada - interval '1 hour')::text, true);
+  foreach t in array array['aplicacao_cbuq', 'saida_carga', 'ensaio_campo', 'ficha_en_saio'] loop
+    aceitas := aceitas || pg_temp.op_ins(t, v_obra);
+  end loop;
+  v_linha.id := v_novo;
+  insert into public.ensaio select (v_linha).*;
+  perform set_config('request.headers', '', true);
+  select count(*) into n from public.lancamento_atrasado where obra_id = v_obra;
+  marca := pg_temp.lg_val('A', format('select tabela || (registrado_em < parada_em)::text from public.lancamento_atrasado where registro_id = %L', v_novo));
+  fora := pg_temp.lg_val('B', format('select count(*)::text from public.lancamento_atrasado where registro_id = %L', v_novo));
+  escreve := pg_temp.lg_val('A', format('delete from public.lancamento_atrasado where registro_id = %L returning tabela', v_novo));
+  delete from public.ensaio where id = v_novo;
+  update public.obra set status = 'ativo' where id = v_obra returning parada_em into v_limpa;
+  ok := v_parada is not null and v_mantida = v_parada and v_forjada = v_parada and v_limpa is null
+    and recusas = array['OB001', 'OB001', 'OB001', 'OB001', 'OB001'] and not ('OB001' = any (aceitas)) and n = 1
+    and marca = 'ensaiotrue' and fora = '0' and escreve = 'E:42501';
+  perform pg_temp.tp_res('C1625_0263_recebido_depois_da_parada', coalesce(ok, false), format('recusas=%s · aceitas=%s · marcas=%s · lida=%s · outro cliente=%s · apagar=%s · parada mantida=%s/%s limpa=%s', recusas, aceitas, n, marca, fora, escreve, v_mantida = v_parada, v_forjada = v_parada, v_limpa is null));
+exception when others then perform pg_temp.tp_res('C1625_0263_recebido_depois_da_parada', false, 'erro: ' || sqlerrm);
+end $$;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

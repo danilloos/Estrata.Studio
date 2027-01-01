@@ -4,11 +4,13 @@
 -- 2. Obra pausada ou encerrada recusa lançamento novo (código OB001). O que já começou termina: a carga que saiu descarrega e vira
 --    aplicação, a ficha da amostra colhida, do concreto moldado e do ensaio repetido de uma NC nasce, e a NC segue até o fim.
 --    Edição de registro existente não muda. O reenvio do que o celular já gravou passa (o registro com o mesmo id já existe).
+--    O que o celular registrou sem internet antes da parada e chega depois entra, com marca em lancamento_atrasado (DECISÃO-527,
+--    resposta 19). A hora do celular vem no cabeçalho X-Registrado-Em do pedido; sem ele, ou com hora inválida, a regra é recusar.
 -- 3. A NC de carga retida ou recusada só encerra depois de encerrada a retenção ou a recusa.
 -- 4. vw_lote_massa: por lote e obra, a massa aplicada e a devolvida da pista, em separado.
 --
 -- Os códigos próprios deixam o aplicativo escolher a frase sem ler o texto da mensagem.
--- Teste: C1619 a C1623 de db/tests/rls_isolation_test.sql.
+-- Teste: C1619 a C1623 e C1625 de db/tests/rls_isolation_test.sql.
 
 create or replace function public.abrir_lote(p_usina uuid, p_dosagem uuid, p_data date DEFAULT NULL::date) RETURNS TABLE(lote_id uuid, lote_codigo text)
     LANGUAGE plpgsql SECURITY DEFINER
@@ -102,6 +104,58 @@ begin
   return query select v_id, v_novo;
 end $_$;
 
+-- Quando a obra parou. Só o gatilho grava: de pausada para encerrada vale a primeira parada, e reativar limpa.
+alter table public.obra add column parada_em timestamptz;
+comment on column public.obra.parada_em is 'Momento em que a obra saiu de ativa (pausada ou encerrada); nulo na obra ativa. Gravado pelo gatilho. 0263.';
+-- Obra já parada: a última alteração do cadastro é o que se sabe da parada.
+update public.obra set parada_em = atualizado_em where status <> 'ativo';
+
+create function public.fn_obra_parada_em() returns trigger
+    language plpgsql
+    set search_path to ''
+    as $$
+begin
+  new.parada_em := case
+    when new.status = 'ativo' then null
+    when tg_op = 'UPDATE' and old.status <> 'ativo' then old.parada_em
+    else clock_timestamp()
+  end;
+  return new;
+end
+$$;
+revoke all on function public.fn_obra_parada_em() from public, anon, authenticated;
+create trigger trg_obra_parada_em before insert or update of status, parada_em on public.obra
+    for each row execute function public.fn_obra_parada_em();
+
+create table public.lancamento_atrasado (
+  tabela text not null,
+  registro_id uuid not null,
+  tenant_id uuid not null references public.tenant(id) on delete cascade,
+  obra_id uuid not null references public.obra(id) on delete cascade,
+  registrado_em timestamptz not null,
+  parada_em timestamptz not null,
+  recebido_em timestamptz not null default now(),
+  primary key (tabela, registro_id)
+);
+create index ix_lancamento_atrasado_obra on public.lancamento_atrasado (obra_id);
+create index ix_lancamento_atrasado_tenant on public.lancamento_atrasado (tenant_id);
+comment on table public.lancamento_atrasado is
+  'Lançamento feito sem internet antes da parada da obra e recebido depois dela: hora do celular, hora da parada e hora do recebimento. Só o gatilho trg_0_obra_parada grava. 0263.';
+alter table public.lancamento_atrasado enable row level security;
+revoke all on table public.lancamento_atrasado from public, anon, authenticated;
+grant select on table public.lancamento_atrasado to authenticated;
+grant all on table public.lancamento_atrasado to service_role;
+create policy lancamento_atrasado_select on public.lancamento_atrasado for select to authenticated
+  using (tenant_id = (select public.current_tenant_id()) and obra_id in (select public.user_obra_ids()));
+create policy laboratorio_sem_leitura on public.lancamento_atrasado as restrictive for select to authenticated
+  using (not (select public.eh_so_laboratorio()));
+create policy leitor_sem_escrita_ins on public.lancamento_atrasado as restrictive for insert to authenticated
+  with check (obra_id in (select public.pode_escrever_obra_ids()));
+create policy leitor_sem_escrita_upd on public.lancamento_atrasado as restrictive for update to authenticated
+  using (obra_id in (select public.pode_escrever_obra_ids())) with check (obra_id in (select public.pode_escrever_obra_ids()));
+create policy leitor_sem_escrita_del on public.lancamento_atrasado as restrictive for delete to authenticated
+  using (obra_id in (select public.pode_escrever_obra_ids()));
+
 create function public.fn_obra_parada_recusa() returns trigger
     language plpgsql security definer
     set search_path to ''
@@ -110,12 +164,14 @@ declare
   v_status text;
   v_linha  jsonb := to_jsonb(new);
   v_existe boolean;
+  v_parada timestamptz;
+  v_registrado timestamptz;
 begin
   if new.obra_id is null then
     return new;
   end if;
   -- Obra de outro cliente segue para as regras da tabela: a situação dela não é dita a quem é de fora.
-  select o.status into v_status from public.obra o
+  select o.status, o.parada_em into v_status, v_parada from public.obra o
    where o.id = new.obra_id and (auth.uid() is null or o.tenant_id = public.current_tenant_id());
   if v_status is null or v_status = 'ativo' then
     return new;
@@ -139,6 +195,17 @@ begin
   -- Reenvio do celular: o registro já chegou antes da parada.
   execute format('select exists (select 1 from %I.%I where id = $1)', tg_table_schema, tg_table_name) into v_existe using new.id;
   if v_existe then
+    return new;
+  end if;
+  -- Registrado no celular antes da parada e recebido depois: entra, com marca.
+  begin
+    v_registrado := nullif(current_setting('request.headers', true), '')::json ->> 'x-registrado-em';
+  exception when others then
+    v_registrado := null;
+  end;
+  if v_registrado < v_parada then
+    insert into public.lancamento_atrasado (tabela, registro_id, tenant_id, obra_id, registrado_em, parada_em)
+    values (tg_table_name, new.id, new.tenant_id, new.obra_id, v_registrado, v_parada);
     return new;
   end if;
 
