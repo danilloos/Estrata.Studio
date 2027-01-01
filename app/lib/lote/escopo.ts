@@ -1,9 +1,27 @@
 import "server-only";
 import { logger } from "@/lib/logger";
-import type { createServerClient } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 import { somarSaidasPorLote, volumePorObra, type LoteComVolume } from "@/lib/domain/carga/volume";
 
 type Supabase = Awaited<ReturnType<typeof createServerClient>>;
+
+/** Massa do lote na obra, em toneladas: o que virou aplicação e o que voltou da pista. */
+export type MassaDoLote = { aplicada: number; devolvida: number };
+
+/** Lote sem linha na view tem massa zero; erro de leitura ou falta de obra devolve `null` (a tela mostra traço, não zero). */
+export async function massaDosLotes(obraId: string | null, ids: readonly string[]): Promise<Record<string, MassaDoLote> | null> {
+  if (!obraId) return null;
+  if (ids.length === 0) return {};
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("vw_lote_massa").select("lote_id, aplicada_t, devolvida_t").in("lote_id", ids).eq("obra_id", obraId);
+  if (error) {
+    logger.warn({ err: error }, "[lote.massaDosLotes]");
+    return null;
+  }
+  const massas: Record<string, MassaDoLote> = Object.fromEntries(ids.map((id) => [id, { aplicada: 0, devolvida: 0 }]));
+  for (const m of data ?? []) massas[m.lote_id as string] = { aplicada: Number(m.aplicada_t), devolvida: Number(m.devolvida_t) };
+  return massas;
+}
 
 /**
  * Escopo "lotes da obra" (T-250 fatia 3, DECISÃO-76): o lote antigo da obra

@@ -45,6 +45,8 @@ import { FichaDetalhe } from "./FichaDetalhe";
 import { GradeFichaPanel } from "./grade/GradeFichaPanel";
 import { HistoricoDecisoes } from "./HistoricoDecisoes";
 import { RepeticaoDaFicha } from "./RepeticaoDaFicha";
+import { RecebidoDepoisDaParada } from "@/components/obras/RecebidoDepoisDaParada";
+import { lancamentoAtrasado } from "@/lib/obra/atraso_queries";
 import { CilindrosLigados } from "@/components/concreto/CilindrosLigados";
 import { amostraDaFicha, amostrasParaFicha } from "@/lib/amostra_campo/queries";
 import { materialDaFicha } from "@/lib/domain/amostra/amostra";
@@ -143,6 +145,8 @@ export default async function FichaDetalhePage(
     getRepeticaoDaFicha(id),
     situacaoDaAssinatura(id),
     listAssinaturasByFichaId(id),
+    // O laboratório não recebe a marca: ela fala da obra, não do ensaio.
+    soLaboratorio ? null : lancamentoAtrasado("ficha_en_saio", id),
   ]);
   lateraisP.catch(() => {}); // a página pode sair por `notFound()` antes de esperá-las: sem rejeição solta
   const [ficha, permissoes] = await Promise.all([fichaP, permissoesP]);
@@ -159,7 +163,7 @@ export default async function FichaDetalhePage(
   const materialAmostra = materialDaFicha(ficha.fe_code);
   const amostraAberta = permissoes[1] && ["rascunho", "em_coleta", "em_ensaio"].includes(ficha.status);
   // 2ª onda: tudo que depende da ficha. As funções de permissão já têm resposta guardada da 1ª onda.
-  const [[versoes, equipamentos, historico, emissoes, contextoValidador, equipamentosLab, repeticao, assinatura, assinaturas], [exp, podeDescartar, podeLigar, destinosDoLaboratorio, grade, amostra, amostrasOpcoes]] = await Promise.all([lateraisP, Promise.all([
+  const [[versoes, equipamentos, historico, emissoes, contextoValidador, equipamentosLab, repeticao, assinatura, assinaturas, atraso], [exp, podeDescartar, podeLigar, destinosDoLaboratorio, grade, amostra, amostrasOpcoes]] = await Promise.all([lateraisP, Promise.all([
     // 0228: o que esta pessoa baixa desta ficha (a mesma função da rota): PDF (com marca antes de validar) e planilha (só validada).
     exportacoesDaFicha(obraId, ficha.status),
     // Laboratório nunca valida nem devolve (DECISÃO-371); só descarta o próprio rascunho e liga equipamento.
@@ -179,6 +183,11 @@ export default async function FichaDetalhePage(
     materialAmostra && amostraAberta ? amostrasParaFicha(obraId, materialAmostra) : [],
   ])]);
   const secaoDecisoes = <HistoricoDecisoes decisoes={historico.decisoes} desde={historico.desde} emissoes={emissoes} assinaturas={assinaturas} />;
+  const avisoAtraso = atraso && (
+    <div className="mx-auto max-w-[1400px] px-6 pt-6">
+      <RecebidoDepoisDaParada atraso={atraso} />
+    </div>
+  );
   const podeValidar = contextoValidador ? ehValidadorFicha(contextoValidador) : false;
   // 0259: em ensaio, só se valida ou reprova depois da assinatura; sem ela os dois botões não aparecem.
   const destinosPermitidos =
@@ -222,6 +231,7 @@ export default async function FichaDetalhePage(
 
     return (
       <>
+      {avisoAtraso}
       <RepeticaoDaFicha {...repeticao} />
       <GradeFichaPanel
         // Traço novo recalcula a ficha no servidor: a grade nasce de novo com os valores gravados.
@@ -257,6 +267,7 @@ export default async function FichaDetalhePage(
   // Wave 2+ fallback — FichaDetalhe server-only (read-only legado).
   return (
     <>
+      {avisoAtraso}
       <RepeticaoDaFicha {...repeticao} />
       <FichaDetalhe ficha={ficha} versoes={versoes} equipamentos={equipamentos} podeValidar={podeValidar} podeDescartar={podeDescartar} destinosPermitidos={destinosPermitidos} soLaboratorio={soLaboratorio} />
       <div className="px-6 max-w-[1400px] mx-auto">

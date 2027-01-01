@@ -33,6 +33,7 @@ vi.mock("@/lib/lote/detalhe/queries", () => ({
   numeroDaNotaDaUsina: (...a: unknown[]) => h.numeroDaNotaDaUsina(...a),
   listAplicacoesByLote: async () => [],
 }));
+vi.mock("@/lib/lote/escopo", () => ({ massaDosLotes: async () => ({ "lote-1": { aplicada: 30, devolvida: 5 } }) }));
 vi.mock("@/lib/lote/detalhe/media", () => ({
   calcularMediasLote: h.calcularMediasLote,
   situacaoLaboratorioLote: h.situacaoLaboratorioLote,
@@ -54,6 +55,13 @@ async function abrir() {
 }
 
 describe("/lotes/[id]: média do lote só para quem vê relatórios", () => {
+  it("0263: a massa aplicada e a devolvida do lote na obra chegam à tela", async () => {
+    h.podeVerRelatorios.mockResolvedValue(true);
+    h.calcularMediasLote.mockResolvedValue({ medias: null, leituraFalhou: false });
+    await abrir();
+    expect(h.props?.massa).toEqual({ aplicada: 30, devolvida: 5 });
+  });
+
   beforeEach(() => {
     h.props = null;
     // 0180: o lote vem sem o fator; o fator vem de getFpDoLote (tabela própria, só para quem vê relatórios).

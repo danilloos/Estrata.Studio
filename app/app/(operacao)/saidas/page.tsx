@@ -34,6 +34,7 @@ import { APP_URL } from "@/lib/app-url";
 import { urlTicketCarga } from "@/lib/domain/carga/ticket";
 import { CONFERENCIA_MOTIVO_LABEL } from "@/lib/carga/status";
 import type { SaidaRow } from "@/lib/carga/schema";
+import { lancamentoAtrasado } from "@/lib/obra/atraso_queries";
 import { SaidaForm } from "./SaidaForm";
 import { SaidasNoAparelho } from "./SaidasNoAparelho";
 import { CopiaLocal } from "./CopiaLocal";
@@ -51,8 +52,9 @@ export default async function SaidasPage({ searchParams }: { searchParams: Promi
   if (ticket) {
     const s = await getSaida(ticket);
     if (!s) return <p className="p-4 text-app-body">Saída não encontrada.</p>;
-    const [podeRegistrar, podeEncerrar, podeResolver] = await Promise.all([
+    const [podeRegistrar, podeEncerrar, podeResolver, atraso] = await Promise.all([
       podeRegistrarSaida(s.usinaId), podeEncerrarRetencao(s.usinaId), podeResolverConferencia(s.usinaId),
+      lancamentoAtrasado("saida_carga", s.saida.id),
     ]);
     const voltar = `/saidas?usina=${s.usinaId}${lote ? `&lote=${lote}` : ""}`;
     return (
@@ -63,6 +65,7 @@ export default async function SaidasPage({ searchParams }: { searchParams: Promi
         podeRegistrar={podeRegistrar}
         podeEncerrar={podeEncerrar}
         podeResolver={podeResolver}
+        atraso={atraso}
       />
     );
   }

@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@/lib/supabase-server";
 import { requireUser } from "@/lib/auth";
+import { mensagemErroBanco } from "@/lib/db/erro";
 import { logger } from "@/lib/logger";
 import { ensaiosDaAmostra } from "@/lib/domain/sondagem/laboratorio";
 import { rotuloCamada } from "./ensaios";
@@ -104,7 +105,7 @@ export async function gravarLabDoFuro(sondagemId: string, obraId: string, lab: L
   const { error } = await supabase.from("ensaio").insert(novos);
   if (error) {
     logger.warn({ err: error, sondagemId }, "[sondagem.gravarLabDoFuro] insert");
-    return { ok: false, error: FALHA };
+    return { ok: false, error: mensagemErroBanco(error, { padrao: FALHA }) };
   }
   return { ok: true, criados: novos.length, existentes };
 }

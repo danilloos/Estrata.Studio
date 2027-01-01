@@ -13,6 +13,7 @@ vi.mock("@/lib/rate-limit", () => ({ estourouLimite: () => h.limite, respostaRat
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "00000000-0000-0000-0000-00000000000a" }) }) }));
 vi.mock("@/lib/supabase-server", () => ({
+  comMomentoDoRegistro: (_iso: string | undefined, fazer: () => Promise<unknown>) => fazer(),
   createServerClient: async () => ({ auth: { getUser: async () => ({ data: { user: h.user } }) }, rpc: h.rpc }),
 }));
 

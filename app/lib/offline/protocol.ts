@@ -235,6 +235,8 @@ export interface SyncRequest {
   saida?: SaidaOfflineDados;
   // descarga_create (T-250 fatia 6): os dados da descarga (sem as fotos, que sobem depois).
   descarga?: DescargaOfflineDados;
+  // 0263: quando o aparelho registrou; a obra parada aceita o que foi lançado antes da parada.
+  registradoEm?: string;
 }
 
 /**
@@ -334,6 +336,7 @@ export const SYNC_BODY_SCHEMA = z.object({
   saida: SAIDA_OFFLINE_SCHEMA.optional(),
   // T-250 fatia 6: o schema da descarga já limita cada campo (mesmo da descarga online).
   descarga: DESCARGA_OFFLINE_SCHEMA.optional(),
+  registradoEm: z.string().datetime().optional(),
 });
 
 export type SyncBody = z.infer<typeof SYNC_BODY_SCHEMA>;

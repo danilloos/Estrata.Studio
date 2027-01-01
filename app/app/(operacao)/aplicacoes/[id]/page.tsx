@@ -17,6 +17,8 @@ import {
   motivoAplicacaoToBadgeStatus,
 } from "@/lib/trecho/status";
 import { FotosCampoPanel } from "@/components/campo/FotosCampoPanel";
+import { RecebidoDepoisDaParada } from "@/components/obras/RecebidoDepoisDaParada";
+import { lancamentoAtrasado } from "@/lib/obra/atraso_queries";
 import { anexarFotoAction } from "../actions";
 
 /**
@@ -34,7 +36,7 @@ export default async function AplicacaoDetalhePage(
   const aplicacao = await getAplicacaoById(params.id);
   if (!aplicacao) notFound();
 
-  const fotos = await listAplicacaoFotos(aplicacao.id);
+  const [fotos, atraso] = await Promise.all([listAplicacaoFotos(aplicacao.id), lancamentoAtrasado("aplicacao_cbuq", aplicacao.id)]);
   const verLote = await podeVerLotes();
   const podeAnexar = await podeAnexarFotoAplicacao(aplicacao.id);
   // 0204 (P5): reabrir é do gestor e do administrador (mesma função da action); só vale para a fechada que veio da descarga.
@@ -89,6 +91,8 @@ export default async function AplicacaoDetalhePage(
           }
         />
       </header>
+
+      <RecebidoDepoisDaParada atraso={atraso} />
 
       <section className="rounded-lg border border-subtle bg-paper p-4 elev-lattice">
         <dl className="grid grid-cols-2 gap-4 text-app-body">

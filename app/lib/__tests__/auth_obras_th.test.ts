@@ -48,6 +48,7 @@ const LINHA_NOVA = {
   nome: "Obra 1",
   codigo: "O1",
   projeto_id: "p1",
+  status: "encerrado",
   projeto: { nome: "Concessão", codigo: "C" },
   trecho_homogeneo_id: "th1",
   obra_principal_id: null,
@@ -69,6 +70,8 @@ describe("listAccessibleObras — campos da hierarquia (T-281 G)", () => {
     expect(h.selects[0]).toContain("trecho_homogeneo_id");
     expect(h.selects[0]).toContain("obra_principal_id");
     expect(h.selects[0]).toContain("tipo_catalogo");
+    expect(h.selects[0]).toContain("status");
+    expect(r?.[0].situacao).toBe("encerrado");
     expect(h.selects[0]).toContain("trecho_homogeneo(codigo, lote_concessao_id)");
     expect(r?.[0]).toMatchObject({
       id: "o1",

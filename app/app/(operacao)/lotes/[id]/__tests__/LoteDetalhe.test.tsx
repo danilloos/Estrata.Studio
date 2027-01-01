@@ -576,3 +576,17 @@ describe("LoteDetalhe", () => {
     });
   });
 });
+
+describe("LoteDetalhe: massa produzida, aplicada e devolvida (0263)", () => {
+  it("mostra as três em separado", () => {
+    render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} massa={{ aplicada: 30, devolvida: 5.5 }} />);
+    expect(screen.getByTestId("lote-field-quantidade")).toHaveTextContent(/Produzida \(t\).*42,5/);
+    expect(screen.getByTestId("lote-field-aplicada")).toHaveTextContent(/Aplicada \(t\).*30/);
+    expect(screen.getByTestId("lote-field-devolvida")).toHaveTextContent(/Devolvida da pista \(t\).*5,5/);
+  });
+
+  it("leitura que falhou mostra traço", () => {
+    render(<LoteDetalhe lote={buildLote()} aplicacoes={[]} sugestaoMotor={null} massa={null} />);
+    expect(screen.getByTestId("lote-field-aplicada")).toHaveTextContent("—");
+  });
+});

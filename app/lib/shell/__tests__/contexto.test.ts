@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const h = vi.hoisted(() => ({ podeEscrever: vi.fn(), membership: vi.fn(), faixas: vi.fn(), cor: null as string | null, lidas: [] as string[] }));
 
 const OBRAS = [
-  { id: "o1", projeto_id: "p1", projeto_nome: "Concessão", nome: "Obra 1", codigo: "O1", role: "gestor" },
+  { id: "o1", projeto_id: "p1", projeto_nome: "Concessão", nome: "Obra 1", codigo: "O1", role: "gestor", situacao: "pausado" },
 ];
 
 vi.mock("@/lib/auth", () => ({
@@ -70,6 +70,7 @@ describe("montarContextoShell", () => {
     expect(h.podeEscrever).not.toHaveBeenCalled();
     expect(h.membership).not.toHaveBeenCalled();
     expect(ctx.escreve).toBe(false);
+    expect(ctx.situacaoObra).toBeNull();
     expect(ctx.obraAcessivel).toBe(false);
     expect(ctx.topbar.concessoes.some((c) => c.ativa || c.obras.some((o) => o.ativa))).toBe(false);
     expect(ctx.precisaAceitar).toBe(false);
@@ -79,6 +80,7 @@ describe("montarContextoShell", () => {
     const ctx = await montarContextoShell(USER, "o1");
     expect(h.podeEscrever).toHaveBeenCalledWith("o1");
     expect(ctx.escreve).toBe(true);
+    expect(ctx.situacaoObra).toBe("pausado");
     expect(ctx.obraAcessivel).toBe(true);
     expect(ctx.topbar.concessoes[0]).toMatchObject({ ativa: true, obras: [{ id: "o1", ativa: true }] });
     expect(ctx.topbar.userRole).toBe("gestor");

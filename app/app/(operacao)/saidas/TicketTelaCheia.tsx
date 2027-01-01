@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { avisarSeSessaoExpirada } from "@/lib/session-timeout";
 import { TicketCarga } from "@/components/carga/TicketCarga";
+import { RecebidoDepoisDaParada } from "@/components/obras/RecebidoDepoisDaParada";
+import type { LancamentoAtrasado } from "@/lib/obra/atraso_queries";
 import { inputCls } from "@/components/ui/inputCls";
 import {
   cancelarSaidaAction,
@@ -36,11 +38,13 @@ export interface TicketTelaCheiaProps {
   podeEncerrar: boolean;
   /** Fatia 5 (DECISÃO-83): gestor/admin resolve a pendência de conferência (`podeResolverConferencia`). */
   podeResolver?: boolean;
+  /** Saída feita sem internet antes da parada da obra e recebida depois. */
+  atraso?: LancamentoAtrasado | null;
 }
 
 const BOTAO = "w-full min-h-[56px] rounded-md font-semibold text-app-body";
 
-export function TicketTelaCheia({ detalhe, url, voltar, podeRegistrar, podeEncerrar, podeResolver = false }: TicketTelaCheiaProps) {
+export function TicketTelaCheia({ detalhe, url, voltar, podeRegistrar, podeEncerrar, podeResolver = false, atraso = null }: TicketTelaCheiaProps) {
   const router = useRouter();
   const { ticket, saida, motorista } = detalhe;
   const [aviso, setAviso] = useState<string | null>(null);
@@ -77,6 +81,7 @@ export function TicketTelaCheia({ detalhe, url, voltar, podeRegistrar, podeEncer
     <div className="fixed inset-0 z-70 overflow-y-auto bg-paper px-4 py-5 space-y-4" data-testid="ticket-tela-cheia">
       <TicketCarga ticket={ticket} url={url} />
       <div className="max-w-sm mx-auto space-y-3">
+        <RecebidoDepoisDaParada atraso={atraso} />
         {liberada && (
           <button type="button" onClick={() => void compartilhar()} className={`${BOTAO} bg-accent-700 text-paper`}>
             Compartilhar

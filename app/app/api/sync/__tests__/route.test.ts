@@ -11,6 +11,7 @@ const USER_OUTRO = "00000000-0000-0000-0000-000000000002";
 
 const h = vi.hoisted(() => ({
   from: vi.fn(),
+  momentos: [] as (string | undefined)[],
   // `user_has_obra` precisa de `true`; as demais RPCs podem ser trocadas por teste (T-272 F8).
   rpcOutras: vi.fn(async (_nome?: string, _args?: unknown): Promise<{ data: unknown; error: unknown }> => ({
     data: true,
@@ -24,6 +25,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => ({ value: OBRA_COOKIE }) }),
 }));
 vi.mock("@/lib/supabase-server", () => ({
+  comMomentoDoRegistro: (iso: string | undefined, fazer: () => Promise<unknown>) => (h.momentos.push(iso), fazer()),
   createServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: USER } } }) },
     rpc: async (nome: string, args: unknown) =>
@@ -135,6 +137,23 @@ describe("POST /api/sync — trava de período (T-272 F8)", () => {
     expect(r.json.code).toBe("validation");
     expect(r.json.error).toMatch(/não está aberto/i);
     expect(r.json.error).toMatch(/Tentar de novo/);
+  });
+
+  it("0263: obra parada (OB001): 400 validation, o lançamento continua na fila", async () => {
+    h.rpcOutras.mockResolvedValue({ data: null, error: { code: "OB001", message: "x" } });
+    const r = await enviar(corpoAplicacao());
+    expect(r.status).toBe(400);
+    expect(r.json.code).toBe("validation");
+    expect(r.json.error).toMatch(/pausada ou encerrada/i);
+    expect(r.json.error).toMatch(/Tentar de novo/);
+  });
+
+  it("0263: a hora em que o lançamento foi feito acompanha a gravação; pendência antiga, sem hora, passa", async () => {
+    h.rpcOutras.mockResolvedValue({ data: { inserted: true }, error: null });
+    h.momentos.length = 0;
+    await enviar({ ...corpoAplicacao(), registradoEm: "2026-12-30T10:00:00.000Z" });
+    expect((await enviar(corpoAplicacao())).status).toBe(200);
+    expect(h.momentos).toEqual(["2026-12-30T10:00:00.000Z", undefined]);
   });
 
   it("PM003 na aplicação: 400 validation pedindo o período", async () => {

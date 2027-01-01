@@ -21,6 +21,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: OBRA_ATIVA }) }) }));
 vi.mock("@/lib/gate/queries", () => ({ getGateEfetivo: h.gate }));
 vi.mock("@/lib/supabase-server", () => ({
+  comMomentoDoRegistro: (_iso: string | undefined, fazer: () => Promise<unknown>) => fazer(),
   createServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: USER } } }) },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => h.lote }) }) }),

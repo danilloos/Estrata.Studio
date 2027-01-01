@@ -25,11 +25,11 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "@/lib/zod";
 import { logger } from "@/lib/logger";
-import { classificarErroBanco, type ErroBancoEntrada } from "@/lib/db/erro";
+import { classificarErroBanco, OBRA_PARADA_FILA, type ErroBancoEntrada } from "@/lib/db/erro";
 import { estourouLimite, respostaRateLimit } from "@/lib/rate-limit";
 import { recusarOrigemInvalida } from "@/lib/http/origem";
 import { lerJsonLimitado } from "@/lib/malha/corpo";
-import { createServerClient } from "@/lib/supabase-server";
+import { comMomentoDoRegistro, createServerClient } from "@/lib/supabase-server";
 import { ACTIVE_OBRA_COOKIE } from "@/lib/auth";
 import { getGateEfetivo } from "@/lib/gate/queries";
 import { BLOQUEIO_SO_GESTOR, podeBloquearLote } from "@/lib/lote/bloqueio";
@@ -140,6 +140,7 @@ function pgErrorToResponse(error: ErroBancoEntrada): NextResponse {
       "O período de medição deste mês não está aberto. Peça ao gestor para reabrir; este lançamento continua na fila, toque em 'Tentar de novo' depois."
     );
   }
+  if (tipo === "obra_parada") return err(400, "validation", OBRA_PARADA_FILA);
   if (tipo === "periodo_a_escolher") {
     return err(
       400,
@@ -224,28 +225,30 @@ export async function POST(req: NextRequest) {
   }
 
   // ------------------------------------------------------------------ 3. Dispatch
-  switch (body.kind) {
-    case "ensaio_campo_create":
-      return handleEnsaioCampoCreate(supabase, obraId, body);
-    case "aplicacao_create":
-      return handleAplicacaoCreate(supabase, obraId, body);
-    case "lote_status_update":
-      return handleStatusUpdate(supabase, user.id, body, "lote");
-    case "periodo_status_update":
-      return handleStatusUpdate(supabase, user.id, body, "periodo");
-    case "ponto_coleta_create":
-      return handlePontoColetaCreate(supabase, body);
-    case "saida_create": {
-      // T-250 fatia 5 (DECISÃO-83): regra e permissão em lib/carga/sync (mesma função do botão).
-      const r = await sincronizarSaidaOffline(body.saida);
-      return json(r.body, r.status);
+  return comMomentoDoRegistro(body.registradoEm, async () => {
+    switch (body.kind) {
+      case "ensaio_campo_create":
+        return handleEnsaioCampoCreate(supabase, obraId, body);
+      case "aplicacao_create":
+        return handleAplicacaoCreate(supabase, obraId, body);
+      case "lote_status_update":
+        return handleStatusUpdate(supabase, user.id, body, "lote");
+      case "periodo_status_update":
+        return handleStatusUpdate(supabase, user.id, body, "periodo");
+      case "ponto_coleta_create":
+        return handlePontoColetaCreate(supabase, body);
+      case "saida_create": {
+        // T-250 fatia 5 (DECISÃO-83): regra e permissão em lib/carga/sync (mesma função do botão).
+        const r = await sincronizarSaidaOffline(body.saida);
+        return json(r.body, r.status);
+      }
+      case "descarga_create": {
+        // T-250 fatia 6 (DECISÃO-90): regra e permissão em lib/descarga/sync (mesma função do botão).
+        const r = await sincronizarDescargaOffline(body.descarga, body.clientUpdatedAt);
+        return json(r.body, r.status);
+      }
     }
-    case "descarga_create": {
-      // T-250 fatia 6 (DECISÃO-90): regra e permissão em lib/descarga/sync (mesma função do botão).
-      const r = await sincronizarDescargaOffline(body.descarga, body.clientUpdatedAt);
-      return json(r.body, r.status);
-    }
-  }
+  });
 }
 
 // ----------------------------------------------------------------------------

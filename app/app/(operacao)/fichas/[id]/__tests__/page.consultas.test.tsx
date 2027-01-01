@@ -220,7 +220,7 @@ describe("página da ficha — idas ao banco", () => {
     expect(p.gmmOpcoes).toEqual([]);
     expect(p.tracosOpcoes).toEqual([]);
     expect(Object.keys(p.limitesConfig as object).length).toBeGreaterThan(0);
-    expect(idas.length).toBeLessThanOrEqual(30); // antes: 41; 23 + densidade máxima (ensaios, obra e traços) + amostra (a da ficha e as da obra) + assinatura (situação e lista)
+    expect(idas.length).toBeLessThanOrEqual(31); // antes: 41; 23 + densidade máxima (ensaios, obra e traços) + amostra (a da ficha e as da obra) + assinatura (situação e lista) + marca de atraso
     expect(profundidade).toBeLessThanOrEqual(6); // antes: 16
   });
 

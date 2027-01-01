@@ -122,6 +122,7 @@ describe("registro de janela e testemunho", () => {
     ["42501", 403, "forbidden"],
     ["23505", 409, "stale"],
     ["23514", 400, "validation"],
+    ["OB001", 400, "validation"],
     ["28000", 503, "server_error"],
     ["57014", 503, "server_error"],
   ])("erro %s do banco vira %i %s", async (codigo, status, code) => {

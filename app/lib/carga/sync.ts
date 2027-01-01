@@ -1,7 +1,7 @@
 import "server-only";
 
 import { logger } from "@/lib/logger";
-import { classificarErroBanco, type ErroBancoEntrada } from "@/lib/db/erro";
+import { classificarErroBanco, OBRA_PARADA_FILA, type ErroBancoEntrada } from "@/lib/db/erro";
 import { createServerClient } from "@/lib/supabase-server";
 import { podeRegistrarSaida } from "@/lib/auth";
 import type { SyncErrorResponse, SyncOkResponse } from "@/lib/offline/protocol";
@@ -39,6 +39,8 @@ function erroDoBanco(e: ErroBancoEntrada): RespostaSync {
       return erro(401, "unauthorized", "Sessão expirada. Entre de novo para enviar.");
     case "referencia":
       return erro(400, "validation", "Lote, caminhão, obra ou termômetro não existe mais no cadastro. Confira online e descarte a pendência.");
+    case "obra_parada":
+      return erro(400, "validation", OBRA_PARADA_FILA);
     case "checagem":
     case "duplicado":
       return erro(400, "validation", "Saída recusada pelo servidor (dado inválido). Confira online e descarte a pendência.");

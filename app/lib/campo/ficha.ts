@@ -120,7 +120,8 @@ export async function gravarFicha(op: OpFicha): Promise<RespostaCampo> {
   if (!criada.id) {
     const frase = criada.error ?? "Ficha inválida.";
     if (criada.falha === "rls") return recusa("forbidden", frase);
-    const definitiva = criada.falha === undefined || criada.falha === "checagem" || criada.falha === "referencia" || criada.falha === "exclusao";
+    const definitiva =
+      criada.falha === undefined || criada.falha === "checagem" || criada.falha === "referencia" || criada.falha === "exclusao" || criada.falha === "obra_parada";
     return definitiva ? recusa("validation", frase) : falhou(frase, "gravar");
   }
 

@@ -225,6 +225,7 @@ O app guarda operações de campo no navegador quando não há rede e as envia d
 - O erro 401 ou 5xx para o envio. O erro permanente fica visível na tela.
 - O gancho `app/lib/offline/useOfflineQueue.ts` tenta de novo ao voltar a rede, ao voltar à aba e a cada 60 s.
 - Os tipos de operação estão em `app/lib/offline/protocol.ts`: `ensaio_campo_create`, `aplicacao_create`, `lote_status_update`, `periodo_status_update`, `ponto_coleta_create`, `saida_create` e `descarga_create`.
+- Cada operação leva a hora em que foi registrada no aparelho (`registradoEm`). O servidor a repassa ao banco no cabeçalho `X-Registrado-Em`. Em obra pausada ou encerrada, só entra o que foi registrado antes da parada, com marca em `lancamento_atrasado`; o resto é recusado e fica na fila.
 - Saída e descarga têm um segundo passo, com as fotos, em `/api/sync/saida-fotos` e `/api/sync/descarga-fotos`.
 - O service worker `app/public/sw.js` guarda arquivos estáticos e navegações. Sem rede, mostra `app/public/offline.html`. Ele nunca intercepta `/api/*` nem POST.
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const ctorMock = vi.fn();
 vi.mock("@neondatabase/postgrest-js", () => ({
@@ -23,11 +23,40 @@ vi.mock("@/lib/neon/session", () => ({
   verificarJwt: vi.fn(),
 }));
 
-import { criarDbClient } from "../supabase-server";
+import { comMomentoDoRegistro, criarDbClient } from "../supabase-server";
 
 function headersEnviados(): Record<string, string> {
   return ctorMock.mock.calls.at(-1)![0].options.global.headers;
 }
+
+describe("comMomentoDoRegistro — hora do lançamento feito sem internet (0263)", () => {
+  const enviado = vi.fn(async (_entrada: unknown, _init?: RequestInit) => new Response(null));
+  const pedir = () => ctorMock.mock.calls.at(-1)![0].options.global.fetch("https://dev.example/rest/x", { method: "POST", headers: { Authorization: "Bearer jwt" } });
+  const cabecalhos = () => new Headers(enviado.mock.calls.at(-1)![1]?.headers);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEON_DATA_API_URL = "https://dev.example/rest";
+    vi.stubGlobal("fetch", enviado);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("dentro da chamada, o pedido ao banco leva X-Registrado-Em e mantém os outros cabeçalhos", async () => {
+    criarDbClient("jwt", null, "sessao");
+    await comMomentoDoRegistro("2026-12-30T10:00:00.000Z", pedir);
+    expect(cabecalhos().get("X-Registrado-Em")).toBe("2026-12-30T10:00:00.000Z");
+    expect(cabecalhos().get("Authorization")).toBe("Bearer jwt");
+  });
+
+  it("fora dela, ou sem hora, o cabeçalho não vai", async () => {
+    criarDbClient("jwt", null, "sessao");
+    await comMomentoDoRegistro("2026-12-30T10:00:00.000Z", pedir);
+    await pedir();
+    expect(cabecalhos().has("X-Registrado-Em")).toBe(false);
+    await comMomentoDoRegistro(undefined, pedir);
+    expect(cabecalhos().has("X-Registrado-Em")).toBe(false);
+  });
+});
 
 describe("criarDbClient — header do cliente assumido (T-209b)", () => {
   beforeEach(() => {

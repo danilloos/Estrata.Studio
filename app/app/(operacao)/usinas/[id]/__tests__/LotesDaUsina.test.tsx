@@ -91,7 +91,7 @@ describe("LotesDaUsina (T-250 fatia 3)", () => {
 
   it("sem mistura ativa: diz o que falta, com o atalho de quem resolve", () => {
     render(<LotesDaUsina {...base} dosagens={[]} cadastros={[{ tipo: "sem_mistura", itens: [], posso_resolver: true, resolvem: ["Ana"] }]} />);
-    expect(screen.getByText(/Não há mistura/)).toBeInTheDocument();
+    expect(screen.getByText(/Não há mistura \(traço\) aprovada/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir os estudos" })).toHaveAttribute("href", "/estudos");
   });
 

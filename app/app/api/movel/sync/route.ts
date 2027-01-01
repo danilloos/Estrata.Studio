@@ -6,6 +6,7 @@ import { aplicarOpCampo } from "@/lib/campo/envio";
 import { CAMPO_OP_SCHEMA } from "@/lib/campo/protocolo";
 import { comSessaoMovel, erroMovel, faltaAceite, responderMovel } from "@/lib/campo/sessao_movel";
 import { recusarOrigemInvalida } from "@/lib/http/origem";
+import { comMomentoDoRegistro } from "@/lib/supabase-server";
 import { lerJsonLimitado } from "@/lib/malha/corpo";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!lido.ok) return erroMovel(lido.status, "bad_request", lido.erro);
     const op = CAMPO_OP_SCHEMA.safeParse(lido.corpo);
     if (!op.success) return erroMovel(400, "validation", op.error.issues[0]?.message ?? "Registro inválido.");
-    const r = await aplicarOpCampo(op.data);
+    const r = await comMomentoDoRegistro("registradoEm" in op.data ? op.data.registradoEm : undefined, () => aplicarOpCampo(op.data));
     return responderMovel(r.corpo, r.status);
   });
 }
