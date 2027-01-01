@@ -1,0 +1,49 @@
+/**
+ * Listas e tipos da monitoração do pavimento. Cada lista espelha um CHECK da migration 0268
+ * (teste de paridade em `__tests__/paridade_sql.test.ts`).
+ */
+
+export const PARAMETROS = ["IRI", "ATR", "D0", "TRINCAS", "BURACOS", "IFI", "ICP", "DESNIVEL"] as const;
+export type Parametro = (typeof PARAMETROS)[number];
+
+/** Situação de uma leitura frente ao limite (view `vw_leitura_pavimento`). */
+export const SITUACOES = ["atende", "em_risco", "nao_atende", "sem_leitura", "sem_limite"] as const;
+export type Situacao = (typeof SITUACOES)[number];
+
+export const SENTIDOS = ["crescente", "decrescente"] as const;
+export type Sentido = (typeof SENTIDOS)[number];
+
+export const PISTAS = ["principal", "marginal"] as const;
+export type Pista = (typeof PISTAS)[number];
+
+export const REFERENCIAS_KM = ["SNV", "PER"] as const;
+export type ReferenciaKm = (typeof REFERENCIAS_KM)[number];
+
+export const FORMATOS = ["iri", "atr", "fwd", "padrao"] as const;
+export type Formato = (typeof FORMATOS)[number];
+
+/** Uma leitura normalizada, pronta para `gravar_carga_pavimento`. */
+export interface LeituraLida {
+  aba: string;
+  linha: number;
+  rodovia: string;
+  uf: string;
+  sentido: Sentido;
+  pista: Pista;
+  faixa: string;
+  km_ini: number;
+  km_fim: number;
+  lat: number | null;
+  lon: number | null;
+  parametro: Parametro;
+  valor: number | null;
+  detalhe: Record<string, number | string>;
+  medido_em: string;
+  observacao: string | null;
+}
+
+export interface ProblemaLinha {
+  aba: string;
+  linha: number;
+  mensagem: string;
+}
