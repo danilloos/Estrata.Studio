@@ -1,4 +1,6 @@
 import { getActiveObraContext } from "@/lib/auth";
+import { CadastrosPendentes } from "@/components/cadastro/CadastrosPendentes";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { listPeriodosMedicao } from "@/lib/trecho/periodo/queries";
 import { listEmpreiteirasForProducaoSelect } from "@/lib/empreiteira/queries";
 import { PeriodoListagem } from "./PeriodoListagem";
@@ -22,6 +24,7 @@ export default async function ProducaoPage() {
     listPeriodosMedicao(obraId),
     listEmpreiteirasForProducaoSelect(obraId),
   ]);
+  const cadastros = empreiteiras.length === 0 ? await cadastrosPendentes(obraId) : [];
 
   return (
     <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">
@@ -38,6 +41,7 @@ export default async function ProducaoPage() {
         <NovoPeriodoPanel empreiteiras={empreiteiras} />
       </header>
 
+      <CadastrosPendentes pendencias={cadastros} obraId={obraId} tipos={["sem_empreiteira"]} />
       <PeriodoListagem rows={periodos} />
     </div>
   );

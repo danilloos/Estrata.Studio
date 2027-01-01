@@ -106,23 +106,23 @@ describe("NovaFichaWizard (funil Control S2)", () => {
 
   // T-198: obra sem etapa não pode ser um bloqueio mudo.
   describe("obra sem etapa", () => {
-    it("admin: aviso 'Obra sem etapa' com link para cadastrar a etapa na obra", () => {
-      renderWizard({ equipamentoInicial: EQUIPAMENTO, etapas: [], podeConfigurarEtapas: true });
-      const aviso = screen.getByRole("alert");
-      expect(aviso.textContent).toContain("Obra sem etapa");
-      const link = screen.getByRole("link", { name: "Cadastrar etapas da obra" });
-      expect(link.getAttribute("href")).toBe("/admin/obras/obra-1");
+    const falta = { tipo: "sem_etapa" as const, itens: [], posso_resolver: false, resolvem: ["Ana"] };
+
+    it("admin: aviso com o link para cadastrar a etapa na obra", () => {
+      renderWizard({ equipamentoInicial: EQUIPAMENTO, etapas: [], cadastros: [{ ...falta, posso_resolver: true }] });
+      expect(screen.getByText(/Esta obra ainda não tem etapa/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Abrir o cadastro da obra" })).toHaveAttribute("href", "/admin/obras/obra-1");
     });
 
-    it("sem permissão: o aviso pede ao administrador e não mostra o link", () => {
-      renderWizard({ equipamentoInicial: EQUIPAMENTO, etapas: [] });
-      expect(screen.getByRole("alert").textContent).toContain("Obra sem etapa");
-      expect(screen.queryByRole("link", { name: "Cadastrar etapas da obra" })).toBeNull();
+    it("sem permissão: o aviso diz quem resolve e não mostra o link", () => {
+      renderWizard({ equipamentoInicial: EQUIPAMENTO, etapas: [], cadastros: [falta] });
+      expect(screen.getByText("Quem resolve: Ana.")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Abrir o cadastro da obra" })).toBeNull();
     });
 
     it("com etapas: nenhum aviso", () => {
       renderWizard({ equipamentoInicial: EQUIPAMENTO });
-      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByTestId("cadastros-pendentes")).toBeNull();
     });
   });
 

@@ -5,6 +5,8 @@
  */
 
 import Link from "next/link";
+import { QuemResolveCadastro } from "@/components/cadastro/CadastrosPendentes";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { ehSoLaboratorio, getActiveObraContext, podeRegistrarAmostra, requireUser } from "@/lib/auth";
 import { listarAmostras, type AmostraLinha } from "@/lib/amostra_campo/queries";
 import { MATERIAL_ROTULO, rotuloOrigem, type SituacaoAmostra } from "@/lib/domain/amostra/amostra";
@@ -81,6 +83,7 @@ export default async function AmostrasPage(props: { searchParams: Promise<Record
     listarAmostras(contexto?.projetoId ?? null),
     contexto ? podeRegistrarAmostra(contexto.obraId) : laboratorioLigado(user.id).then(Boolean),
   ]);
+  const cadastros = soLaboratorio && !registra ? await cadastrosPendentes(null) : [];
   const todas = lista.ok ? lista.amostras : [];
   const termo = semAcento(texto);
   const achadas = termo ? todas.filter((a) => semAcento(`${a.codigo} ${a.local} ${a.obra ?? ""} ${a.envioCodigo ?? ""}`).includes(termo)) : todas;
@@ -121,6 +124,7 @@ export default async function AmostrasPage(props: { searchParams: Promise<Record
             <EmptyState
               titulo="Seu usuário ainda não tem laboratório"
               descricao="Peça ao administrador para escolher o seu laboratório no cadastro de usuários. Depois disso, as amostras destinadas a ele aparecem aqui."
+              acao={<QuemResolveCadastro pendencias={cadastros} obraId={null} tipo="pessoa_sem_laboratorio" />}
             />
           ) : (
             <EmptyState

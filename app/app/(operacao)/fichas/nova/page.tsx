@@ -1,4 +1,5 @@
-import { autorizar, ehSoLaboratorio, listAccessibleObras, podeAdministrar, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { ehSoLaboratorio, listAccessibleObras, podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { listEquipamentosLaboratorio, listObrasLaboratorio } from "@/lib/ficha/laboratorio";
 import { listTracosParaFicha, type TracoOpcao } from "@/lib/ficha/traco";
 import { NovaFichaLaboratorio } from "./NovaFichaLaboratorio";
@@ -187,8 +188,8 @@ export default async function NovaFichaPage(
       familia: FICHA_CATALOG[code]?.familia ?? "",
     }));
 
-  // T-198: só quem administra vê o link para cadastrar a etapa que falta.
-  const podeConfigurarEtapas = obraParam ? podeAdministrar(await autorizar()) : false;
+  // Obra sem trecho ou sem etapa não cria ficha: o passo 2 diz quem resolve (DECISÃO-524).
+  const cadastros = obraParam && (trechos.length === 0 || etapas.length === 0) ? await cadastrosPendentes(obraParam) : [];
 
   return (
     <div className="max-w-[560px] mx-auto px-4 py-5 lg:py-6 space-y-4">
@@ -212,7 +213,7 @@ export default async function NovaFichaPage(
         tracos={tracos}
         feCodes={feCodes}
         obraSelecionada={obraParam ?? ""}
-        podeConfigurarEtapas={podeConfigurarEtapas}
+        cadastros={cadastros}
       />
     </div>
   );

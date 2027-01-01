@@ -7,6 +7,7 @@
  */
 
 import { notFound } from "next/navigation";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { requireUser, requireActiveObra, podeGerirUsina, podeAbrirLote, podeReabrirLote, podeVerLigantes, podeVerRelatorios } from "@/lib/auth";
 import { listLotesDaUsina, listDosagensDaUsina } from "@/lib/lote/ciclo/queries";
 import { hojeLocal } from "@/lib/domain/format";
@@ -66,6 +67,7 @@ export default async function UsinaDetalhePage({
     verRelatorios ? listTanquesByUsina(id) : [],
   ]);
 
+  const cadastros = podeAbrir && (!usina.codigo || dosagens.length === 0) ? await cadastrosPendentes(obraId) : [];
   const saldoRapM3 = saldosRap.find((s) => s.usina_id === id)?.saldo_m3 ?? 0;
 
   const subParts = [
@@ -106,6 +108,8 @@ export default async function UsinaDetalhePage({
       </header>
 
       <LotesDaUsina
+        obraId={obraId}
+        cadastros={cadastros}
         usinaId={id}
         usinaCodigo={usina.codigo ?? null}
         lotes={lotes}

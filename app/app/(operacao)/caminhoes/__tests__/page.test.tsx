@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   listCaminhoes: vi.fn(),
   listEmpreiteirasHabilitadas: vi.fn(),
   getActiveObraId: vi.fn(),
+  cadastros: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -26,6 +27,8 @@ vi.mock("@/components/ui/CadastroFlutuante", () => ({
 }));
 vi.mock("@/components/caminhao/CaminhaoFormPanel", () => ({ CaminhaoFormPanel: () => <div data-testid="form" /> }));
 
+vi.mock("@/lib/cadastro/pendentes", () => ({ cadastrosPendentes: h.cadastros }));
+
 import CaminhoesPage from "../page";
 
 beforeEach(() => {
@@ -36,6 +39,19 @@ beforeEach(() => {
 });
 
 describe("/caminhoes", () => {
+  it("sem empreiteira habilitada, quem cadastra lê o que falta; quem não cadastra não", async () => {
+    h.cadastros.mockResolvedValue([{ tipo: "sem_empreiteira", itens: [], posso_resolver: false, resolvem: ["Ana"] }]);
+    h.listEmpreiteirasHabilitadas.mockResolvedValue([]);
+    h.podeCadastrarCaminhao.mockResolvedValue(true);
+    const { unmount } = render(await CaminhoesPage());
+    expect(h.cadastros).toHaveBeenCalledWith("obra-ativa");
+    expect(screen.getByText("Quem resolve: Ana.")).toBeInTheDocument();
+    unmount();
+    h.podeCadastrarCaminhao.mockResolvedValue(false);
+    render(await CaminhoesPage());
+    expect(screen.queryByTestId("cadastros-pendentes")).toBeNull();
+  });
+
   it("o select de empreiteira vem só das habilitadas e vigentes da obra ativa", async () => {
     h.podeCadastrarCaminhao.mockResolvedValue(true);
     render(await CaminhoesPage());

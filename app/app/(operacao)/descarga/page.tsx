@@ -5,6 +5,8 @@
  * Botões e actions usam as mesmas funções de permissão (SEC-5 item 4).
  */
 import { podeApontar, podeConferirDescarga, podeFecharAplicacao, requireActiveObra, requireUser } from "@/lib/auth";
+import { CadastrosPendentes } from "@/components/cadastro/CadastrosPendentes";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import type { AplicacaoAberta } from "@/lib/descarga/schema";
 import { listTermometrosVigentes } from "@/lib/carga/queries";
 import {
@@ -58,6 +60,7 @@ export default async function DescargaPage() {
   );
   const comPermissao = (a: AplicacaoAberta): AplicacaoAberta => ({ ...a, podeFechar: podeFechar.get(a.id) ?? false });
   const agora = new Date().toISOString();
+  const cadastros = apontador && termometros.length === 0 ? await cadastrosPendentes(obraId) : [];
 
   return (
     <div className="p-4 lg:p-6 max-w-[720px] mx-auto space-y-5" data-testid="descarga-page">
@@ -65,6 +68,7 @@ export default async function DescargaPage() {
         <h1 className="font-display text-app-h1 text-forest-ink">Descarga de carga</h1>
         <p className="text-app-body text-lichen mt-1">Leia o QR do ticket ou digite o código, confira a carga e registre.</p>
       </header>
+      <CadastrosPendentes pendencias={cadastros} obraId={obraId} tipos={["sem_termometro"]} />
       {apontador && (
         <DescargaForm
           obraId={obraId}

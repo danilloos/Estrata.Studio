@@ -9,7 +9,7 @@ import type { ParametroFPChave } from "@/lib/domain/ciclo_vida_pavimento/paramet
 /**
  * Tela — Dashboard de Qualidade (T-40.0 + T-41 CEP).
  *
- * Server Component que busca KPIs do mês atual (UTC) para a obra ativa e
+ * Server Component que busca KPIs do mês atual (calendário de Brasília) para a obra ativa e
  * passa para o client component. RLS filtra por tenant automaticamente.
  *
  * Visual: 4 cards principais + detalhamento de pendências por status + seção

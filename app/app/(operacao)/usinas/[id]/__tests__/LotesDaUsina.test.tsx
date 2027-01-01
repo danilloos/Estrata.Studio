@@ -29,6 +29,7 @@ const dosagens = [
 ];
 
 const base = {
+  obraId: "o-1", cadastros: [],
   usinaId: "u-1", usinaCodigo: "USI03", dosagens, hoje: "2026-12-01",
   podeAbrir: true, podeReabrir: true, lotes: [aberto, fechado],
 };
@@ -82,9 +83,16 @@ describe("LotesDaUsina (T-250 fatia 3)", () => {
   });
 
   it("usina sem código: avisa e não mostra o formulário de abrir", () => {
-    render(<LotesDaUsina {...base} usinaCodigo={null} />);
+    render(<LotesDaUsina {...base} usinaCodigo={null} cadastros={[{ tipo: "usina_sem_codigo", itens: [{ id: "u-1", nome: "Usina" }], posso_resolver: false, resolvem: ["Ana"] }]} />);
     expect(screen.getByText(/Defina o código da usina/)).toBeInTheDocument();
+    expect(screen.getByText("Quem resolve: Ana.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Abrir lote" })).not.toBeInTheDocument();
+  });
+
+  it("sem mistura ativa: diz o que falta, com o atalho de quem resolve", () => {
+    render(<LotesDaUsina {...base} dosagens={[]} cadastros={[{ tipo: "sem_mistura", itens: [], posso_resolver: true, resolvem: ["Ana"] }]} />);
+    expect(screen.getByText(/Não há mistura/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Abrir os estudos" })).toHaveAttribute("href", "/estudos");
   });
 
   it("sem permissão de abrir: sem formulário e sem Fechar", () => {

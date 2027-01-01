@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
+import type { CadastroPendente } from "@/lib/domain/cadastro_pendente";
 
 /** T-281 G: bloco "Acessos desta obra" e aviso "Este acesso faz parte da obra …" na home. */
 const h = vi.hoisted(() => ({
@@ -14,6 +15,7 @@ const h = vi.hoisted(() => ({
   podeValidar: vi.fn<(obra: string) => Promise<boolean>>(),
   gmmMudada: vi.fn<(obra: string) => Promise<{ id: string; codigo: string }[]>>(),
   avisoLigante: vi.fn<() => Promise<{ saldoBaixo: number; divergencia: number } | "indisponivel" | null>>(),
+  cadastros: vi.fn<(obra: string | null) => Promise<CadastroPendente[] | null>>(),
   atalhos: [] as { href: string }[],
   getHomeKpis: vi.fn<(obra: string, ver?: boolean) => Promise<object>>(),
   getObraNc: vi.fn<(obra: string, ver?: boolean) => Promise<object | null>>(),
@@ -50,6 +52,7 @@ vi.mock("@/lib/home/queries", () => ({
 vi.mock("@/lib/amostra_campo/queries", () => ({ avisosDeAmostra: (projeto: string) => h.avisosAmostra(projeto) }));
 vi.mock("@/lib/testemunho/recebimento", () => ({ avisosDeRecebimento: (projeto: string) => h.avisosRecebimento(projeto) }));
 vi.mock("@/lib/ficha/gmm_leitura", () => ({ fichasComGmmMudada: (obra: string) => h.gmmMudada(obra) }));
+vi.mock("@/lib/cadastro/pendentes", () => ({ cadastrosPendentes: (obra: string | null) => h.cadastros(obra) }));
 vi.mock("@/lib/ligante_conta/aviso", () => ({ contasComAviso: () => h.avisoLigante() }));
 vi.mock("@/lib/mapas/queries", () => ({ getObraNc: (obra: string, ver?: boolean) => h.getObraNc(obra, ver) }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: async () => 0 }));
@@ -82,11 +85,30 @@ beforeEach(() => {
   h.podeValidar.mockReset().mockResolvedValue(true);
   h.gmmMudada.mockReset().mockResolvedValue([]);
   h.avisoLigante.mockReset().mockResolvedValue(null);
+  h.cadastros.mockReset().mockResolvedValue([]);
   h.getHomeKpis.mockReset().mockResolvedValue({});
   h.getObraNc.mockReset().mockResolvedValue(null);
   h.getHomeCadeia.mockReset().mockResolvedValue([]);
   h.verRelatoriosDoMapa = undefined;
   h.acessos = { acessos: [], principal: null };
+});
+
+describe("/home: cadastros que faltam", () => {
+  it("mostra o que trava o trabalho da pessoa na obra ativa; leitura que falhou é dita; sem nada, sem aviso", async () => {
+    h.cadastros.mockResolvedValue([{ tipo: "sem_usina", itens: [], posso_resolver: true, resolvem: ["Ana"] }]);
+    const { unmount } = render(await HomePage({}));
+    expect(h.cadastros).toHaveBeenCalledWith("o1");
+    expect(screen.getByRole("heading", { name: "Cadastros que faltam" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Abrir as usinas" })).toHaveAttribute("href", "/usinas");
+    unmount();
+    h.cadastros.mockResolvedValue(null);
+    const falhou = render(await HomePage({}));
+    expect(screen.getByText(/Não foi possível conferir os cadastros/)).toBeInTheDocument();
+    falhou.unmount();
+    h.cadastros.mockResolvedValue([]);
+    render(await HomePage({}));
+    expect(screen.queryByTestId("cadastros-pendentes")).toBeNull();
+  });
 });
 
 describe("/home — acessos (T-281 G)", () => {

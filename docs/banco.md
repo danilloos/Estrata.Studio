@@ -539,6 +539,20 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 
 Caso C1605 na suíte de acesso.
 
+## Cadastros que faltam (`0260`)
+
+Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior não usa a função e continua igual.
+
+`cadastros_pendentes(obra)` diz o que falta cadastrar para a pessoa da sessão trabalhar naquela obra. Ela só lê. Sem obra, vale para a pessoa do laboratório, nas concessões dela. Cada linha traz o tipo, os cadastros envolvidos, se a pessoa pode resolver e os nomes de quem resolve.
+
+- **Só o que trava.** Entram: pessoa sem laboratório, cliente sem laboratório, obra sem laboratório, laboratório sem responsável, obra sem trecho, sem etapa, sem usina, usina sem código, concessão sem mistura ativa, cliente sem termômetro calibrado e obra sem empreiteira habilitada. Limite de aceitação não entra, porque sem ele vale o da norma.
+- **Cada pessoa vê as suas.** O laboratório lê o que impede a ficha; o fiscal da usina, o que impede lote e carga. Quem só consulta não recebe nada.
+- **Em ordem.** Código e termômetro só aparecem depois que a obra tem usina ligada; a mistura também.
+- **Quem resolve.** Segue a regra de gravação de hoje: o administrador em todos; o gestor no que é da concessão; o operador na mistura.
+- Desfazer: `drop function public.cadastros_pendentes(uuid)`, depois de voltar o aplicativo.
+
+Casos C1613 a C1616 na suíte de acesso.
+
 ## Assinatura do laudo de ensaio (`0259`)
 
 Exige aplicar no banco antes do aplicativo novo. **Muda o que o aplicativo anterior consegue fazer:** a partir daqui, ficha sem assinatura não é validada nem reprovada, e o aplicativo anterior não tem o botão de assinar. Publique o novo logo depois do banco.
@@ -728,7 +742,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1423 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1427 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

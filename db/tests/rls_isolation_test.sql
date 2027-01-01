@@ -3233,7 +3233,7 @@ exception
 end $$;
 
 -- ----------------------------------------------------------------------------
--- CASO 99 — Funil Control (0048): mesmo numero (NC-2026-0001) NO MESMO tenant
+-- CASO 99 — Funil Control (0048): mesmo numero (o que o banco deu no caso 98, com o ano corrente) NO MESMO tenant
 --   e obra é rejeitado pelo índice único (2ª NC de um round de reprovação
 --   simultânea colidiria — a app re-tenta; aqui só provamos a barreira).
 --   T-272 F1 (0153): a API não escolhe mais o número, então a barreira do índice só
@@ -3243,10 +3243,8 @@ set local role postgres;
 do $$
 begin
   insert into public.tarefa (tenant_id, obra_id, titulo, origem_tipo, origem_id, numero, criado_por)
-  values ('00000000-0000-0000-0000-0000000000a1'::uuid,
-          '00000000-0000-0000-0000-0000000a1100'::uuid,
-          'NC duplicada C99', 'nc', 'ficha-c99',
-          'NC-2026-0001', '00000000-0000-0000-0000-0000000a0100'::uuid);
+  select tenant_id, obra_id, 'NC duplicada C99', 'nc', 'ficha-c99', numero, criado_por
+    from public.tarefa where origem_id = 'ficha-c98' and numero is not null;
 
   insert into _test_results values ('C99_tarefa_numero_unico_por_obra', 'FAIL', 'numero duplicado foi aceito')
     on conflict (caso) do update set status='FAIL', detalhe=excluded.detalhe;
@@ -35340,6 +35338,92 @@ begin
   ok := antes = '0' and assina = 'E:42501' and lista = 'true/false' and depois = 'true/Laboratório do envio' and outros = '0 0 0 0';
   perform pg_temp.tp_res('C1612_0259_perdeu_o_papel_e_painel', coalesce(ok, false), format('antes=%s · assina=%s · lista=%s · depois=%s · outros=%s', antes, assina, lista, depois, outros));
 exception when others then perform pg_temp.tp_res('C1612_0259_perdeu_o_papel_e_painel', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0260: cadastros que travam o trabalho. Casos C1613 a C1616. Concessão 260010 e obra 260100 novas, sem cadastro nenhum.
+-- ----------------------------------------------------------------------------
+insert into public.projeto (id, tenant_id, nome, codigo) values ('00000000-0000-0000-0000-000000260010', '00000000-0000-0000-0000-0000000000a1', 'Concessão 260', 'P260');
+insert into public.obra (id, tenant_id, projeto_id, nome, codigo, status)
+values ('00000000-0000-0000-0000-000000260100', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000260010', 'Obra 260', 'O260', 'ativo');
+insert into public.projeto_membership (user_id, projeto_id, role)
+select pg_temp.lg_u(x.l)::uuid, '00000000-0000-0000-0000-000000260010', x.papel::public.user_role
+  from (values ('G', 'gestor'), ('O', 'operador'), ('F', 'fiscal_usina'), ('P', 'apontador'), ('R', 'leitor'), ('L', 'laboratorio')) x (l, papel);
+-- Os tipos que a pessoa vê; '+' = ela resolve, '-' = vê o nome de quem resolve.
+create function pg_temp.cp(p_l text, p_obra text default '00000000-0000-0000-0000-000000260100') returns text language sql as $$
+  select coalesce(pg_temp.lg_val(p_l, format($q$select string_agg(tipo || case when posso_resolver then '+' else '-' end, ' ') from public.cadastros_pendentes(%L)$q$, p_obra)), 'nada') $$;
+create function pg_temp.cp_nomes(p_l text, p_tipo text) returns int language sql as $$
+  select pg_temp.lg_val(p_l, format($q$select jsonb_array_length(resolvem)::text from public.cadastros_pendentes('00000000-0000-0000-0000-000000260100') where tipo = %L$q$, p_tipo))::int $$;
+
+-- C1613 — obra sem nada: cada papel vê só o que trava o trabalho dele, e sabe se resolve; quem só consulta e outro cliente não veem nada.
+do $$
+declare g text; o text; f text; p text; l text; a text; fora text; n1 int; n2 int; ok boolean;
+begin
+  g := pg_temp.cp('G'); o := pg_temp.cp('O'); f := pg_temp.cp('F'); p := pg_temp.cp('P'); l := pg_temp.cp('L'); a := pg_temp.cp('A');
+  fora := concat_ws(' ', pg_temp.cp('R'), pg_temp.cp('B'));
+  n1 := pg_temp.cp_nomes('O', 'sem_laboratorio'); n2 := pg_temp.cp_nomes('O', 'sem_trecho');
+  ok := g = 'sem_laboratorio+ sem_trecho- sem_etapa- sem_usina+ sem_empreiteira+' and o = 'sem_laboratorio- sem_trecho- sem_etapa- sem_usina- sem_empreiteira-'
+    and f = 'sem_usina- sem_empreiteira-' and p = 'nada' and l = 'pessoa_sem_laboratorio- sem_laboratorio-' and a = replace(g, '-', '+') and fora = 'nada nada' and n1 = n2 + 1 and n2 >= 1;
+  perform pg_temp.tp_res('C1613_0260_cada_papel_ve_o_seu', coalesce(ok, false), format('G=%s · O=%s · F=%s · P=%s · L=%s · A=%s · fora=%s · nomes=%s/%s', g, o, f, p, l, a, fora, n1, n2));
+exception when others then perform pg_temp.tp_res('C1613_0260_cada_papel_ve_o_seu', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1614 — usina ligada abre a fila seguinte: código, mistura e termômetro em dia; cada cadastro feito tira a linha dele.
+do $$
+declare p1 text; p2 text; p3 text; p4 text; f1 text; item text; ok boolean;
+begin
+  update public.equipamento set ativo = false where tipo = 'termometro' and tenant_id = '00000000-0000-0000-0000-0000000000a1';
+  insert into public.usina (id, tenant_id, nome) values ('00000000-0000-0000-0000-000000260200', '00000000-0000-0000-0000-0000000000a1', 'Usina 260');
+  insert into public.usina_obra (tenant_id, usina_id, obra_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000260200', '00000000-0000-0000-0000-000000260100');
+  f1 := pg_temp.cp('F'); p1 := pg_temp.cp('P');
+  item := pg_temp.lg_val('F', $q$select itens->0->>'nome' from public.cadastros_pendentes('00000000-0000-0000-0000-000000260100') where tipo = 'usina_sem_codigo'$q$);
+  insert into public.equipamento (tenant_id, descricao, tipo, data_calibracao, data_validade) values ('00000000-0000-0000-0000-0000000000a1', 'Termômetro 260 vencido', 'termometro', current_date - 400, current_date - 2);
+  p2 := pg_temp.cp('P');
+  insert into public.equipamento (tenant_id, descricao, tipo, data_calibracao, data_validade) values ('00000000-0000-0000-0000-0000000000a1', 'Termômetro 260', 'termometro', current_date - 2, current_date + 200);
+  p3 := pg_temp.cp('P');
+  update public.usina set codigo = 'U260' where id = '00000000-0000-0000-0000-000000260200';
+  insert into public.projeto_dosagem (tenant_id, project_id, numero, tipo_ligante) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000260010', 'T260', 'CAP 50/70');
+  insert into public.obra_empreiteira (tenant_id, obra_id, empreiteira_id)
+  select tenant_id, '00000000-0000-0000-0000-000000260100', id from public.empreiteira where tenant_id = '00000000-0000-0000-0000-0000000000a1' and excluido_em is null limit 1;
+  p4 := pg_temp.cp('F');
+  ok := f1 = 'usina_sem_codigo- sem_mistura- sem_termometro- sem_empreiteira-' and item = 'Usina 260' and concat_ws(' ', p1, p2, p3) = 'sem_termometro- sem_termometro- nada' and p4 = 'nada';
+  perform pg_temp.tp_res('C1614_0260_fila_da_usina', coalesce(ok, false), format('F=%s · item=%s · P=%s/%s/%s · pronto=%s', f1, item, p1, p2, p3, p4));
+exception when others then perform pg_temp.tp_res('C1614_0260_fila_da_usina', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1615 — laboratório: sem obra pedida, a pessoa vê o laboratório dela sem responsável e as obras com ficha em andamento sem laboratório.
+do $$
+declare s1 text; s2 text; s3 text; s4 text; obras text; ok boolean;
+  q constant text := $q$select string_agg(tipo || '/' || jsonb_array_length(itens) || case when posso_resolver then '+' else '-' end, ' ') from public.cadastros_pendentes(null)$q$;
+begin
+  delete from public.projeto_membership where user_id = pg_temp.lg_u('L')::uuid and projeto_id <> '00000000-0000-0000-0000-000000260010';
+  insert into public.ficha_en_saio (id, tenant_id, obra_id, fe_code, familia, unidade, obra, estaca_km, contrato, data_coleta, data_ensaio, status)
+  values ('00000000-0000-0000-0000-000000260300', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000260100', 'FE33', 'misturas_asfalticas', '%', 'Obra 260', '1+000', 'CTR', '2026-12-31', '2026-12-31', 'em_ensaio');
+  s1 := pg_temp.lg_val('L', q);
+  obras := pg_temp.lg_val('L', $q$select itens->0->>'nome' from public.cadastros_pendentes(null) where tipo = 'sem_laboratorio'$q$);
+  delete from public.laboratorio_responsavel;
+  update public.projeto_membership set laboratorio_id = '00000000-0000-0000-0000-0000002440a1' where user_id = pg_temp.lg_u('L')::uuid;
+  insert into public.obra_laboratorio (tenant_id, obra_id, laboratorio_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000260100', '00000000-0000-0000-0000-0000002440a1');
+  s2 := concat_ws(' ', pg_temp.lg_val('L', q), pg_temp.cp('L'));
+  insert into public.laboratorio_responsavel (tenant_id, laboratorio_id, user_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000002440a1', pg_temp.lg_u('L')::uuid);
+  s3 := concat_ws(' ', coalesce(pg_temp.lg_val('L', q), 'nada'), pg_temp.cp('L'));
+  s4 := concat_ws(' ', coalesce(pg_temp.lg_val('G', q), 'nada'), coalesce(pg_temp.lg_val('B', q), 'nada'));
+  ok := s1 = 'pessoa_sem_laboratorio/0- sem_laboratorio/1-' and obras = 'Obra 260' and s2 = 'sem_responsavel/1- sem_responsavel-' and s3 = 'nada nada' and s4 = 'nada nada';
+  perform pg_temp.tp_res('C1615_0260_laboratorio_sem_obra_ativa', coalesce(ok, false), format('antes=%s (%s) · sem responsável=%s · pronto=%s · outros=%s', s1, obras, s2, s3, s4));
+exception when others then perform pg_temp.tp_res('C1615_0260_laboratorio_sem_obra_ativa', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1616 — cliente sem laboratório, usina e empreiteira: quem registra amostra é avisado, e cadastrar a primeira usina ou empreiteira é só do administrador.
+do $$
+declare p text; g text; ok boolean;
+begin
+  update public.laboratorio set ativo = false where tenant_id = '00000000-0000-0000-0000-0000000000a1';
+  update public.usina set ativo = false where tenant_id = '00000000-0000-0000-0000-0000000000a1';
+  update public.empreiteira set excluido_em = now() where tenant_id = '00000000-0000-0000-0000-0000000000a1';
+  p := pg_temp.cp('P'); g := pg_temp.cp('G');
+  ok := p = 'nenhum_laboratorio-' and g = 'nenhum_laboratorio+ sem_trecho- sem_etapa- sem_usina- sem_empreiteira-' and not has_function_privilege('anon', 'public.cadastros_pendentes(uuid)', 'execute');
+  perform pg_temp.tp_res('C1616_0260_cliente_sem_cadastro', coalesce(ok, false), format('P=%s · G=%s', p, g));
+exception when others then perform pg_temp.tp_res('C1616_0260_cliente_sem_cadastro', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

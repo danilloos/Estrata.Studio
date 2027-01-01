@@ -1,3 +1,5 @@
+import { CadastrosPendentes } from "@/components/cadastro/CadastrosPendentes";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { exigirVerRelatorios, getActiveObraContext, requireUser, resolveUserContext, podeEscrever, ehSoLaboratorio } from "@/lib/auth";
 import { listObrasLaboratorio } from "@/lib/ficha/laboratorio";
 import { createServerClient } from "@/lib/supabase-server";
@@ -58,7 +60,7 @@ export default async function FichasPage(
   // 0227: o laboratório cai numa lista só, com todas as fichas da concessão dele (a RLS limita), o nome da obra
   // numa coluna e o filtro por obra. Sem obra ativa; sem fila de validação nem devolução em lote.
   if (await ehSoLaboratorio()) {
-    const [fichas, obras] = await Promise.all([listFichas(null, filters), listObrasLaboratorio()]);
+    const [fichas, obras, cadastros] = await Promise.all([listFichas(null, filters), listObrasLaboratorio(), cadastrosPendentes(null)]);
     return (
       <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">
         <header className="flex items-start justify-between gap-4">
@@ -68,6 +70,8 @@ export default async function FichasPage(
           </div>
           {obras.length > 0 && <NovaFichaLink />}
         </header>
+        {/* A entrada do laboratório é esta lista: ele não tem página inicial. */}
+        <CadastrosPendentes pendencias={cadastros} obraId={null} titulo="Cadastros que faltam" />
         <FichasListagem rows={fichas} categoria={categoria} subgrupoInicial={subgrupo} initialFilters={filters} obrasLaboratorio={obras}>
           {verConcreto && <MoldagensSecao projetoId={null} soLab canceladas={verCanceladas} />}
         </FichasListagem>

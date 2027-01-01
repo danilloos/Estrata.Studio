@@ -1,6 +1,8 @@
 /** Tela — Registrar amostra colhida (migration 0254). O escritório e o campo registram na obra ativa; o laboratório escolhe a obra. */
 
 import Link from "next/link";
+import { QuemResolveCadastro } from "@/components/cadastro/CadastrosPendentes";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { ehSoLaboratorio, getActiveObraContext, podeRegistrarAmostra, requireUser, SO_CONSULTA } from "@/lib/auth";
 import { paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import { listObrasLaboratorio } from "@/lib/ficha/laboratorio";
@@ -22,6 +24,7 @@ export default async function NovaAmostraPage() {
     : obraAtiva
       ? [(await listLaboratorios()).filter((l) => l.ativo).map((l) => ({ id: l.id, nome: l.nome })), undefined]
       : [null, await listObrasLaboratorio()];
+  const cadastros = (soLaboratorio && !pode) || laboratorios?.length === 0 ? await cadastrosPendentes(obraAtiva) : [];
 
   return (
     <div className="space-y-5 p-4 lg:p-6 max-w-3xl mx-auto">
@@ -39,18 +42,15 @@ export default async function NovaAmostraPage() {
           <EmptyState
             titulo={soLaboratorio ? "Seu usuário ainda não tem laboratório" : SO_CONSULTA}
             descricao={soLaboratorio ? "Peça ao administrador para escolher o seu laboratório no cadastro de usuários." : "Quem registra é o campo, o escritório da obra ou o laboratório."}
+            acao={<QuemResolveCadastro pendencias={cadastros} obraId={null} tipo="pessoa_sem_laboratorio" />}
           />
         </div>
       ) : laboratorios?.length === 0 ? (
         <div className={cartao}>
           <EmptyState
             titulo="Nenhum laboratório disponível"
-            descricao="A amostra precisa de um laboratório de destino ativo. Peça ao escritório para conferir o cadastro de laboratórios."
-            acao={
-              <Link href="/amostras" className="btn btn-outline btn-sm inline-flex items-center min-h-[44px]">
-                Voltar
-              </Link>
-            }
+            descricao="A amostra precisa de um laboratório de destino ativo."
+            acao={<QuemResolveCadastro pendencias={cadastros} obraId={obraAtiva} tipo="nenhum_laboratorio" />}
           />
         </div>
       ) : (

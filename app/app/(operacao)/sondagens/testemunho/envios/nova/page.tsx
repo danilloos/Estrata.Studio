@@ -1,6 +1,8 @@
 /** Tela — Montar envio de testemunhos ao laboratório (migration 0244): peças, caixas, destino e resumo antes de despachar. */
 
 import Link from "next/link";
+import { QuemResolveCadastro } from "@/components/cadastro/CadastrosPendentes";
+import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { getActiveObraContext, podeEscreverConcessao } from "@/lib/auth";
 import { hojeLocal } from "@/lib/domain/format";
 import { listLaboratorios } from "@/lib/laboratorio/queries";
@@ -11,10 +13,11 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { MontarEnvio } from "./MontarEnvio";
 
 export default async function MontarEnvioPage() {
-  const { projetoId } = await getActiveObraContext();
+  const { obraId, projetoId } = await getActiveObraContext();
   const pode = projetoId ? await podeEscreverConcessao(projetoId) : false;
   const [lista, laboratorios] = projetoId && pode ? await Promise.all([testemunhosParaEnvio(projetoId), listLaboratorios()]) : [null, []];
   const ativos = laboratorios.filter((l) => l.ativo);
+  const cadastros = lista?.ok && ativos.length === 0 ? await cadastrosPendentes(obraId) : [];
 
   return (
     <div className="space-y-5 p-4 lg:p-6 max-w-[1400px] mx-auto">
@@ -54,11 +57,7 @@ export default async function MontarEnvioPage() {
           <EmptyState
             titulo="Nenhum laboratório disponível"
             descricao="O envio precisa de um laboratório de destino ativo. Confira o cadastro de laboratórios ou atualize a página."
-            acao={
-              <Link href="/laboratorios" className="btn btn-outline btn-sm inline-flex items-center min-h-[44px]">
-                Ver laboratórios
-              </Link>
-            }
+            acao={<QuemResolveCadastro pendencias={cadastros} obraId={obraId} tipo="nenhum_laboratorio" />}
           />
         </Cartao>
       ) : (
