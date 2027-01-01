@@ -94,6 +94,7 @@ Quem atualiza uma instalação deve ler esta página antes ([`docs/atualizacao.m
 
 ### Corrigido
 
+- **Aviso de usina que falta, para o gestor** (migration `0261`; aplicar no banco; sem mudança no aplicativo). Quando o cliente ainda não tinha nenhuma usina, o aviso dizia que só o administrador resolvia. O gestor da obra sempre pôde cadastrar, e agora recebe o atalho.
 - **Indicadores de qualidade no fim do mês** (só código). No último dia do mês, das 21 h à meia-noite, a tela já mostrava o mês seguinte, vazio. Agora ela segue o calendário de Brasília.
 - **Cabeçalho da ficha de ensaio volta a aparecer quando a tabela é larga** (só código; sem migration, sem dependência nova). No frasco de areia, na execução do asfalto, na textura e nas outras fichas com linhas de registro, a tabela alargava a página da ficha e os campos do cabeçalho só apareciam rolando para o lado. Agora só a tabela rola.
 - **Motivo da recusa de e-mail no registro do servidor** (só código; sem migration, sem dependência nova). Quando a recusa vinha em um formato diferente do usado pelo Resend, o registro dizia só o número do erro. Agora diz também o código, quem respondeu e se há sinal de bloqueio na borda. A mensagem e o endereço do destinatário continuam fora do registro.

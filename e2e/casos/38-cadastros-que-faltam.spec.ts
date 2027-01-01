@@ -79,4 +79,25 @@ test("Cada pessoa vê o cadastro que trava o trabalho dela e como resolver", asy
   const a = campo.admin.page;
   await abrir(a, "/home");
   await expect(a.locator('[data-cadastro="sem_trecho"]').getByRole("link", { name: "Abrir o cadastro da obra" })).toHaveAttribute("href", `/admin/obras/${obra}`);
+
+  // 0261: cliente sem nenhuma usina. O gestor recebe o atalho, cadastra a primeira e o aviso sai.
+  await consultarBanco(`begin; set local session_replication_role = replica;
+    update usina set ativo = false where tenant_id = '${tenant}'; commit`);
+  await abrir(g, "/home");
+  await g.locator('[data-cadastro="sem_usina"]').getByRole("link", { name: "Abrir as usinas" }).click();
+  await g.waitForURL("**/usinas");
+  await abrir(g, "/usinas?novo=1");
+  const codigo = `E${Date.now().toString(36).slice(-5)}`.toUpperCase();
+  await g.getByTestId("usina-input-nome").fill("Usina do gestor");
+  // Sair do nome sugere um código; o teste espera a sugestão, como uma pessoa, e escreve o dele por cima.
+  await g.getByTestId("usina-input-nome").blur();
+  await expect(g.getByTestId("usina-input-codigo")).not.toHaveValue("");
+  await g.getByTestId("usina-input-codigo").fill(codigo);
+  await expect(g.getByTestId("usina-input-codigo")).toHaveValue(codigo);
+  await g.getByTestId("usina-btn-salvar").click();
+  await expect(g.getByTestId("usina-form")).toBeHidden({ timeout: 30_000 });
+  await expect(g.getByText(codigo).first()).toBeVisible();
+  await abrir(g, "/home");
+  await expect(naHome).toBeVisible();
+  expect(await faltas(g)).not.toContain("sem_usina");
 });

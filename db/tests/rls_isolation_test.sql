@@ -35413,7 +35413,7 @@ begin
 exception when others then perform pg_temp.tp_res('C1615_0260_laboratorio_sem_obra_ativa', false, 'erro: ' || sqlerrm);
 end $$;
 
--- C1616 — cliente sem laboratório, usina e empreiteira: quem registra amostra é avisado, e cadastrar a primeira usina ou empreiteira é só do administrador.
+-- C1616 — cliente sem laboratório, usina e empreiteira: quem registra amostra é avisado; a primeira usina é também do gestor, a primeira empreiteira é só do administrador.
 do $$
 declare p text; g text; ok boolean;
 begin
@@ -35421,9 +35421,24 @@ begin
   update public.usina set ativo = false where tenant_id = '00000000-0000-0000-0000-0000000000a1';
   update public.empreiteira set excluido_em = now() where tenant_id = '00000000-0000-0000-0000-0000000000a1';
   p := pg_temp.cp('P'); g := pg_temp.cp('G');
-  ok := p = 'nenhum_laboratorio-' and g = 'nenhum_laboratorio+ sem_trecho- sem_etapa- sem_usina- sem_empreiteira-' and not has_function_privilege('anon', 'public.cadastros_pendentes(uuid)', 'execute');
+  ok := p = 'nenhum_laboratorio-' and g = 'nenhum_laboratorio+ sem_trecho- sem_etapa- sem_usina+ sem_empreiteira-' and not has_function_privilege('anon', 'public.cadastros_pendentes(uuid)', 'execute');
   perform pg_temp.tp_res('C1616_0260_cliente_sem_cadastro', coalesce(ok, false), format('P=%s · G=%s', p, g));
 exception when others then perform pg_temp.tp_res('C1616_0260_cliente_sem_cadastro', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1617 — 0261: o aviso diz a verdade. O operador lê o nome do gestor em "sem_usina" e não cadastra; o gestor cadastra a primeira usina do cliente e o aviso sai.
+do $$
+declare n int; antes text; operador text; criada text; depois text; ok boolean;
+  q constant text := $q$select public.criar_usina('00000000-0000-0000-0000-000000260100', 'Usina 261 %s', 'U261%s')::text$q$;
+begin
+  n := pg_temp.cp_nomes('O', 'sem_usina') - pg_temp.cp_nomes('O', 'sem_empreiteira');
+  operador := pg_temp.lg_val('O', format(q, 'O', 'O'));
+  antes := pg_temp.cp('G');
+  criada := pg_temp.lg_val('G', format(q, 'G', 'G'));
+  depois := pg_temp.cp('G');
+  ok := n = 1 and operador = 'E:42501' and antes like '%sem_usina+%' and pg_temp.lg_ok(criada) = 'ok' and depois not like '%sem_usina%';
+  perform pg_temp.tp_res('C1617_0261_gestor_cadastra_a_primeira_usina', coalesce(ok, false), format('n=%s · operador=%s · antes=%s · criada=%s · depois=%s', n, operador, antes, criada, depois));
+exception when others then perform pg_temp.tp_res('C1617_0261_gestor_cadastra_a_primeira_usina', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------
