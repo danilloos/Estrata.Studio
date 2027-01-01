@@ -17,7 +17,10 @@ const supabase = {
 
 vi.mock("server-only", () => ({}));
 
-import { filtroLotesDaObra, volumeNaObra } from "../escopo";
+vi.mock("@/lib/supabase-server", () => ({ createServerClient: async () => massa.cliente }));
+const massa = vi.hoisted(() => ({ cliente: null as unknown, ops: [] as unknown[][], resposta: { data: null, error: null } as { data: unknown; error: unknown } }));
+
+import { filtroLotesDaObra, massaDosLotes, volumeNaObra } from "../escopo";
 
 beforeEach(() => {
   eqs.length = 0;
@@ -41,6 +44,36 @@ describe("filtroLotesDaObra", () => {
   it("erro ao ler os vínculos: cai só nos lotes da obra (nunca amplia o escopo)", async () => {
     vinculos = { data: null, error: { message: "x" } };
     expect(await filtroLotesDaObra(supabase as never, "obra-1")).toBe("obra_id.eq.obra-1");
+  });
+});
+
+describe("massaDosLotes (0263): aplicada e devolvida, em separado da produzida", () => {
+  beforeEach(() => {
+    massa.ops = [];
+    const b: Record<string, unknown> = {};
+    for (const m of ["select", "in", "eq"]) b[m] = (...a: unknown[]) => (massa.ops.push([m, ...a]), b);
+    b.then = (ok: (r: unknown) => unknown) => Promise.resolve(massa.resposta).then(ok);
+    // O cliente não pode ter `then`: o `await` o trocaria pela resposta.
+    massa.cliente = { from: (tabela: string) => (massa.ops.push(["from", tabela]), b) };
+  });
+
+  it("lê só os lotes pedidos, na obra ativa; lote sem linha vale zero", async () => {
+    massa.resposta = { data: [{ lote_id: "l-1", aplicada_t: "20.5", devolvida_t: 4 }], error: null };
+    expect(await massaDosLotes("obra-1", ["l-1", "l-2"])).toEqual({ "l-1": { aplicada: 20.5, devolvida: 4 }, "l-2": { aplicada: 0, devolvida: 0 } });
+    expect(massa.ops).toContainEqual(["from", "vw_lote_massa"]);
+    expect(massa.ops).toContainEqual(["in", "lote_id", ["l-1", "l-2"]]);
+    expect(massa.ops).toContainEqual(["eq", "obra_id", "obra-1"]);
+  });
+
+  it("erro de leitura não vira zero: devolve null", async () => {
+    massa.resposta = { data: null, error: { message: "x" } };
+    expect(await massaDosLotes("obra-1", ["l-1"])).toBeNull();
+  });
+
+  it("sem lote ou sem obra não consulta", async () => {
+    expect(await massaDosLotes("obra-1", [])).toEqual({});
+    expect(await massaDosLotes(null, ["l-1"])).toBeNull();
+    expect(massa.ops).toEqual([]);
   });
 });
 

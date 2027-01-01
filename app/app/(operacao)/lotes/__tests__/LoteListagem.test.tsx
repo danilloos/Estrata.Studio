@@ -289,3 +289,17 @@ describe("LoteListagem", () => {
     });
   });
 });
+
+describe("LoteListagem: produzida e aplicada em separado (0263)", () => {
+  it("mostra as duas colunas; leitura que falhou mostra traço, não zero", () => {
+    const { rerender } = render(
+      <LoteListagem rows={ROWS.slice(0, 1)} page={1} total={1} filtro="todos" massas={{ "1": { aplicada: 61.25, devolvida: 4 } }} />
+    );
+    expect(screen.getAllByText("Produzida (t)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Aplicada (t)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("61,25").length).toBeGreaterThan(0);
+    rerender(<LoteListagem rows={ROWS.slice(0, 1)} page={1} total={1} filtro="todos" massas={null} />);
+    expect(screen.queryByText("61,25")).toBeNull();
+    expect(screen.queryByText("0")).toBeNull();
+  });
+});

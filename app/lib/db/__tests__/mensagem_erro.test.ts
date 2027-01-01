@@ -29,6 +29,12 @@ describe("mensagemErroBanco", () => {
     expect(mensagemErroBanco({ code: "23503" }, { padrao: "falhou", rls: "x" })).toBe("falhou");
   });
 
+  it("obra parada tem frase própria em todo módulo; o módulo ainda pode trocar a dele", () => {
+    expect(mensagemErroBanco({ code: "OB001" }, MSG)).toMatch(/pausada ou encerrada/);
+    expect(mensagemErroBanco({ code: "OB001" }, { padrao: "" })).toMatch(/administrador da concessão/);
+    expect(mensagemErroBanco({ code: "OB001" }, { ...MSG, obra_parada: "sem obra ativa" })).toBe("sem obra ativa");
+  });
+
   it("erro desconhecido, vazio, null ou undefined cai em padrao", () => {
     expect(mensagemErroBanco({ message: "boom" }, MSG)).toBe("falhou");
     expect(mensagemErroBanco({}, MSG)).toBe("falhou");

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { requireUser } from "@/lib/auth";
-import { classificarErroBanco, type ErroBancoEntrada } from "@/lib/db/erro";
+import { classificarErroBanco, OBRA_PARADA, type ErroBancoEntrada } from "@/lib/db/erro";
 import { formatKm } from "@/lib/domain/format";
 import { erroFechamento, erroInstante, paraCampoLocal } from "@/lib/domain/testemunho/extracao";
 import { logger } from "@/lib/logger";
@@ -33,6 +33,8 @@ function recusaDoBanco(err: ErroBancoEntrada, onde: string): RespostaCampo {
     case "exclusao":
     case "referencia":
       return recusa("validation", translatePgError(err as { message?: string; code?: string }));
+    case "obra_parada":
+      return recusa("validation", OBRA_PARADA);
     default:
       return recusa("server_error", FALHOU);
   }

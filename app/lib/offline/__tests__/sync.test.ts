@@ -258,6 +258,11 @@ describe("toSyncRequest", () => {
     expect(req.cpIds).toHaveLength(1);
   });
 
+  it("0263: todo lançamento leva a hora em que foi feito no aparelho", () => {
+    const op = buildEnsaioCampoOp(new FormData());
+    expect((toSyncRequest(op) as Record<string, unknown>).registradoEm).toBe(op.createdAt);
+  });
+
   it("lote_status_update: targetId + clientUpdatedAt = createdAt da op", () => {
     const op = buildLoteStatusOp("00000000-0000-0000-0000-000000000099", "T", "bloqueado", "motivo");
     const req = toSyncRequest(op) as Record<string, unknown>;

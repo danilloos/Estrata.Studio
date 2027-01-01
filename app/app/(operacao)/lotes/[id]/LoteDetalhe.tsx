@@ -20,6 +20,7 @@ import type { SituacaoLaboratorio as SituacaoLaboratorioLote } from "@/lib/domai
 import { NovaFichaDoLote } from "./NovaFichaDoLote";
 import { APP_URL } from "@/lib/app-url";
 import { LOTE_CICLO_LABEL } from "@/lib/lote/status";
+import type { MassaDoLote } from "@/lib/lote/escopo";
 
 /**
  * LoteDetalhe (T-16 + T-16.x + T-17) — Detalhe do Lote de Usinagem (Tela 7 do Design System).
@@ -75,6 +76,8 @@ export interface LoteDetalheProps {
   ocultarFp?: boolean;
   /** Quem não abre a nota fiscal (fiscal da usina): lê só o número, sem link. */
   semAcessoNota?: boolean;
+  /** Massa do lote na obra ativa; `null` quando a leitura falhou. */
+  massa?: MassaDoLote | null;
   /**
    * T-16.y — quando definido (deep-link `?action=addEnsaio&familia&etapa&tipo`
    * validado server-side), renderiza o `<InlineEnsaioForm>` entre o bloco de
@@ -95,6 +98,7 @@ export function LoteDetalhe({
   situacaoLaboratorio,
   ocultarFp = false,
   semAcessoNota = false,
+  massa = null,
   ensaioInitialValues,
 }: LoteDetalheProps) {
   return (
@@ -141,7 +145,7 @@ export function LoteDetalhe({
 
       {/* Grid principal: dados + rastreabilidade */}
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-        <DadosUsinagem lote={lote} />
+        <DadosUsinagem lote={lote} massa={massa} />
         <Rastreabilidade lote={lote} aplicacoes={aplicacoes} semAcessoNota={semAcessoNota} />
       </div>
 
@@ -196,9 +200,10 @@ export function LoteDetalhe({
 
 interface DadosUsinagemProps {
   lote: LoteDetalheData;
+  massa: MassaDoLote | null;
 }
 
-function DadosUsinagem({ lote }: DadosUsinagemProps) {
+function DadosUsinagem({ lote, massa }: DadosUsinagemProps) {
   return (
     <section
       className="bg-paper border border-subtle rounded-lg p-5"
@@ -228,9 +233,20 @@ function DadosUsinagem({ lote }: DadosUsinagemProps) {
           data-testid="lote-field-dosagem"
         />
         <DetailField
-          label="Quantidade usinada (t)"
+          label="Produzida (t)"
           value={formatDecimalVariavel(lote.quantidade_usinada_t)}
           data-testid="lote-field-quantidade"
+        />
+        <DetailField
+          label="Aplicada (t)"
+          value={massa ? formatDecimalVariavel(massa.aplicada) : null}
+          sub="Nesta obra"
+          data-testid="lote-field-aplicada"
+        />
+        <DetailField
+          label="Devolvida da pista (t)"
+          value={massa ? formatDecimalVariavel(massa.devolvida) : null}
+          data-testid="lote-field-devolvida"
         />
         <DetailField
           label="Usina"

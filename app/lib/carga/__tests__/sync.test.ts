@@ -70,7 +70,7 @@ describe("sincronizarSaidaOffline (/api/sync, kind saida_create)", () => {
   it("erro do banco por SQLSTATE: 42501 → 403; 23503/23514 → 400 validation; 40001 → 503 (tenta de novo); 28000 → 401", async () => {
     const casos: [string, number, string][] = [
       ["42501", 403, "forbidden"], ["23503", 400, "validation"], ["23514", 400, "validation"],
-      ["40001", 503, "server_error"], ["28000", 401, "unauthorized"],
+      ["40001", 503, "server_error"], ["28000", 401, "unauthorized"], ["OB001", 400, "validation"],
     ];
     for (const [code, status, codigo] of casos) {
       h.rpc.mockResolvedValueOnce({ data: null, error: { code, message: "texto qualquer" } });

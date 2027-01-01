@@ -46,7 +46,7 @@ export function criarDbClient(
   if (jwt && clienteAssumido) headers["X-Cliente-Assumido"] = clienteAssumido;
   const pg = new NeonPostgrestClient<any>({
     dataApiUrl: dataApiUrl(),
-    options: { global: { fetch, headers } },
+    options: { global: { fetch: fetchComMomento, headers } },
   });
 
   let tenantCache: Promise<string | null> | null = null;
@@ -86,6 +86,25 @@ export type DbClient = ReturnType<typeof criarDbClient>;
 
 /** Cliente de dados posto por quem não usa cookie (aplicativo de campo). Vale só dentro da chamada, nunca entre pedidos. */
 const clienteEmUso = new AsyncLocalStorage<DbClient>();
+
+const momentoDoRegistro = new AsyncLocalStorage<string>();
+
+/** Repassa ao banco a hora do lançamento feito sem internet (0263). */
+function fetchComMomento(entrada: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const momento = momentoDoRegistro.getStore();
+  if (!momento) return fetch(entrada, init);
+  const headers = new Headers(init?.headers);
+  headers.set("X-Registrado-Em", momento);
+  return fetch(entrada, { ...init, headers });
+}
+
+/**
+ * Roda `fazer` informando ao banco quando o aparelho registrou o lançamento. A obra parada aceita, com marca de atraso, o que
+ * foi registrado antes da parada (DECISÃO-527); sem a hora, vale a hora do recebimento.
+ */
+export function comMomentoDoRegistro<T>(iso: string | undefined, fazer: () => Promise<T>): Promise<T> {
+  return iso ? momentoDoRegistro.run(iso, fazer) : fazer();
+}
 
 /** Roda `fazer` com `createServerClient()` devolvendo `db`. O chamador já conferiu a sessão (`lib/campo/sessao_movel`). */
 export function comClienteDeDados<T>(db: DbClient, fazer: () => Promise<T>): Promise<T> {

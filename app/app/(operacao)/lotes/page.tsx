@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getActiveObraContext, podeAbrirLote, podeFiscalizarUsina, podeVerRelatorios } from "@/lib/auth";
 import { NovoIcon } from "@/components/icons/acao";
 import { listUsinas } from "@/lib/usina/queries";
+import { massaDosLotes } from "@/lib/lote/escopo";
 import { listLotes } from "@/lib/lote/queries";
 import { situacoesLaboratorioDosLotes } from "@/lib/lote/detalhe/media";
 import { isLoteFilterValue } from "@/lib/lote/schema";
@@ -47,6 +48,10 @@ export default async function LotesPage(
   const status = filtro === "todos" ? undefined : filtro;
 
   const { rows: lotes, total } = await listLotes(obraId, { page, status });
+  const massas = await massaDosLotes(
+    obraId,
+    lotes.map((l) => l.id)
+  );
 
   // Campo: o fiscal da usina (sem relatórios) vê a situação do laboratório de cada lote da página, em UMA leitura
   // para todos (só a palavra chega ao navegador). Quem vê relatórios não muda; o apontador não recebe nada.
@@ -89,7 +94,7 @@ export default async function LotesPage(
         )}
       </header>
 
-      <LoteListagem rows={lotes} page={page} total={total} filtro={filtro} situacoesLaboratorio={situacoes} />
+      <LoteListagem rows={lotes} massas={massas} page={page} total={total} filtro={filtro} situacoesLaboratorio={situacoes} />
     </div>
   );
 }

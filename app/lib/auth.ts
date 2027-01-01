@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerClient } from "./supabase-server";
 import { ehValidadorFicha, FICHA_TRANSICOES, type UserContext } from "./ficha/status";
+import { normalizarSituacao, type SituacaoObra } from "./domain/obra/escolha";
 import { ehLocalizacaoAcesso, type LocalizacaoAcesso } from "./domain/obra/localizacao";
 import { papelVeRelatorios } from "./admin/schema";
 import { classificarErroBanco } from "./db/erro";
@@ -47,6 +48,8 @@ export interface ObraSummary {
   role: string;
   /** ID do projeto (concessão) pai — para queries que ainda precisam dele. */
   projeto_id: string;
+  /** Situação da obra (ativa, pausada, encerrada): a parada não aceita lançamento novo (0263). */
+  situacao?: SituacaoObra;
   /** Nome do projeto pai (concessão) — para exibir na UI. */
   projeto_nome: string;
   /** Código do projeto pai, se houver. */
@@ -102,7 +105,7 @@ export async function clearActiveObraId(): Promise<void> {
  */
 const COLUNAS_OBRA = "id, nome, codigo, projeto_id, projeto(nome, codigo)";
 const COLUNAS_OBRA_TH =
-  "id, nome, codigo, projeto_id, trecho_homogeneo_id, obra_principal_id, tipo_catalogo, projeto(nome, codigo), trecho_homogeneo(codigo, lote_concessao_id)";
+  "id, nome, codigo, status, projeto_id, trecho_homogeneo_id, obra_principal_id, tipo_catalogo, projeto(nome, codigo), trecho_homogeneo(codigo, lote_concessao_id)";
 /** T-282: a mesma leitura mais o estado da localização (migration 0171). */
 const COLUNAS_OBRA_TH_T282 = COLUNAS_OBRA_TH.replace("tipo_catalogo,", "tipo_catalogo, localizacao_estado,");
 /** Migration 0198: a mesma leitura mais o contrato da obra (a ficha do assistente nasce com ele). */
@@ -113,6 +116,7 @@ interface ObraRow {
   id: string;
   nome: string;
   codigo: string | null;
+  status?: string | null;
   projeto_id: string;
   projeto: unknown;
   trecho_homogeneo_id?: string | null;
@@ -216,6 +220,7 @@ export async function listAccessibleObras(): Promise<ObraSummary[] | null> {
       projeto_id: o.projeto_id,
       projeto_nome: projeto?.nome ?? "—",
       projeto_codigo: projeto?.codigo ?? null,
+      ...(o.status ? { situacao: normalizarSituacao(o.status) } : {}),
       ...camposHierarquia(o),
       ...("contrato" in o ? { contrato: o.contrato ?? null } : {}),
     };

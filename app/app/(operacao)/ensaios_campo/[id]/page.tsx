@@ -2,6 +2,8 @@ import { getLimiteEfetivo } from "@/lib/limite_aceite/queries";
 import { notFound } from "next/navigation";
 import { requireActiveObra } from "@/lib/auth";
 import { getEnsaioCampoById } from "@/lib/ensaio_campo/queries";
+import { RecebidoDepoisDaParada } from "@/components/obras/RecebidoDepoisDaParada";
+import { lancamentoAtrasado } from "@/lib/obra/atraso_queries";
 import { EnsaioCampoDetalhe } from "./EnsaioCampoDetalhe";
 
 /**
@@ -28,6 +30,15 @@ export default async function EnsaioCampoDetalhePage(
     notFound();
   }
 
-  const limiteGc = await getLimiteEfetivo(obraId, "meta_gc");
-  return <EnsaioCampoDetalhe ensaio={ensaio} metaGc={limiteGc.min_percent} />;
+  const [limiteGc, atraso] = await Promise.all([getLimiteEfetivo(obraId, "meta_gc"), lancamentoAtrasado("ensaio_campo", ensaio.id)]);
+  return (
+    <>
+      {atraso && (
+        <div className="mx-auto max-w-[1400px] px-6 pt-6">
+          <RecebidoDepoisDaParada atraso={atraso} />
+        </div>
+      )}
+      <EnsaioCampoDetalhe ensaio={ensaio} metaGc={limiteGc.min_percent} />
+    </>
+  );
 }

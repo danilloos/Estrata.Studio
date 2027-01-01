@@ -19,6 +19,7 @@ import {
   type LoteFilterValue,
   type LoteListRow,
 } from "@/lib/lote/schema";
+import type { MassaDoLote } from "@/lib/lote/escopo";
 
 /**
  * LoteListagem (T-15)
@@ -27,13 +28,13 @@ import {
  * Click na linha navega para `/lotes/[id]` (T-16 — detalhe).
  *
  * Colunas (spec Tela 6):
- *   Lote | Data | Dosagem | Teor proj. | Teor afer. | %RAP | Massa | Status
+ *   Lote | Data | Dosagem | Teor proj. | Teor afer. | %RAP | Produzida | Aplicada | Status
  *
  * - %RAP tem `TipBasic` explicando que é valor aferido em campo (massa de
  *   RAP na mistura), não projeto. Teor de projeto está na coluna Teor proj.
  * - Teor aferido pode ser null (lote recém-cadastrado, sem aferição). Mostra
  *   "—" cinza.
- * - Massa é a quantidade usinada em toneladas (formatada pt-BR, 3 casas).
+ * - Produzida é a massa usinada e Aplicada a que ficou na pista, sem a carga devolvida, as duas em toneladas (0263).
  *
  * T-64: filtro + paginação são query params (`?status=&page=`) — a página
  * server já entrega só a página/filtro pedidos (`lib/lote/queries.ts`).
@@ -48,9 +49,11 @@ export interface LoteListagemProps {
    * Sem este mapa a lista não ganha a coluna.
    */
   situacoesLaboratorio?: Record<string, SituacaoLab>;
+  /** id do lote → massa na obra; `null` quando a leitura falhou. */
+  massas?: Record<string, MassaDoLote> | null;
 }
 
-export function LoteListagem({ rows, page, total, filtro, situacoesLaboratorio }: LoteListagemProps) {
+export function LoteListagem({ rows, page, total, filtro, situacoesLaboratorio, massas }: LoteListagemProps) {
   const router = useRouter();
   const patchSearchParams = usePatchSearchParams();
 
@@ -118,8 +121,15 @@ export function LoteListagem({ rows, page, total, filtro, situacoesLaboratorio }
       },
       {
         key: "quantidade_usinada_t",
-        header: "Massa (t)",
+        header: "Produzida (t)",
         accessor: (r) => formatDecimalVariavel(r.quantidade_usinada_t),
+        align: "right",
+        width: "110px",
+      },
+      {
+        key: "aplicada_t",
+        header: "Aplicada (t)",
+        accessor: (r) => (massas?.[r.id] ? formatDecimalVariavel(massas[r.id].aplicada) : "—"),
         align: "right",
         width: "110px",
       },
@@ -161,7 +171,7 @@ export function LoteListagem({ rows, page, total, filtro, situacoesLaboratorio }
           ]
         : []),
     ],
-    [situacoesLaboratorio]
+    [situacoesLaboratorio, massas]
   );
 
   return (

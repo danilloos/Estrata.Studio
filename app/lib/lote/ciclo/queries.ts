@@ -19,6 +19,8 @@ const MSG_ABRIR: MensagensErroBanco = {
   duplicado: "Já existe lote aberto deste traço nesta usina. Feche-o antes de abrir outro.",
   checagem: "A usina precisa ter código definido para abrir lote (ou o limite de lotes do dia foi atingido).",
   referencia: "Traço não encontrado para esta usina.",
+  receita_nao_aprovada: "O traço ainda não foi aprovado pelo administrador da concessão. Só traço aprovado abre lote.",
+  obra_parada: "Nenhuma obra ativa usa esta usina com este traço. O administrador da concessão reativa a obra.",
   rls: "Você não tem permissão para abrir lote nesta usina.",
   sessao: MSG_SESSAO,
   padrao: "Falha ao abrir o lote.",
@@ -160,6 +162,7 @@ export async function listDosagensDaUsina(usinaId: string): Promise<SelectOption
     .select("id, numero, tipo_ligante, teor_ligante_alvo")
     .in("project_id", projetos)
     .eq("ativo", true)
+    .eq("status", "aprovado")
     .order("numero", { ascending: true });
   if (error) {
     logger.warn({ err: error }, "[lote.listDosagensDaUsina]");

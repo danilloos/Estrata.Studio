@@ -61,10 +61,10 @@ begin
   values (v_tenant, 'Usina Exemplo', (select usina_codigo from _p), -12.96, -38.49, st_setsrid(st_makepoint(-38.49, -12.96), 4326))
   returning id into v_usina;
   insert into public.usina_obra (tenant_id, usina_id, obra_id) values (v_tenant, v_usina, v_obra);
-  insert into public.projeto_dosagem (tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo)
-  values (v_tenant, v_projeto, 'DOS-EXEMPLO-A', 'CAP 50/70', 5.0, 160) returning id into v_dosa;
-  insert into public.projeto_dosagem (tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo)
-  values (v_tenant, v_projeto, 'DOS-EXEMPLO-B', 'CAP 50/70', 5.0, 160) returning id into v_dosb;
+  insert into public.projeto_dosagem (tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo, status)
+  values (v_tenant, v_projeto, 'DOS-EXEMPLO-A', 'CAP 50/70', 5.0, 160, 'aprovado') returning id into v_dosa;
+  insert into public.projeto_dosagem (tenant_id, project_id, numero, tipo_ligante, teor_ligante_alvo, temperatura_alvo, status)
+  values (v_tenant, v_projeto, 'DOS-EXEMPLO-B', 'CAP 50/70', 5.0, 160, 'aprovado') returning id into v_dosb;
   insert into public.equipamento (tenant_id, codigo, descricao, data_calibracao, data_validade, tipo)
   values (v_tenant, 'EQ-E2E-01', 'Termômetro de teste', v_hoje - 10, v_hoje + 100, 'termometro') returning id into v_term;
   insert into public.empreiteira (tenant_id, nome) values (v_tenant, 'Empreiteira Exemplo') returning id into v_emp;

@@ -5,6 +5,7 @@ import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
 import { contarPendentesDoMenu } from "@/lib/descarga/pendentes_menu";
 import { getPlatformContexto, listClientesAtivos, tocarAssuncaoAtual } from "@/lib/platform/queries";
 import { usuarioAceitouVigente } from "@/lib/lgpd/aceite";
+import type { SituacaoObra } from "@/lib/domain/obra/escolha";
 import { faixaKmTexto, kmTexto } from "@/lib/domain/obra/rotulo";
 import { irmasDoTh, nivelParaParams, selecionavel, rotuloPacote, LOTE_SEM } from "@/lib/domain/obra/hierarquia";
 import { ordenarPorKm } from "@/lib/domain/obra/ordem_km";
@@ -30,6 +31,8 @@ export interface ContextoShell {
   escreve: boolean;
   /** A obra pedida está entre as obras acessíveis do usuário (cookie velho de obra perdida = false). */
   obraAcessivel: boolean;
+  /** Situação da obra ativa, para o aviso de obra parada; null sem obra. */
+  situacaoObra: SituacaoObra | null;
   /** Cliente (tenant) efetivo: entra na chave do rascunho do aparelho. */
   clienteId: string | null;
   /** Cor do cadastro do cliente, para `AcentoDoCliente`. */
@@ -156,6 +159,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     precisaAceitar,
     escreve,
     obraAcessivel: obraAtiva !== undefined,
+    situacaoObra: obraAtiva?.situacao ?? null,
     clienteId: (tenantRow.data?.id as string | undefined) ?? null,
     corAcento: (tenantRow.data?.cor_acento as string | null) ?? null,
     sidebar: { tarefasCount, aplicacoesPendentes, papel: papelMenu, cliente: { nome: tenantNome, logoUrl, logoBrancaUrl }, ...acessoAdmin },

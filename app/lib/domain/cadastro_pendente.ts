@@ -97,7 +97,7 @@ export function descreverCadastro({ tipo, itens }: Pick<CadastroPendente, "tipo"
       };
     case "sem_mistura":
       return {
-        falta: "Não há mistura (traço) ativa nesta concessão.",
+        falta: "Não há mistura (traço) aprovada nesta concessão.",
         efeito: "Sem ela, a usina não abre lote.",
         links: [{ href: "/estudos", texto: "Abrir os estudos" }],
       };

@@ -51,6 +51,13 @@ describe("abrirLote", () => {
     expect(calls).toContainEqual(["rpc:abrir_lote", { p_usina: "u-1", p_dosagem: "d-1", p_data: null }]);
   });
 
+  it("0263: receita sem aprovação (RC001) e usina sem obra ativa (OB001) têm frase própria", async () => {
+    rpcResult = { data: null, error: { code: "RC001", message: "x" } };
+    expect((await abrirLote({ usina_id: "u-1", dosagem_id: "d-1" })).error).toMatch(/não foi aprovado/i);
+    rpcResult = { data: null, error: { code: "OB001", message: "x" } };
+    expect((await abrirLote({ usina_id: "u-1", dosagem_id: "d-1" })).error).toMatch(/nenhuma obra ativa/i);
+  });
+
   it("traduz o erro pelo SQLSTATE: 23505 = já há lote aberto do traço", async () => {
     rpcResult = { data: null, error: { code: "23505", message: "qualquer texto" } };
     const r = await abrirLote({ usina_id: "u-1", dosagem_id: "d-1" });
@@ -135,6 +142,7 @@ describe("listDosagensDaUsina", () => {
     const r = await listDosagensDaUsina("u-1");
     expect(calls).toContainEqual(["eq:usina_obra.usina_id", "u-1"]);
     expect(calls).toContainEqual(["in:projeto_dosagem.project_id", ["p-1", "p-2"]]);
+    expect(calls).toContainEqual(["eq:projeto_dosagem.status", "aprovado"]); // 0263: só receita aprovada abre lote
     expect(r).toEqual([{ id: "d-1", nome: "PD-001 · CAP 50/70 (5,2%)", codigo: "PD-001" }]);
   });
 

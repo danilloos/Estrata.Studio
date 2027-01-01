@@ -18,6 +18,9 @@ export type ErroBanco =
   | "periodo_nao_aberto"
   | "periodo_com_aplicacao_aberta"
   | "periodo_a_escolher"
+  // 0263: abrir lote com traço sem aprovação; lançamento novo em obra pausada ou encerrada.
+  | "receita_nao_aprovada"
+  | "obra_parada"
   // Função do banco que ainda não existe (app novo num banco sem a migration): Postgres e serviço de dados.
   | "funcao_inexistente"
   | "outro";
@@ -42,6 +45,8 @@ const POR_CODIGO: Readonly<Record<string, ErroBanco>> = {
   PM001: "periodo_nao_aberto",
   PM002: "periodo_com_aplicacao_aberta",
   PM003: "periodo_a_escolher",
+  RC001: "receita_nao_aprovada",
+  OB001: "obra_parada",
   "42883": "funcao_inexistente",
   PGRST202: "funcao_inexistente",
 };
@@ -58,6 +63,12 @@ export function classificarErroBanco(err: ErroBancoEntrada): ErroBanco {
   return "outro";
 }
 
+/** A obra parada recusa lançamento em muitas tabelas: a frase vale para todo módulo que não escreve a própria. */
+export const OBRA_PARADA =
+  "A obra está pausada ou encerrada e não aceita lançamento novo. O administrador da concessão reativa a obra.";
+/** A mesma recusa para quem lança pela fila do aparelho. */
+export const OBRA_PARADA_FILA = `${OBRA_PARADA} Este lançamento continua na fila; depois da reativação, toque em 'Tentar de novo'.`;
+
 /** Frase por classe de erro; `padrao` vale para "outro" e para classe sem frase. */
 export type MensagensErroBanco = Partial<Record<Exclude<ErroBanco, "outro">, string>> & {
   padrao: string;
@@ -69,5 +80,6 @@ export function mensagemErroBanco(
   mensagens: MensagensErroBanco
 ): string {
   const tipo = classificarErroBanco(err ?? {});
-  return (tipo === "outro" ? undefined : mensagens[tipo]) ?? mensagens.padrao;
+  const doModulo = tipo === "outro" ? undefined : mensagens[tipo];
+  return doModulo ?? (tipo === "obra_parada" ? OBRA_PARADA : mensagens.padrao);
 }

@@ -7,6 +7,7 @@ import { PodeEscreverProvider } from "@/lib/hooks/usePodeEscrever";
 import { montarContextoShell } from "@/lib/shell/contexto";
 import { Shell } from "@/components/shell/Shell";
 import { AcentoDoCliente } from "@/components/shell/AcentoDoCliente";
+import { AvisoObraParada } from "@/components/shell/AvisoObraParada";
 import { GuardaRotaLaboratorio } from "@/components/shell/GuardaRotaLaboratorio";
 import { PodeEscreverLaboratorio } from "@/components/shell/PodeEscreverLaboratorio";
 import { ConnectivityPortal } from "@/components/ui/ConnectivityPortal";
@@ -57,6 +58,7 @@ export default async function OperacaoLayout({
   return (
     <Shell sidebar={ctx.sidebar} topbar={ctx.topbar}>
       <AcentoDoCliente cor={ctx.corAcento} />
+      <AvisoObraParada situacao={ctx.situacaoObra} />
       {soLaboratorio && <GuardaRotaLaboratorio />}
       {soLaboratorio ? (
         <PodeEscreverLaboratorio>{children}</PodeEscreverLaboratorio>

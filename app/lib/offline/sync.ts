@@ -154,7 +154,7 @@ async function enviar(op: OfflineOp, deps: DrainDeps, fetchImpl: typeof fetch): 
 }
 
 export function toSyncRequest(op: OfflineOp) {
-  const corpo = corpoPorTipo(op);
+  const corpo = { ...corpoPorTipo(op), registradoEm: op.createdAt };
   // T-214 B-01: o servidor confere a origem contra o cookie e a sessão.
   return op.origem
     ? { ...corpo, origemObraId: op.origem.obraId, origemUserId: op.origem.userId }

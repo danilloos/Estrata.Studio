@@ -1,7 +1,7 @@
 import "server-only";
 
 import { logger } from "@/lib/logger";
-import { classificarErroBanco, type ErroBancoEntrada } from "@/lib/db/erro";
+import { classificarErroBanco, OBRA_PARADA_FILA, type ErroBancoEntrada } from "@/lib/db/erro";
 import { createServerClient } from "@/lib/supabase-server";
 import { podeApontar } from "@/lib/auth";
 import { agendarAvisosNc } from "@/lib/carga/avisos";
@@ -42,6 +42,8 @@ function erroDoBanco(e: ErroBancoEntrada): RespostaSync {
       return erro(400, "validation", "O período de medição deste mês não está aberto. Peça ao gestor para reabrir e envie de novo.");
     case "periodo_a_escolher":
       return erro(400, "validation", "Este mês tem mais de um período de medição. Registre a descarga online e escolha o período da nova aplicação.");
+    case "obra_parada":
+      return erro(400, "validation", OBRA_PARADA_FILA);
     case "checagem":
     case "duplicado":
       return erro(400, "validation", "Descarga recusada pelo servidor (dado inválido). Confira online e descarte a pendência.");

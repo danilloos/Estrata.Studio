@@ -2,10 +2,13 @@
 /** Rotas de envio do aplicativo de campo: o que é barrado antes de gravar. A gravação está em `lib/campo/__tests__/envio.test.ts`. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ origem: true, sessao: true, aceite: true, aplicar: vi.fn(), guardar: vi.fn() }));
+const m = vi.hoisted(() => ({ origem: true, sessao: true, aceite: true, aplicar: vi.fn(), guardar: vi.fn(), momentos: [] as unknown[] }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/http/origem", () => ({ recusarOrigemInvalida: () => (m.origem ? null : new Response(null, { status: 403 })) }));
+vi.mock("@/lib/supabase-server", () => ({
+  comMomentoDoRegistro: (iso: string | undefined, fazer: () => Promise<unknown>) => (m.momentos.push(iso), fazer()),
+}));
 vi.mock("@/lib/campo/envio", () => ({ aplicarOpCampo: m.aplicar, guardarFotoCampo: m.guardar }));
 vi.mock("@/lib/campo/sessao_movel", () => {
   const responderMovel = (corpo: unknown, status = 200) => Response.json(corpo, { status });
@@ -74,5 +77,17 @@ describe("POST /api/movel/sync e /api/movel/foto", () => {
     expect((await pedirFoto({ ...FOTO, tipo: "boletim_pdf" })).status).toBe(400);
     expect((await pedirFoto(FOTO, { "content-length": "99999999" })).status).toBe(413);
     expect(m.guardar).not.toHaveBeenCalled();
+  });
+});
+
+describe("0263: hora do lançamento feito sem internet", () => {
+  it("a hora do aparelho acompanha a gravação; registro sem hora passa", async () => {
+    m.momentos.length = 0;
+    await pedirSync(OP);
+    expect(m.momentos).toEqual([undefined]);
+    await pedirSync({
+      kind: "ficha_dados", fichaId: G(1), registradoEm: "2026-12-25T12:00:00.000Z", codigoProvisorio: "F-1", obraId: G(2), feCode: "FE04", atributos: {}, resultadoBruto: {},
+    });
+    expect(m.momentos.at(-1)).toBe("2026-12-25T12:00:00.000Z");
   });
 });

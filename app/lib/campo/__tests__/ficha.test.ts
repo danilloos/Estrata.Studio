@@ -126,6 +126,7 @@ describe("ficha de ensaio do aplicativo", () => {
   it.each([
     [undefined, 400, "validation"],
     ["checagem", 400, "validation"],
+    ["obra_parada", 400, "validation"],
     ["rls", 403, "forbidden"],
     ["sessao", 503, "server_error"],
     ["outro", 503, "server_error"],

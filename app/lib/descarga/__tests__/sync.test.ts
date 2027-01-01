@@ -75,6 +75,11 @@ describe("sincronizarDescargaOffline", () => {
     expect(await sincronizarDescargaOffline(DADOS)).toMatchObject({ status: 503, body: { ok: false, code: "server_error" } });
   });
 
+  it("0263: obra parada (OB001) = 400 permanente que continua na fila", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "OB001", message: "x" } });
+    expect(await sincronizarDescargaOffline(DADOS)).toMatchObject({ status: 400, body: { ok: false, code: "validation", error: expect.stringMatching(/continua na fila/) } });
+  });
+
   it("dado inválido (23514/23503) = 400 permanente; sessão = 401", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "23514", message: "x" } });
     expect(await sincronizarDescargaOffline(DADOS)).toMatchObject({ status: 400 });

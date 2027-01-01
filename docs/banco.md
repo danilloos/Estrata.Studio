@@ -539,6 +539,18 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 
 Caso C1605 na suíte de acesso.
 
+## Usina e obra (`0263`, `0264`)
+
+Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua funcionando, mas mostra um erro genérico nas recusas novas.
+
+- **Só receita aprovada abre lote.** `abrir_lote` recusa as outras com `RC001`. Reabrir um lote não exige receita aprovada. `cadastros_pendentes` (`0264`) passa a avisar que falta receita aprovada.
+- **Obra parada recusa lançamento novo.** O gatilho `trg_0_obra_parada`, em 19 tabelas, recusa com `OB001` quando a obra está pausada ou encerrada. `obra.parada_em` guarda o momento da parada. Editar o que existe, descarregar a carga que já saiu, concluir a ficha e tratar a não conformidade continuam possíveis.
+- **Registro feito antes da parada entra com marca.** O aplicativo manda a hora do aparelho no cabeçalho `X-Registrado-Em`. Se ela for anterior à parada, o registro entra e `lancamento_atrasado` guarda a hora do registro, a da parada e a do recebimento. A hora vem do aparelho: é um indício para a conferência, não uma prova.
+- **Não conformidade espera o fim do caso.** A de carga retida ou recusada só encerra depois do encerramento da retenção ou da recusa.
+- **Massa do lote.** `vw_lote_massa` dá a produzida, a aplicada e a devolvida, com a permissão de quem lê. A carga retida na usina não entra na devolvida.
+
+Casos C1619 a C1625 na suíte de acesso.
+
 ## Papel único de administrador da concessão (`0262`)
 
 Exige aplicar no banco antes do aplicativo novo. Com este banco, o aplicativo anterior continua igual, salvo que escolher Proprietário ao convidar ou editar uma pessoa dá erro.
@@ -752,7 +764,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1429 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1436 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

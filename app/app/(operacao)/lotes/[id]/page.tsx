@@ -6,6 +6,7 @@ import {
   listAplicacoesByLote,
   numeroDaNotaDaUsina,
 } from "@/lib/lote/detalhe/queries";
+import { massaDosLotes } from "@/lib/lote/escopo";
 import { calcularMediasLote, situacaoLaboratorioLote } from "@/lib/lote/detalhe/media";
 import type { MediaLoteBloco } from "./MediaLote";
 import { toleranciaTeor, toleranciaTemperatura } from "@/lib/domain/usinagem/regras";
@@ -72,10 +73,11 @@ export default async function LoteDetalhePage(
   const fiscalDaUsina = !verRelatorios && (await podeFiscalizarUsina(obraId));
 
   // 0180: o fator de pagamento mora em tabela própria, fechada a quem não vê relatórios; só quem vê é consultado.
-  const [lote, aplicacoes, fp] = await Promise.all([
+  const [lote, aplicacoes, fp, massas] = await Promise.all([
     getLoteById(id, obraId),
     listAplicacoesByLote(id),
     verRelatorios ? getFpDoLote(id) : null,
+    massaDosLotes(obraId, [id]),
   ]);
 
   // 404 real — RLS já filtrou; null significa "não existe OU não acessível".
@@ -182,6 +184,7 @@ export default async function LoteDetalhePage(
       ocultarFp={!verRelatorios}
       semAcessoNota={!verRelatorios}
       aplicacoes={aplicacoes}
+      massa={massas?.[lote.id] ?? null}
       sugestaoMotor={sugestaoMotor}
       sugestaoTemperatura={sugestaoTemperatura}
       mediasLote={mediasLote}
