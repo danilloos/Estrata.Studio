@@ -11,6 +11,7 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: 
 vi.mock("@/lib/supabase-server", () => ({ createServerClient: async () => ({ rpc: h.rpc }) }));
 
 import { COLUNAS_MONITORACAO, cabecalhoDaColuna } from "../colunas";
+import { PAGINA } from "@/lib/db/paginar";
 import { analisarCarga, gravarCarga } from "../importar";
 
 const PROJETO = "00000000-0000-0000-0000-0000000000a1";
@@ -57,12 +58,23 @@ interface Ponto {
   km_fim: number;
 }
 /** O banco respondendo à conversão: km escrito para todos, ou sem correspondência nos `semCorrespondencia`. */
-function banco(opcoes: { semCorrespondencia?: number[]; metodo?: (n: number) => string; gravar?: unknown } = {}) {
+function banco(
+  opcoes: {
+    semCorrespondencia?: number[];
+    /** Rodovias que a concessão não tem: todos os pontos delas voltam sem correspondência. */
+    semRodovia?: string[];
+    /** Teto de linhas por resposta, como o da leitura pela API. */
+    corte?: number;
+    metodo?: (n: number) => string;
+    gravar?: unknown;
+  } = {}
+) {
   h.rpc.mockImplementation(async (nome: string, args: Record<string, unknown>) => {
     if (nome === "pavimento_converter") {
       const pontos = args.p_pontos as Ponto[];
+      const semRodovia = opcoes.semRodovia?.includes(args.p_rodovia as string);
       return {
-        data: pontos.map((p) => ({
+        data: pontos.slice(0, opcoes.corte ?? pontos.length).map((p) => ({
           n: p.n,
           trecho_snv: "T1",
           km_snv_ini: p.km_ini,
@@ -70,7 +82,7 @@ function banco(opcoes: { semCorrespondencia?: number[]; metodo?: (n: number) => 
           km_per_ini: p.km_ini,
           km_per_fim: p.km_fim,
           afastamento_m: null,
-          metodo: opcoes.semCorrespondencia?.includes(p.n) ? "sem_correspondencia" : (opcoes.metodo?.(p.n) ?? "km_escrito"),
+          metodo: semRodovia || opcoes.semCorrespondencia?.includes(p.n) ? "sem_correspondencia" : (opcoes.metodo?.(p.n) ?? "km_escrito"),
         })),
         error: null,
       };
@@ -146,6 +158,7 @@ describe("analisarCarga: prévia", () => {
       semLeitura: 1,
       porKmEscrito: 3,
       problemas: [],
+      totalProblemas: 0,
       abasPuladas: ["Graficos"],
     });
   });
@@ -188,6 +201,54 @@ describe("analisarCarga: prévia", () => {
     expect(doBanco).toMatchObject({ aba: "Leituras", linha: 3 });
     expect(doBanco?.mensagem).toMatch(/correspond/i);
     expect(r.problemas.some((p) => p.linha === 4 && /km inicial/.test(p.mensagem))).toBe(true);
+  });
+
+  it("grupo com mais de 1000 pontos: blocos de no máximo a página, e a resposta cortada em 1000 não perde ponto", async () => {
+    banco({ corte: 1000 });
+    const linhas = Array.from({ length: 1200 }, (_, i) => linha({ km_ini: 10 + i * 0.2, km_fim: 10.2 + i * 0.2 }));
+    const bytes = await xlsx({ Leituras: linhas });
+    const r = await analisarCarga(PROJETO, "SNV", bytes, "grande.xlsx");
+    expect(r).toMatchObject({ ok: true, segmentos: 1200, problemas: [], totalProblemas: 0 });
+    const tamanhos = conversoes().map(([, a]) => (a.p_pontos as Ponto[]).length);
+    expect(tamanhos.length).toBeGreaterThan(1);
+    expect(Math.max(...tamanhos)).toBeLessThanOrEqual(PAGINA);
+    expect(tamanhos.reduce((a, b) => a + b, 0)).toBe(1200);
+    // Cada bloco manda os pontos do bloco: o primeiro km do 2º bloco é o da linha 501 da planilha.
+    const segundo = conversoes()[1][1].p_pontos as Ponto[];
+    expect(segundo[0].km_ini).toBeCloseTo(10 + PAGINA * 0.2, 6);
+  });
+
+  it("a prévia devolve no máximo 200 problemas e a contagem inteira; a gravação recusa pela contagem inteira", async () => {
+    banco({ semCorrespondencia: Array.from({ length: 250 }, (_, i) => i + 1) });
+    const linhas = Array.from({ length: 300 }, (_, i) => linha({ km_ini: 10 + i * 0.2, km_fim: 10.2 + i * 0.2 }));
+    const bytes = await xlsx({ Leituras: linhas });
+    const a = await analisarCarga(PROJETO, "SNV", bytes, "ruim.xlsx");
+    expect(a.ok).toBe(true);
+    if (!a.ok) return;
+    expect(a.problemas).toHaveLength(200);
+    expect(a.totalProblemas).toBe(250);
+    const g = await gravarCarga(CAMPANHA, PROJETO, "SNV", bytes, "ruim.xlsx", a.hash);
+    expect(g).toMatchObject({ ok: false });
+    if (!g.ok) expect(g.error).toContain("250");
+    expect(gravacoes()).toHaveLength(0);
+  });
+
+  it("par rodovia/UF inteiro sem correspondência: um problema só, para o par", async () => {
+    banco({ semRodovia: ["BR-999"] });
+    const bytes = await xlsx({
+      Leituras: [
+        linha(),
+        linha({ km_ini: 10.2, km_fim: 10.4 }),
+        linha({ km_ini: 10.4, km_fim: 10.6 }),
+        linha({ rodovia: "BR-998", km_ini: 3, km_fim: 3.2 }),
+      ],
+    });
+    const r = await analisarCarga(PROJETO, "SNV", bytes, "par.xlsx");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.problemas).toHaveLength(1);
+    expect(r.totalProblemas).toBe(1);
+    expect(r.problemas[0].mensagem).toBe("a concessão não tem referência de km para BR-999/BA");
   });
 
   it("erro do banco na conversão: recusa com frase fixa, sem o texto cru", async () => {
@@ -260,11 +321,28 @@ describe("gravarCarga", () => {
       return gravarCarga(CAMPANHA, PROJETO, "SNV", bytes, "x.xlsx", sha(bytes));
     }
 
-    it("23505: frase fixa de trecho repetido", async () => {
-      expect(await comErro({ code: "23505", message: "duplicate key value violates unique constraint" })).toEqual({
+    it("23505: arquivo repetido na campanha mostra a frase do banco", async () => {
+      const frase = "Este arquivo já foi carregado nesta campanha.";
+      expect(await comErro({ code: "23505", message: frase })).toEqual({ ok: false, error: frase });
+    });
+
+    it("23505: trecho já coberto por outra carga mostra a frase do banco, com aba e linha", async () => {
+      const frase = "Aba Leituras, linha 4: já existe leitura sobre o mesmo trecho em outra carga da campanha (BR-999/BA, km 10,0 a 10,2).";
+      expect(await comErro({ code: "23505", message: frase })).toEqual({ ok: false, error: frase });
+    });
+
+    it("23505 nativo do Postgres (inglês): cai na frase padrão de trecho repetido", async () => {
+      const r = await comErro({ code: "23505", message: 'duplicate key value violates unique constraint "x_pkey"' });
+      expect(r).toEqual({
         ok: false,
         error: "Este trecho já tem leitura nesta campanha. Cancele a carga anterior antes de enviar a corrigida.",
       });
+    });
+
+    it("22023 nativo do Postgres (inglês): cai na frase padrão, sem o texto cru", async () => {
+      const r = await comErro({ code: "22023", message: 'invalid input value for enum "x": "abc"' });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).not.toMatch(/invalid input|enum/);
     });
 
     it("22023: a frase do banco já traz aba e linha e vai à tela", async () => {

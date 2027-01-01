@@ -317,6 +317,7 @@ export async function cancelarCarga(cargaId: string, motivo: string): Promise<{ 
   const { error } = await supabase.rpc("cancelar_carga_pavimento", { p_carga: cargaId, p_motivo: motivo });
   if (error) {
     logger.warn({ err: error, cargaId }, "[pavimento.monitoracao.cancelarCarga]");
+    if (error.code === "P0002") return { ok: false, error: "Esta carga não existe mais. Atualize a página." };
     return { ok: false, error: mensagemErroBanco(error, MSG_CANCELAMENTO) };
   }
   return { ok: true };

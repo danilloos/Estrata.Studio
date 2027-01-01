@@ -5,7 +5,6 @@ const h = vi.hoisted(() => ({
   contexto: vi.fn(),
   podeEscreverConcessao: vi.fn(),
   autorizar: vi.fn(),
-  podeAdministrar: vi.fn(),
   getCampanha: vi.fn(),
   getCarga: vi.fn(),
   criarCampanha: vi.fn(),
@@ -24,7 +23,8 @@ vi.mock("@/lib/auth", () => ({
   getActiveObraContext: h.contexto,
   podeEscreverConcessao: h.podeEscreverConcessao,
   autorizar: h.autorizar,
-  podeAdministrar: h.podeAdministrar,
+  // Mesma regra de `lib/auth.ts`: só o administrador do cliente; o da plataforma não vale.
+  podeAdministrarCliente: (ctx: { isTenantAdmin?: boolean } | null) => Boolean(ctx?.isTenantAdmin),
   SO_CONSULTA: "Seu papel nesta obra é só de consulta. Peça a um gestor para fazer a alteração.",
 }));
 vi.mock("../queries", () => ({
@@ -64,7 +64,6 @@ beforeEach(() => {
   h.contexto.mockResolvedValue({ obraId: "o1", projetoId: DO_BANCO });
   h.podeEscreverConcessao.mockResolvedValue(true);
   h.autorizar.mockResolvedValue({ userId: "u1", tenantId: "t1", isTenantAdmin: true, isPlatformAdmin: false });
-  h.podeAdministrar.mockReturnValue(true);
   h.getCampanha.mockResolvedValue({ id: CAMPANHA, projeto_id: DO_BANCO });
   h.getCarga.mockResolvedValue({ id: CARGA, projeto_id: DO_BANCO, campanha_id: CAMPANHA, cancelado_em: null });
   h.criarCampanha.mockResolvedValue({ ok: true, id: CAMPANHA });
@@ -103,16 +102,23 @@ describe("quem não pode escrever na concessão é recusado", () => {
 });
 
 describe("limite é só de quem administra", () => {
-  it("recusa quando podeAdministrar é falso", async () => {
-    h.podeAdministrar.mockReturnValue(false);
+  it("recusa quem não é administrador do cliente", async () => {
+    h.autorizar.mockResolvedValue({ userId: "u1", tenantId: "t1", isTenantAdmin: false, isPlatformAdmin: false });
     const r = await salvarLimiteAction(LIMITE_FORM());
     expect(r.ok).toBe(false);
     expect(h.salvarLimite).not.toHaveBeenCalled();
   });
 
+  it("recusa o administrador da plataforma que não é administrador do cliente, antes de tocar o banco", async () => {
+    h.autorizar.mockResolvedValue({ userId: "u1", tenantId: "t1", isTenantAdmin: false, isPlatformAdmin: true });
+    const r = await salvarLimiteAction(LIMITE_FORM());
+    expect(r).toEqual({ ok: false, error: "Só o administrador do cliente salva limites." });
+    expect(h.contexto).not.toHaveBeenCalled();
+    expect(h.salvarLimite).not.toHaveBeenCalled();
+  });
+
   it("recusa sessão sem contexto de autorização", async () => {
     h.autorizar.mockResolvedValue(null);
-    h.podeAdministrar.mockReturnValue(false);
     expect((await salvarLimiteAction(LIMITE_FORM())).ok).toBe(false);
     expect(h.salvarLimite).not.toHaveBeenCalled();
   });

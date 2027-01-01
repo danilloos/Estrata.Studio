@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { autorizar, getActiveObraContext, podeAdministrar, podeEscreverConcessao, requireUser, SO_CONSULTA } from "@/lib/auth";
+import { autorizar, getActiveObraContext, podeAdministrarCliente, podeEscreverConcessao, requireUser, SO_CONSULTA } from "@/lib/auth";
 import { fieldErrorsOf } from "@/lib/form/field-errors";
 import { optionalString } from "@/lib/form/optional-string";
 import { parseFormNumber } from "@/lib/form/parse-form-value";
@@ -191,10 +191,10 @@ export async function cancelarCargaAction(formData: FormData): Promise<CancelarC
   return r;
 }
 
-/** Limite é do administrador do cliente: cria, ou corrige quando o formulário traz `id`. */
+/** Limite é do administrador do cliente (o banco confere `is_tenant_admin()`, não o papel da plataforma): cria, ou corrige quando o formulário traz `id`. */
 export async function salvarLimiteAction(formData: FormData): Promise<LimiteState> {
   await requireUser();
-  if (!podeAdministrar(await autorizar())) return { ok: false, error: "Só o administrador do cliente salva limites." };
+  if (!podeAdministrarCliente(await autorizar())) return { ok: false, error: "Só o administrador do cliente salva limites." };
 
   const parsed = LIMITE_SCHEMA.safeParse({
     id: campo(formData, "id") || undefined,

@@ -203,4 +203,9 @@ describe("escritas", () => {
     const r = await cancelarCarga("k1", "x");
     if (!r.ok) expect(r.error).not.toMatch(/texto cru/);
   });
+
+  it("cancelarCarga de carga que não existe mais (P0002) manda atualizar a página", async () => {
+    h.rpc.mockResolvedValueOnce({ data: null, error: { code: "P0002", message: "Carga não encontrada." } });
+    expect(await cancelarCarga("k1", "x")).toEqual({ ok: false, error: "Esta carga não existe mais. Atualize a página." });
+  });
 });
