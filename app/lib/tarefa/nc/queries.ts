@@ -207,7 +207,7 @@ async function notificarGestoresNc(args: {
 }
 
 /** Papéis da concessão que recebem o aviso de NC aberta (além do responsável atribuído). */
-const PAPEIS_AVISO_NC = ["gestor", "admin", "owner"];
+const PAPEIS_AVISO_NC = ["gestor", "admin"];
 
 /**
  * NC automática da CARGA RETIDA (T-250 4a-b, DECISÃO-80): a NC nasce no banco
@@ -718,7 +718,7 @@ export async function abrirNcManual(args: {
 export type ResultadoCancelamentoNc = { ok: true } | { ok: false; error: string };
 
 /**
- * Quem pode conferir um cancelamento nesta obra: gestores do projeto da obra (gestor, admin, owner) e
+ * Quem pode conferir um cancelamento nesta obra: gestores do projeto da obra (gestor e admin) e
  * administradores do cliente. Leitura pela conexão do dono, como `notificarNcCargaRetida`: a RLS do chamador
  * esconderia colegas. Só serve para avisar por e-mail; quem decide de verdade é o banco.
  */
@@ -736,7 +736,7 @@ async function pessoasDaNc(tarefaId: string): Promise<{
     .from("projeto_membership")
     .select("user_id, role")
     .eq("projeto_id", (obra as { projeto_id?: string } | null)?.projeto_id ?? "")
-    .in("role", ["gestor", "admin", "owner"]);
+    .in("role", PAPEIS_AVISO_NC);
   const { data: usuarios } = await admin.from("app_user").select("id, nome, email, is_tenant_admin").eq("tenant_id", tarefa.tenant_id);
   return {
     tarefa,

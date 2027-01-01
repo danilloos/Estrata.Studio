@@ -7,7 +7,7 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PAPEIS_REGISTRAR_APLICACAO } from "@/lib/admin/schema";
-import { MIGRATIONS_DIR, literais } from "./base_sql";
+import { MIGRATIONS_DIR, papeisEmUso } from "./base_sql";
 
 const DEFINE = /create\s+(?:or\s+replace\s+)?function\s+public\.pode_registrar_aplicacao_obra_ids\s*\(\s*\)/i;
 
@@ -28,7 +28,7 @@ describe("Registrar aplicação: TypeScript × banco", () => {
     const corpo = sql.slice(abre, sql.indexOf("$$", abre + 2));
     const lista = /pm\.role\s+in\s*\(([^)]*)\)/i.exec(corpo);
     if (!lista) throw new Error("Lista de papéis não achada");
-    expect([...PAPEIS_REGISTRAR_APLICACAO].sort()).toEqual(literais(lista[1]).sort());
+    expect([...PAPEIS_REGISTRAR_APLICACAO].sort()).toEqual(papeisEmUso(lista[1]).sort());
   });
 
   it("leitor fica de fora; apontador e fiscal da usina entram", () => {

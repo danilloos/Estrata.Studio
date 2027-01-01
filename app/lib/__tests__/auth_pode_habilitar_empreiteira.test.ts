@@ -47,13 +47,13 @@ describe("podeHabilitarEmpreiteira", () => {
 
 describe("obrasQuePossoGerir (mesma regra, para listas de obras)", () => {
   beforeEach(() => vi.clearAllMocks());
-  const obras = [{ id: "o1", role: "owner" }, { id: "o2", role: "operador" }, { id: "o3", role: "gestor" }, { id: "o4", role: "admin" }];
+  const obras = [{ id: "o1", role: "admin" }, { id: "o2", role: "operador" }, { id: "o3", role: "gestor" }, { id: "o4", role: "admin" }];
 
   it("admin do cliente: todas as obras, sem depender do papel", async () => {
     responde(true, []);
     expect((await obrasQuePossoGerir(obras)).map((o) => o.id)).toEqual(["o1", "o2", "o3", "o4"]);
   });
-  it("papel OWNER no projeto vale (gestor_obra_ids aceita owner); operador não", async () => {
+  it("papel de administrador da concessão vale; operador não", async () => {
     responde(false, ["o1", "o3"]);
     expect((await obrasQuePossoGerir(obras)).map((o) => o.id)).toEqual(["o1", "o3"]);
   });

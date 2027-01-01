@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: NOME_PRODUTO,
     description: `${DESCRICAO_PWA} ${ENDOSSO_FABRICANTE}.`,
     id: "/",
-    start_url: "/home",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "any",

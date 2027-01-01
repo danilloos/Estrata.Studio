@@ -34,13 +34,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.getEmpreiteiraById.mockResolvedValue({ id: "emp-1", nome: "Alfa", cnpj: "11222333000181", razao_social: "ALFA LTDA", situacao_cadastral: "ATIVA" });
   h.listHabilitacoes.mockResolvedValue([{ id: "h-1" }]);
-  h.listAccessibleObras.mockResolvedValue([obra("o1", "owner"), obra("o2", "operador"), obra("o3", "gestor"), obra("o4", "fiscal_usina")]);
+  h.listAccessibleObras.mockResolvedValue([obra("o1", "admin"), obra("o2", "operador"), obra("o3", "gestor"), obra("o4", "fiscal_usina")]);
   // a regra (admin do cliente OU gestor_obra_ids) mora em lib/auth; a página só usa o resultado
   h.obrasQuePossoGerir.mockImplementation(async (obras: { id: string }[]) => obras.filter((o) => o.id === "o1" || o.id === "o3"));
 });
 
 describe("/empreiteiras/[id]", () => {
-  it("o seletor usa obrasQuePossoGerir (fonte única), aplicada à lista de obras do usuário; o papel 'owner' entra", async () => {
+  it("o seletor usa obrasQuePossoGerir (fonte única), aplicada à lista de obras do usuário; o administrador da concessão entra", async () => {
     render(await EmpreiteiraDetalhePage(params()));
     expect(screen.getByRole("heading", { name: "Alfa" })).toBeInTheDocument();
     expect(screen.getByTestId("obras-habilitadas")).toHaveTextContent("emp-1|o1,o3|1");

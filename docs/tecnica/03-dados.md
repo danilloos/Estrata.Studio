@@ -13,7 +13,7 @@ O banco usa três níveis. O cliente é a tabela `tenant`. A concessão é a tab
 - A obra (`obra`) pode apontar para um lote de concessão e para um trecho homogêneo. As duas ligações levam também o código da concessão.
 - A obra pode apontar para outra obra de origem (`obra_origem_id`).
 - O papel do usuário vale por concessão. Ele fica em `projeto_membership.role`, do tipo `user_role`.
-- O tipo `user_role` tem os valores owner, admin, gestor, operador, leitor, fiscal_usina e apontador. A migration 0226 acrescentou `laboratorio`.
+- O tipo `user_role` tem os valores owner, admin, gestor, operador, leitor, fiscal_usina e apontador. A migration 0226 acrescentou `laboratorio`. A 0262 juntou `owner` ao `admin`: o valor continua no tipo, mas a restrição `projeto_membership_sem_owner` o recusa.
 - O administrador da plataforma é uma linha em `platform_admin`. Ele não pertence a um cliente.
 
 Fonte: `db/migrations/0001_base.sql` (tabelas e tipo `user_role`) e `db/migrations/0226_papel_laboratorio.sql`.
@@ -364,7 +364,7 @@ Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 28 no tot
 
 ## Como as migrations funcionam
 
-A pasta `db/migrations/` tem 87 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0261 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
+A pasta `db/migrations/` tem 88 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0262 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
 
 O script `db/tools/migrate.sh` aplica primeiro o shim de plataforma e depois as migrations pendentes. Ele registra cada uma em `supabase_migrations.schema_migrations`. O registro mantém o nome do esquema por herança.
 

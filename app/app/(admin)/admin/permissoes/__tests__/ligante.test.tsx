@@ -16,30 +16,30 @@ function marcadosDa(nome: RegExp): string[] {
 
 describe("/admin/permissoes: conta de ligante", () => {
   it("ver a conta: gestão, operador, fiscal da usina e visualizador", () => {
-    expect(marcadosDa(/ver a conta de ligante/i)).toEqual(["admin", "fiscal_usina", "gestor", "leitor", "operador", "owner"]);
+    expect(marcadosDa(/ver a conta de ligante/i)).toEqual(["admin", "fiscal_usina", "gestor", "leitor", "operador"]);
   });
 
   it("pedir, encerrar, cancelar entrega, corrigir ou anular chegada e definir o mínimo: só a gestão", () => {
-    expect(marcadosDa(/pedir ligante, encerrar pedido/i)).toEqual(["admin", "gestor", "owner"]);
+    expect(marcadosDa(/pedir ligante, encerrar pedido/i)).toEqual(["admin", "gestor"]);
   });
 
   it("marcar a caminho: gestão e operador, não o fiscal da usina", () => {
-    expect(marcadosDa(/marcar caminhão de ligante a caminho/i)).toEqual(["admin", "gestor", "operador", "owner"]);
+    expect(marcadosDa(/marcar caminhão de ligante a caminho/i)).toEqual(["admin", "gestor", "operador"]);
   });
 
   it("a primeira medição e a anulação da saída direta: só a gestão", () => {
-    expect(marcadosDa(/abrir a conta de ligante/i)).toEqual(["admin", "gestor", "owner"]);
+    expect(marcadosDa(/abrir a conta de ligante/i)).toEqual(["admin", "gestor"]);
   });
 
   it("decidir a diferença da medição e anular medição: só a gestão", () => {
-    expect(marcadosDa(/decidir a diferença da medição/i)).toEqual(["admin", "gestor", "owner"]);
+    expect(marcadosDa(/decidir a diferença da medição/i)).toEqual(["admin", "gestor"]);
   });
 
   it("medir o tanque e registrar saída direta: gestão, operador e fiscal da usina", () => {
-    expect(marcadosDa(/registrar medição do tanque/i)).toEqual(["admin", "fiscal_usina", "gestor", "operador", "owner"]);
+    expect(marcadosDa(/registrar medição do tanque/i)).toEqual(["admin", "fiscal_usina", "gestor", "operador"]);
   });
 
   it("confirmar a chegada: gestão, operador e fiscal da usina", () => {
-    expect(marcadosDa(/confirmar a chegada do ligante/i)).toEqual(["admin", "fiscal_usina", "gestor", "operador", "owner"]);
+    expect(marcadosDa(/confirmar a chegada do ligante/i)).toEqual(["admin", "fiscal_usina", "gestor", "operador"]);
   });
 });

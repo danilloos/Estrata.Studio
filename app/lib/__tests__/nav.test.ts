@@ -6,6 +6,7 @@ import {
   getActiveNavItem,
   menuDoPapel,
   papelDoMenu,
+  telaDeEntrada,
   acessoAdminDoMenu,
   usaBarraInferior,
   MAX_DESTINOS_BARRA_INFERIOR,
@@ -84,8 +85,8 @@ describe("nav — menuDoPapel", () => {
     expect(getActiveNavItem("/cadastro")?.label).toBe("Cadastro rodoviário");
   });
 
-  it("gestor, admin e owner veem os 31 itens", () => {
-    for (const papel of ["gestor", "admin", "owner"]) {
+  it("gestor e administrador da concessão veem os 31 itens", () => {
+    for (const papel of ["gestor", "admin"]) {
       expect(rotulos(papel)).toEqual(TODOS);
     }
   });
@@ -102,7 +103,7 @@ describe("nav — menuDoPapel", () => {
     ]);
   });
 
-  it("operador: Fazer agora, Usina, Pista, Laboratório e Acervo (22 itens)", () => {
+  it("operador: Fazer agora, Usina, Pista, Laboratório e Acervo (20 itens); saída e descarga ele faz pelo lote", () => {
     const menu = rotulos("operador");
     expect(menu.map(([g]) => g)).toEqual([
       "Fazer agora",
@@ -111,19 +112,22 @@ describe("nav — menuDoPapel", () => {
       "Laboratório",
       "Acervo",
     ]);
-    expect(menu).toEqual(TODOS.filter(([g]) => menu.some(([m]) => m === g)));
-    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(22);
+    expect(menu).toEqual(
+      TODOS.filter(([g]) => menu.some(([m]) => m === g)).map(([g, itens]) => [g, (itens as string[]).filter((i) => i !== "Saídas de carga" && i !== "Descarga")]),
+    );
+    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(20);
   });
 
-  it("leitor: Acompanhar, Usina (só Ligantes), Laboratório e Acervo (13 itens)", () => {
+  it("leitor: Acompanhar, Fazer agora (só Não conformidades), Usina (só Ligantes), Laboratório e Acervo (14 itens)", () => {
     const menu = rotulos("leitor");
-    expect(menu.map(([g]) => g)).toEqual(["Acompanhar", "Usina", "Laboratório", "Acervo"]);
+    expect(menu.map(([g]) => g)).toEqual(["Acompanhar", "Fazer agora", "Usina", "Laboratório", "Acervo"]);
     // Tudo dos grupos, menos o catálogo de etiquetas (quem consulta não imprime), o recebimento de testemunhos (0245), que é de quem escreve na concessão e do laboratório,
     // e a usina inteira, de onde o leitor só consulta a conta de ligante.
+    const SO: Record<string, string> = { Usina: "Ligantes", "Fazer agora": "Não conformidades" };
     const doLeitor = (g: string, itens: string | string[]) =>
-      !Array.isArray(itens) ? itens : g === "Usina" ? itens.filter((i) => i === "Ligantes") : itens.filter((i) => i !== "Recebimento de testemunhos" && i !== "Etiquetas");
+      !Array.isArray(itens) ? itens : SO[g] ? itens.filter((i) => i === SO[g]) : itens.filter((i) => i !== "Recebimento de testemunhos" && i !== "Etiquetas");
     expect(menu).toEqual(TODOS.filter(([g]) => menu.some(([m]) => m === g)).map(([g, itens]) => [g, doLeitor(g as string, itens as string[])]));
-    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(13);
+    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(14);
   });
 
   it("não devolve grupo vazio em nenhum papel", () => {
@@ -188,8 +192,7 @@ describe("nav — papel laboratório (0227): Fichas de ensaio (o concreto moldad
   });
 
   it("operador e leitor: o menu perde o item Concreto moldado", () => {
-    expect(menuDoPapel("operador").flatMap((g) => g.items)).toHaveLength(22);
-    expect(menuDoPapel("leitor").flatMap((g) => g.items)).toHaveLength(13);
+    for (const papel of ["operador", "leitor"]) expect(menuDoPapel(papel).flatMap((g) => g.items.map((i) => i.href)), papel).not.toContain("/concreto");
   });
 });
 
@@ -220,6 +223,18 @@ describe("nav — getActiveNavItem", () => {
 
   it("rota fora do menu não marca nada", () => {
     expect(getActiveNavItem("/obras")).toBeNull();
+  });
+});
+
+describe("nav — telaDeEntrada", () => {
+  it("apontador entra em Descarga, fiscal da usina em Saídas de carga, os outros na Visão geral", () => {
+    expect(telaDeEntrada("apontador")).toBe("/descarga");
+    expect(telaDeEntrada("fiscal_usina")).toBe("/saidas");
+    for (const p of ["admin", "gestor", "operador", "leitor", "laboratorio", null, undefined, "toString"]) expect(telaDeEntrada(p), String(p)).toBe("/home");
+  });
+
+  it("a tela de entrada está no menu de quem entra nela", () => {
+    for (const p of ["apontador", "fiscal_usina"]) expect(menuDoPapel(p).flatMap((g) => g.items.map((i) => i.href))).toContain(telaDeEntrada(p));
   });
 });
 

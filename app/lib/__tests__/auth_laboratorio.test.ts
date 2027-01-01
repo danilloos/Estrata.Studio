@@ -27,7 +27,7 @@ import {
   USER_ROLES,
   papelVeFichas,
 } from "@/lib/admin/schema";
-import { MIGRATIONS_DIR, corpoDaFuncao, literais } from "./base_sql";
+import { MIGRATIONS_DIR, corpoDaFuncao, papeisEmUso } from "./base_sql";
 
 const sql0226 = readFileSync(join(MIGRATIONS_DIR, readdirSync(MIGRATIONS_DIR).find((f) => f.startsWith("0226_"))!), "utf8");
 
@@ -92,7 +92,7 @@ describe("laboratório não valida ficha (podeValidarFicha)", () => {
 
   it("laboratório fora de PAPEIS_VALIDAR_FICHA (a lista do gestor da obra no banco)", () => {
     expect(PAPEIS_VALIDAR_FICHA).not.toContain(PAPEL_LABORATORIO);
-    const gestorNoBanco = literais(/pm\.role in \(([^)]*)\)/.exec(corpoDaFuncao("user_is_gestor_for_obra"))![1]);
+    const gestorNoBanco = papeisEmUso(/pm\.role in \(([^)]*)\)/.exec(corpoDaFuncao("user_is_gestor_for_obra"))![1]);
     expect([...PAPEIS_VALIDAR_FICHA].sort()).toEqual([...gestorNoBanco].sort());
   });
 });
@@ -110,7 +110,7 @@ describe("laboratório: listas do TypeScript × banco", () => {
   });
 
   it("PAPEIS_PREENCHER_FICHA e PAPEIS_RECEBER_REMESSA = quem escreve na obra (pode_escrever_obra) + laboratório", () => {
-    const escrevem = literais(/pm\.role in \(([^)]*)\)/.exec(corpoDaFuncao("pode_escrever_obra"))![1]);
+    const escrevem = papeisEmUso(/pm\.role in \(([^)]*)\)/.exec(corpoDaFuncao("pode_escrever_obra"))![1]);
     const esperado = [...escrevem, PAPEL_LABORATORIO].sort();
     expect([...PAPEIS_PREENCHER_FICHA].sort()).toEqual(esperado);
     expect([...PAPEIS_RECEBER_REMESSA].sort()).toEqual(esperado);

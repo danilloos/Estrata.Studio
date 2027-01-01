@@ -6,13 +6,13 @@ import { describe, it, expect } from "vitest";
 import { USER_ROLES, ROLE_LABEL } from "@/lib/admin/schema";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { MIGRATIONS_DIR, baseSql, literais } from "./base_sql";
+import { MIGRATIONS_DIR, baseSql, literais, papeisEmUso } from "./base_sql";
 
 /** Papel novo entra por `alter type ... add value` numa migration: lê o arquivo-base e todas as migrations 0002+. */
 function papeisNoBanco(): string[] {
   const sql = baseSql();
   const base = /CREATE TYPE public\.user_role AS ENUM \(([^)]*)\)/.exec(sql);
-  const papeis = base ? literais(base[1]) : [];
+  const papeis = base ? papeisEmUso(base[1]) : [];
   const extras = readdirSync(MIGRATIONS_DIR)
     .filter((f) => /^\d{4}_.*\.sql$/.test(f) && !f.startsWith("0001_"))
     .map((f) => readFileSync(join(MIGRATIONS_DIR, f), "utf8"));
@@ -25,7 +25,14 @@ function papeisNoBanco(): string[] {
 }
 
 describe("papéis TypeScript × banco", () => {
-  it("USER_ROLES = enum public.user_role", () => {
+  it("o banco recusa 'owner' e converte quem tinha (0262)", () => {
+    const sql = readFileSync(join(MIGRATIONS_DIR, "0262_papel_unico_administrador.sql"), "utf8");
+    expect(sql).toMatch(/set role = 'admin' where role = 'owner'/);
+    expect(literais(/check \(([^;]*)\);/.exec(sql)![1])).toEqual(["owner"]);
+    expect(USER_ROLES).not.toContain("owner");
+  });
+
+  it("USER_ROLES = enum public.user_role, menos 'owner'", () => {
     expect([...USER_ROLES].sort()).toEqual(papeisNoBanco().sort());
   });
 

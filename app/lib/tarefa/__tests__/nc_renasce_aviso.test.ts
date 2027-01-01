@@ -72,11 +72,11 @@ describe("criarNcAutomatica — quem recebe o aviso de NC aberta", () => {
   });
   const emails = () => m.notificar.mock.calls.map((c) => c[0].email).sort();
 
-  it("vai ao responsável atribuído e a gestor, administrador e dono da concessão, uma vez cada", async () => {
+  it("vai ao responsável atribuído e a gestor e administradores da concessão, uma vez cada", async () => {
     m.listMembrosObra.mockResolvedValue([
       { user_id: "g1", role: "gestor", email: "g1@exemplo.com.br", nome: "G1" },
       { user_id: "a1", role: "admin", email: "a1@exemplo.com.br", nome: "A1" },
-      { user_id: "o1", role: "owner", email: "o1@exemplo.com.br", nome: "O1" },
+      { user_id: "o1", role: "admin", email: "o1@exemplo.com.br", nome: "O1" },
       { user_id: "op", role: "operador", email: "op@exemplo.com.br", nome: "Operador" },
     ]);
     m.admin.responsaveis = ["g1", "r1"];

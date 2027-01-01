@@ -88,8 +88,7 @@ A hierarquia de dados é `tenant` (cliente), `projeto` (concessão) e `obra`. O 
 
 | Papel no código | Nome na tela |
 |---|---|
-| `owner` | Proprietário |
-| `admin` | Administrador |
+| `admin` | Administrador da concessão |
 | `gestor` | Gestor |
 | `operador` | Operador |
 | `leitor` | Visualizador |
@@ -101,11 +100,11 @@ O administrador da plataforma fica fora da matriz. Ele age como administrador do
 
 ### Matriz por assunto
 
-A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 96 ações, os 8 papéis e a coluna Administrador do cliente. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Proprietário e Administrador têm permissões idênticas em todas as linhas, então a tabela os junta.
+A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 96 ações, os 7 papéis e a coluna Administrador do cliente. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Até a migration 0262 havia também o papel Proprietário, com as mesmas permissões do Administrador da concessão; os dois viraram um.
 
 O administrador do cliente (`app_user.is_tenant_admin`) é uma marca da pessoa, não um papel da concessão. Ele faz tudo o que PA faz. Algumas ações são só dele: nelas, o papel Administrador da concessão não basta.
 
-Siglas: AC (Administrador do cliente, só ele), PA (Proprietário e Administrador), G (Gestor), O (Operador), V (Visualizador), F (Fiscal da usina), Ap (Apontador), Lab (Laboratório).
+Siglas: AC (Administrador do cliente, só ele), PA (Administrador da concessão), G (Gestor), O (Operador), V (Visualizador), F (Fiscal da usina), Ap (Apontador), Lab (Laboratório).
 
 Fichas de ensaio:
 

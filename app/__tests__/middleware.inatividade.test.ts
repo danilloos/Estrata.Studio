@@ -65,10 +65,10 @@ describe("middleware — timeout de inatividade", () => {
 
   it("carimba também nos ramos de redirect (resposta nova, não `res`)", async () => {
     const res = await middleware(
-      req("/", { pavicycle_obra_id: "o1", [LAST_SEEN_COOKIE]: FRESCO })
+      req("/", { [LAST_SEEN_COOKIE]: FRESCO })
     );
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toContain("/home");
+    expect(res.headers.get("location")).toContain("/obras");
     expect(res.cookies.get(LAST_SEEN_COOKIE)).toBeDefined();
   });
 

@@ -21,6 +21,11 @@ export function literais(trecho: string): string[] {
   return [...trecho.matchAll(/'([^']*)'/g)].map((m) => m[1]);
 }
 
+/** Papéis em uso citados num trecho de SQL. 'owner' continua no enum e nas funções antigas, mas a 0262 não deixa ninguém tê-lo. */
+export function papeisEmUso(trecho: string): string[] {
+  return literais(trecho).filter((p) => p !== "owner");
+}
+
 /** A linha que define a restrição `nome` (CHECK, dentro do CREATE TABLE ou em ALTER TABLE ... ADD CONSTRAINT). */
 export function linhaDaRestricao(nome: string, sql: string = baseSql()): string {
   const linha = sql.split("\n").find((l) => l.includes(`CONSTRAINT ${nome} CHECK`));

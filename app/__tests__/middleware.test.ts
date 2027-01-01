@@ -134,17 +134,15 @@ describe("middleware — allowlist (T-11.4)", () => {
     expect(location).not.toContain("stage=picker");
   });
 
-  it("/ com sessão + obra no cookie → 307 redirect para /home", async () => {
+  it("/ com sessão + obra no cookie → passa: a página raiz escolhe a tela de entrada do papel", async () => {
     getUserMock.mockResolvedValue({ data: { user: { id: "user-1" } } });
 
     const res = await middleware(
       buildReq("/", { cookie: "pavicycle_obra_id=obra-1" })
     );
 
-    expect(res.status).toBe(307);
-    const location = res.headers.get("location") ?? "";
-    expect(location).toContain("/home");
-    expect(location).not.toContain("stage=picker");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
   });
 
   it("/ com sessão sem obra → 307 redirect para /obras", async () => {
@@ -223,7 +221,7 @@ describe("middleware — allowlist (T-11.4)", () => {
   // Logado em /login — decide estágio
   // ------------------------------------------------------------------------
 
-  it("/login com sessão + obra no cookie → redirect /home", async () => {
+  it("/login com sessão + obra no cookie → redirect / (que escolhe a tela de entrada)", async () => {
     getUserMock.mockResolvedValue({ data: { user: { id: "user-1" } } });
 
     const res = await middleware(
@@ -231,7 +229,7 @@ describe("middleware — allowlist (T-11.4)", () => {
     );
 
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toContain("/home");
+    expect(new URL(res.headers.get("location") ?? "").pathname).toBe("/");
   });
 
   it("/login com sessão + sem obra → redirect /obras", async () => {

@@ -54,7 +54,6 @@ function bancoAntigo(papel: string | null, admin = false) {
 
 describe("papelVeRelatorios (regra pelo papel)", () => {
   it.each([
-    ["owner", true],
     ["admin", true],
     ["gestor", true],
     ["operador", true],

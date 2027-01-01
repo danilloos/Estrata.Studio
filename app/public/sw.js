@@ -160,6 +160,12 @@ async function networkFirstNavigation(request) {
   } catch (err) {
     const cached = await cache.match(request);
     if (cached) return cached;
+    // O aplicativo abre em "/", que só redireciona e nunca entra no cache: sem sinal, vai à tela de entrada guardada.
+    if (new URL(request.url).pathname === "/") {
+      for (const tela of ["/home", "/descarga", "/saidas"]) {
+        if (await cache.match(tela)) return Response.redirect(new URL(tela, self.location.origin), 302);
+      }
+    }
     const offline = await caches.match(OFFLINE_URL);
     if (offline) return offline;
     throw err;

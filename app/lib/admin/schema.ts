@@ -19,9 +19,8 @@ import { ladoPistaNovaSchema, type LadoPistaNova } from "./trecho/schema";
  * tipos — eles só descrevem o que a UI pode desenhar.
  */
 
-/** Papéis de `public.user_role` (enum criado na migration 0000). */
+/** Papéis de `public.user_role`. O enum ainda tem 'owner' (Proprietário), que a 0262 juntou ao 'admin' e o banco recusa. */
 export const USER_ROLES = [
-  "owner",
   "admin",
   "gestor",
   "operador",
@@ -38,8 +37,7 @@ export type UserRole = (typeof USER_ROLES)[number];
 export const PAPEL_LABORATORIO = "laboratorio" as const satisfies UserRole;
 
 export const ROLE_LABEL: Record<UserRole, string> = {
-  owner: "Proprietário",
-  admin: "Administrador",
+  admin: "Administrador da concessão",
   gestor: "Gestor",
   operador: "Operador",
   leitor: "Visualizador",
@@ -54,14 +52,14 @@ export const ROLE_LABEL: Record<UserRole, string> = {
  * 0176) em `lib/__tests__/ver_relatorios_paridade_sql.test.ts`. A decisão por obra é `podeVerRelatorios`
  * (lib/auth.ts); o menu e a matriz usam `papelVeRelatorios`.
  */
-export const PAPEIS_VER_RELATORIOS = ["owner", "admin", "gestor", "operador", "leitor"] as const satisfies readonly UserRole[];
+export const PAPEIS_VER_RELATORIOS = ["admin", "gestor", "operador", "leitor"] as const satisfies readonly UserRole[];
 
 /**
  * "Registrar aplicação" (botão em /campo e action): papéis que registram na obra, além do admin do cliente.
  * Paridade com `pode_registrar_aplicacao_obra_ids()` (migration 0187) em `lib/__tests__/registrar_aplicacao_paridade_sql.test.ts`.
  * Desde a 0204 esses papéis enviam o cadastro para o gestor decidir; cadastrar direto é de `podeGerirAplicacao` (lib/auth.ts). Só INSERT: editar e apagar seguem de quem escreve na obra.
  */
-export const PAPEIS_REGISTRAR_APLICACAO = ["owner", "admin", "gestor", "operador", "apontador", "fiscal_usina"] as const satisfies readonly UserRole[];
+export const PAPEIS_REGISTRAR_APLICACAO = ["admin", "gestor", "operador", "apontador", "fiscal_usina"] as const satisfies readonly UserRole[];
 
 export function papelVeRelatorios(papel: string | null | undefined): boolean {
   return PAPEIS_VER_RELATORIOS.some((p) => p === papel);
@@ -69,11 +67,11 @@ export function papelVeRelatorios(papel: string | null | undefined): boolean {
 
 /**
  * Laboratório (migration 0226). "Preencher ficha" e "Receber remessa": quem escreve na obra (`pode_escrever_obra`:
- * owner, admin, gestor, operador) mais o laboratório. Paridade em `lib/__tests__/auth_laboratorio.test.ts`. A decisão
+ * admin, gestor, operador) mais o laboratório. Paridade em `lib/__tests__/auth_laboratorio.test.ts`. A decisão
  * por obra é `podePreencherFicha` / `podeReceberRemessa` (lib/auth.ts).
  */
-export const PAPEIS_PREENCHER_FICHA = ["owner", "admin", "gestor", "operador", PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
-export const PAPEIS_RECEBER_REMESSA = ["owner", "admin", "gestor", "operador", PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
+export const PAPEIS_PREENCHER_FICHA = ["admin", "gestor", "operador", PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
+export const PAPEIS_RECEBER_REMESSA = ["admin", "gestor", "operador", PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
 
 /** "Ver fichas de ensaio": quem vê relatórios mais o laboratório (`pode_ver_fichas`, 0226). Indicadores e NC seguem só de `PAPEIS_VER_RELATORIOS`. */
 export const PAPEIS_VER_FICHAS = [...PAPEIS_VER_RELATORIOS, PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
@@ -94,10 +92,10 @@ export function papelVeFichas(papel: string | null | undefined): boolean {
 }
 
 /**
- * Validar ficha (validar, reprovar, mandar repetir, reabrir): gestor da obra e admin/owner da concessão
+ * Validar ficha (validar, reprovar, mandar repetir, reabrir): gestor da obra e administrador da concessão
  * (`user_is_gestor_for_obra`); além do administrador do cliente. O laboratório NÃO valida. Mesma regra de `ehValidadorFicha`.
  */
-export const PAPEIS_VALIDAR_FICHA = ["owner", "admin", "gestor"] as const satisfies readonly UserRole[];
+export const PAPEIS_VALIDAR_FICHA = ["admin", "gestor"] as const satisfies readonly UserRole[];
 
 /** Quem pode ser marcado laboratorista responsável e assinar o laudo (0259): gestor e administrador ficam fora. */
 export const PAPEIS_ASSINAR_LAUDO = ["operador", PAPEL_LABORATORIO] as const satisfies readonly UserRole[];
