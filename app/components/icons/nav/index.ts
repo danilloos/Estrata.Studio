@@ -24,6 +24,7 @@ import { EstudosIcon } from "./EstudosIcon";
 import { DimensionamentoIcon } from "./DimensionamentoIcon";
 import { JazidasIcon } from "./JazidasIcon";
 import { SondagensIcon } from "./SondagensIcon";
+import { MonitoracaoPavimentoIcon } from "./MonitoracaoPavimentoIcon";
 import { CadastroRodoviarioIcon } from "./CadastroRodoviarioIcon";
 import { UsinasIcon } from "./UsinasIcon";
 import { EmpreiteirasIcon } from "./EmpreiteirasIcon";
@@ -79,6 +80,7 @@ export {
   DimensionamentoIcon,
   JazidasIcon,
   SondagensIcon,
+  MonitoracaoPavimentoIcon,
   CadastroRodoviarioIcon,
   UsinasIcon,
   EmpreiteirasIcon,
@@ -135,6 +137,7 @@ export const NAV_ICON_BY_HREF: Record<string, ComponentType<SVGProps<SVGSVGEleme
   "/dimensionamento": DimensionamentoIcon,
   "/jazidas": JazidasIcon,
   "/sondagens": SondagensIcon,
+  "/pavimento": MonitoracaoPavimentoIcon,
   "/cadastro": CadastroRodoviarioIcon,
   "/cadastro/perfil": PerfilLongitudinalIcon,
   "/usinas": UsinasIcon,

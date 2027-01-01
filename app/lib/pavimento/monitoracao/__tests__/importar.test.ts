@@ -251,6 +251,31 @@ describe("analisarCarga: prévia", () => {
     expect(r.problemas[0].mensagem).toBe("a concessão não tem referência de km para BR-999/BA");
   });
 
+  it("semReferencia lista todos os pares sem referência, mesmo com mais de 200 problemas antes deles", async () => {
+    // 250 linhas de BR-998 com problema isolado vêm primeiro; os dois pares sem referência caem depois do corte de 200.
+    banco({ semRodovia: ["BR-997", "BR-999"], semCorrespondencia: Array.from({ length: 250 }, (_, i) => i + 1) });
+    const linhas = [
+      ...Array.from({ length: 250 }, (_, i) => linha({ rodovia: "BR-998", km_ini: 10 + i * 0.2, km_fim: 10.2 + i * 0.2 })),
+      linha({ rodovia: "BR-999", km_ini: 3, km_fim: 3.2 }),
+      linha({ rodovia: "BR-997", km_ini: 4, km_fim: 4.2 }),
+      linha({ rodovia: "BR-998", km_ini: 400, km_fim: 400.2 }),
+    ];
+    const bytes = await xlsx({ Leituras: linhas });
+    const r = await analisarCarga(PROJETO, "SNV", bytes, "pares.xlsx");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.problemas).toHaveLength(200);
+    expect(r.problemas.some((p) => p.mensagem.includes("não tem referência de km"))).toBe(false);
+    expect(r.semReferencia).toEqual(["BR-999/BA", "BR-997/BA"]);
+  });
+
+  it("sem par sem referência: semReferencia vem vazio", async () => {
+    banco();
+    const bytes = await xlsx({ Leituras: [linha()] });
+    const r = await analisarCarga(PROJETO, "SNV", bytes, "ok.xlsx");
+    expect(r.ok && r.semReferencia).toEqual([]);
+  });
+
   it("erro do banco na conversão: recusa com frase fixa, sem o texto cru", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "relation km_referencia is broken at 0x7f" } });
     const bytes = await xlsx({ Leituras: [linha()] });

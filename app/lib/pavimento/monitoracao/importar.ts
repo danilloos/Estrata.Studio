@@ -33,6 +33,8 @@ export type AnaliseCarga =
       totalProblemas: number;
       /** Abas que não foram lidas como dados, na ordem do arquivo. */
       abasPuladas: string[];
+      /** Pares "rodovia/UF" que a concessão não tem na referência de km, na ordem do arquivo. Calculado antes do corte dos problemas. */
+      semReferencia: string[];
     }
   | { ok: false; error: string };
 
@@ -172,6 +174,7 @@ async function preparar(
   const problemasDoKm: ProblemaLinha[] = [];
   let porKmEscrito = 0;
   const parJaDito = new Set<string>();
+  const semReferencia: string[] = [];
   leituras.forEach((l, i) => {
     if (!semKm(i)) {
       if (doBanco.get(i)?.metodo === "km_escrito") porKmEscrito += 1;
@@ -182,6 +185,7 @@ async function preparar(
     if (g.sem.length === g.total) {
       if (parJaDito.has(chave)) return;
       parJaDito.add(chave);
+      semReferencia.push(`${l.rodovia}/${l.uf}`);
       problemasDoKm.push({ aba: l.aba, linha: l.linha, mensagem: `a concessão não tem referência de km para ${l.rodovia}/${l.uf}` });
       return;
     }
@@ -207,6 +211,7 @@ async function preparar(
       problemas: [...problemas, ...problemasDoKm],
       totalProblemas: problemas.length + problemasDoKm.length,
       abasPuladas,
+      semReferencia,
     },
   };
 }

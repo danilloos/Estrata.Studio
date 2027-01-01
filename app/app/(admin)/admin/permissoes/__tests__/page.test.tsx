@@ -467,6 +467,15 @@ describe("/admin/permissoes: administrador do cliente", () => {
     expect(cabecalho()).toEqual([CLIENTE, "Administrador da concessão", "Gestor", "Operador", "Visualizador", "Fiscal da usina", "Apontador", "Laboratório"]);
   });
 
+  it("monitoração do pavimento: campanha, importação e cancelamento valem para quem escreve na concessão (pode_escrever_projeto); limite é só do administrador do cliente", () => {
+    render(<AdminPermissoesPage />);
+    const cab = cabecalho();
+    const escreve = marcas(/criar campanha de monitoração do pavimento/i);
+    for (const p of [CLIENTE, ROLE_LABEL.admin, "Gestor", "Operador"]) expect(escreve[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Visualizador", "Fiscal da usina", "Apontador", "Laboratório"]) expect(escreve[cab.indexOf(p)]).toBe("—");
+    expect(marcas(/limite de monitoração do pavimento/i)).toEqual(["✓", ...USER_ROLES.map(() => "—")]);
+  });
+
   it("equipamento, laboratório, tanque e ajuste de RAP: gestor e administrador; operador não", () => {
     render(<AdminPermissoesPage />);
     const cab = cabecalho();

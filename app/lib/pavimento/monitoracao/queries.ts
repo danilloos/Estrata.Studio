@@ -165,6 +165,19 @@ export async function getCarga(id: string): Promise<CargaPavimento | null> {
   return (data as unknown as CargaPavimento | null) ?? null;
 }
 
+/** Todas as cargas da campanha, as canceladas também (a tela as mostra com o motivo). A mais nova primeiro. */
+export async function listCargas(campanhaId: string): Promise<CargaPavimento[]> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("carga_pavimento")
+    .select(COLUNAS_CARGA)
+    .eq("campanha_id", campanhaId)
+    .order("criado_em", { ascending: false })
+    .order("id", { ascending: true });
+  if (error) falhaDeLeitura("listCargas", error, { campanhaId });
+  return (data ?? []) as unknown as CargaPavimento[];
+}
+
 /** Leituras de um trecho da campanha (cargas canceladas ficam fora pela visão). Todas as páginas, em ordem estável. */
 export async function listLeituras(campanhaId: string, filtro: FiltroLeituras): Promise<LeituraPavimento[]> {
   const supabase = await createServerClient();

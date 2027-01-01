@@ -44,6 +44,7 @@ import {
   getCarga,
   getResumo,
   listCampanhas,
+  listCargas,
   listLeituras,
   listLimites,
   salvarLimite,
@@ -149,6 +150,15 @@ describe("listas simples", () => {
     expect(await getCampanha(CAMPANHA)).toMatchObject({ projeto_id: PROJETO });
     h.respostas.campanha_pavimento = { data: null, error: FALHA };
     await expect(getCampanha(CAMPANHA)).rejects.toThrow();
+  });
+
+  it("listCargas filtra pela campanha, traz as canceladas e lança no erro", async () => {
+    h.respostas.carga_pavimento = { data: [{ id: "k1" }, { id: "k2", cancelado_em: "2027-01-02T10:00:00Z" }], error: null };
+    expect(await listCargas(CAMPANHA)).toHaveLength(2);
+    expect(eqs("carga_pavimento")).toEqual([["campanha_id", CAMPANHA]]);
+    expect(h.ops.filter((o) => o.op === "order").map((o) => o.args[0])).toEqual(["criado_em", "id"]);
+    h.respostas.carga_pavimento = { data: null, error: FALHA };
+    await expect(listCargas(CAMPANHA)).rejects.toThrow();
   });
 
   it("getCarga devolve a concessão da carga e lança no erro", async () => {
