@@ -11,6 +11,7 @@ import {
   PAPEIS_EMITIR_FICHA_NAO_VALIDADA,
   PAPEIS_EMITIR_FICHA_REPROVADA,
 } from "@/lib/admin/schema";
+import { GATE_DEFAULTS } from "@/lib/gate/schema";
 import { render, screen, within } from "@testing-library/react";
 import AdminPermissoesPage from "../page";
 
@@ -50,6 +51,12 @@ describe("/admin/permissoes — papéis da usina (T-250, SEC-5 regra 6)", () => 
       .slice(1)
       .map(marca);
   }
+
+  it("bloquear lote segue o padrão do gate: sem exigir gestor, o operador também bloqueia", () => {
+    render(<AdminPermissoesPage />);
+    const operador = colunas().slice(1).indexOf(ROLE_LABEL.operador);
+    expect(marcas(/^bloquear lote/i)[operador]).toBe(GATE_DEFAULTS.bloquear_lote.exigeGestor ? "—" : "✓");
+  });
 
   it("fiscal da usina abre/fecha lote e registra saída; apontador não", () => {
     render(<AdminPermissoesPage />);

@@ -140,7 +140,7 @@ Qualidade:
 | Ação | Papéis |
 |---|---|
 | Lançar ensaio | PA, G, O |
-| Bloquear lote | PA, G |
+| Bloquear lote, com justificativa (o cliente pode exigir gestor no plano de controle) | PA, G, O |
 | Encerrar NC, pedir ou confirmar cancelamento de NC | PA, G |
 | Responder contestação, mover NC de etapa | PA, G |
 | Contestar NC | V |

@@ -87,7 +87,8 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
     acao: "Lançar ensaio",
     permitido: { owner: true, admin: true, gestor: true, operador: true },
   },
-  { acao: "Bloquear lote", permitido: { owner: true, admin: true, gestor: true } },
+  // GATE_DEFAULTS.bloquear_lote: sem regra do cliente, quem escreve na obra bloqueia.
+  { acao: "Bloquear lote, com justificativa (o cliente pode exigir gestor no plano de controle)", permitido: { owner: true, admin: true, gestor: true, operador: true } },
   { acao: "Encerrar NC", permitido: { owner: true, admin: true, gestor: true } },
   // 0230: cancelar NC pede segunda pessoa. Quem pediu não confirma; outro gestor da obra ou o administrador confirma.
   { acao: "Pedir ou confirmar cancelamento de NC (quem confirma é outra pessoa, nunca quem pediu)", permitido: { owner: true, admin: true, gestor: true } },
