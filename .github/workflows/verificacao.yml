@@ -240,7 +240,7 @@ jobs:
           sudo dmesg | grep -iE "out of memory|oom-kill|segfault|traps:" | tail -n 20 || true
       - name: Guardar relatório e capturas (só em falha)
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: roteiro-tela-falha-${{ matrix.parte }}
           path: |
