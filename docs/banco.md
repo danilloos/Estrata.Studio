@@ -539,6 +539,23 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 
 Caso C1605 na suíte de acesso.
 
+## Monitoração do pavimento: referência de km, campanhas, cargas e limites (`0267`, `0268`)
+
+Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua funcionando com este banco: as telas novas não existem nele. Aplicar na ordem, primeiro a `0267`.
+
+- **Referência de km (`0267`).** `km_referencia` guarda, por rodovia, UF e trecho SNV, o km SNV, o km PER (o da concessão) e o traçado em 2D. É cópia própria de `eixo_snv`, para a conversão não depender do eixo vigente. Só se lê; quem grava é `km_referencia_copiar(eixo, rodovia, uf, fonte)`, que só o administrador do cliente executa e que troca todos os trechos daquela rodovia e UF na concessão. Hoje nenhuma tela chama essa função.
+- **Conversão de km (`0267`).** `pavimento_converter` devolve, para cada ponto, o km SNV e o km PER de começo e de fim. Com coordenada a até 100 m do traçado, o começo vem da projeção do ponto no trecho mais próximo (`metodo = coordenada`). Sem coordenada, ou com ela mais longe, vem do km escrito na referência informada, SNV ou PER (`metodo = km_escrito`). Sem trecho que contenha o km escrito, a linha volta como `sem_correspondencia`. O fim é o começo mais a extensão escrita, no mesmo avanço físico.
+- **Campanha, carga e leitura (`0268`).** `campanha_pavimento` pertence à concessão, tem nome único nela, não troca de concessão, de autor nem de data de criação (quem não é privilegiado recebe `42501`) e não se apaga depois de ter carga. `carga_pavimento` é um arquivo importado: entra inteiro ou não entra, e o mesmo arquivo (hash) não entra duas vezes enquanto a primeira carga estiver em vigor. `leitura_pavimento` é uma linha do arquivo, com a aba e a linha de origem, o km escrito, o km SNV, o km PER, o método da conversão, a coordenada, o valor e o detalhe. Ninguém de `authenticated` insere carga nem leitura direto: só `gravar_carga_pavimento`.
+- **Gravar a carga.** `gravar_carga_pavimento(campanha, carga, leituras)` confere papel, formato dos campos e a referência de km, e grava tudo ou nada. A recusa traz a aba e a linha do arquivo. Rodovia e faixa são gravadas em maiúsculas e sem espaço sobrando; o km aceito vai de 0 a 9999,999. Dentro da mesma carga, segmentos que só se tocam na ponta e pontos no mesmo km (o FWD repete o ponto) passam; segmentos que se sobrepõem por escrito são recusados. Contra as outras cargas em vigor da campanha vale o km PER, com folga: o trecho comum tem de passar do menor valor entre 0,05 km e a metade da menor extensão para haver conflito (`23505`).
+- **Cancelar a carga.** `cancelar_carga_pavimento(carga, motivo)` marca a carga como cancelada, com motivo de até 500 caracteres e o autor. A carga e as leituras ficam guardadas, saem dos resumos e não mudam mais. Depois de cancelada, o mesmo arquivo pode entrar de novo.
+- **Limite.** `limite_pavimento` guarda o valor por parâmetro, pista e base do segmento (200 m ou 1000 m), o sentido (máximo ou mínimo), a extensão mínima em percentual, a vigência e a fonte. Papel `contratual` decide a situação; papel `alerta` só informa. Dois limites do mesmo parâmetro, pista, base e papel não têm vigência sobreposta. Só o administrador do cliente grava.
+- **Situação de cada leitura.** `vw_leitura_pavimento` só traz leitura de carga em vigor. Limite máximo: acima do limite não atende; acima de 90% do limite, até o limite, está em risco; o resto atende. Limite mínimo: abaixo do limite não atende; do limite até 110% dele, inclusive, está em risco; acima disso atende. Sem arredondar antes de comparar. Valor nulo é `sem_leitura`; sem limite contratual vigente na data da medição é `sem_limite`. A extensão da leitura é a diferença entre os km PER: até 0,5 km vale a base de 200 m, acima disso a de 1000 m; leitura pontual (extensão zero) não tem base e fica sem limite. O alerta marca a leitura que passa do limite de alerta, sem mudar a situação.
+- **Resumo.** `vw_campanha_pavimento_resumo` soma os km por situação em cada campanha, parâmetro, rodovia, UF, sentido, pista e faixa.
+- **Acesso.** Quem vê a concessão e não é só laboratório lê as quatro tabelas, `km_referencia` e as duas visões. Escrevem em campanha, carga (pela função) e cancelamento os papéis que escrevem na concessão (`pode_escrever_projeto`: administrador da concessão, gestor e operador, além do administrador do cliente). Limite é só do administrador do cliente (`is_tenant_admin()`). Campanha, carga e limite entram na trilha `auditoria`, com a concessão preenchida, pelo gatilho `fn_auditoria_pavimento`. A leitura não entra: são milhares de linhas por carga, e a carga já guarda o arquivo, o hash e o autor.
+- **Desfazer.** `0268`: apagar as visões, as funções `gravar_carga_pavimento`, `cancelar_carga_pavimento`, `pavimento_intervalo`, `fn_auditoria_pavimento` e `fn_campanha_pavimento_imutavel` e as quatro tabelas, nesta ordem: leitura, carga, limite, campanha. `0267`: apagar as duas funções e a tabela `km_referencia`.
+
+Casos C1635 a C1653 na suíte de acesso. O roteiro de tela `e2e/casos/42-monitoracao-pavimento.spec.ts` percorre o fluxo pelas telas.
+
 ## Densidades e fresado em toneladas (`0265`, `0266`)
 
 Exige aplicar no banco antes do aplicativo novo. Enquanto o aplicativo anterior estiver no ar com este banco, o saldo de fresado não aparece nele; registrar fresagem e transferência continua funcionando.
@@ -776,7 +793,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1445 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1464 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

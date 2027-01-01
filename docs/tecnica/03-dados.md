@@ -18,7 +18,7 @@ O banco usa três níveis. O cliente é a tabela `tenant`. A concessão é a tab
 
 Fonte: `db/migrations/0001_base.sql` (tabelas e tipo `user_role`) e `db/migrations/0226_papel_laboratorio.sql`.
 
-Quase toda tabela de negócio tem a coluna `tenant_id`. Só 23 das 166 tabelas não têm. São tabelas globais, de plataforma ou de controle interno. Exemplos: `tenant`, `platform_admin`, `projeto_membership`, `ligante`, `material_petreo_padrao`. As 166 tabelas têm segurança por linha ligada (`enable row level security`).
+Quase toda tabela de negócio tem a coluna `tenant_id`. Só 23 das 171 tabelas não têm. São tabelas globais, de plataforma ou de controle interno. Exemplos: `tenant`, `platform_admin`, `projeto_membership`, `ligante`, `material_petreo_padrao`. As 171 tabelas têm segurança por linha ligada (`enable row level security`).
 
 ## Esquemas e extensões
 
@@ -154,7 +154,7 @@ A não conformidade é uma tarefa com dados extras em `tarefa_nc`. As tabelas `t
 
 ## Dicionário de tabelas
 
-O dicionário lista as 166 tabelas de `public` que existem no fim da sequência. A coluna Migration traz o número do arquivo que criou a tabela. O texto "Para que serve" vem dos nomes de coluna e dos comentários das migrations.
+O dicionário lista as 171 tabelas de `public` que existem no fim da sequência. A coluna Migration traz o número do arquivo que criou a tabela. O texto "Para que serve" vem dos nomes de coluna e dos comentários das migrations.
 
 > **Revisão do responsável:** confirmar o texto "Para que serve" das tabelas de cadastro rodoviário (`eixo*`, `malha*`, `superficie*`), porque a regra de negócio não consta em comentário do banco.
 
@@ -179,6 +179,8 @@ O dicionário lista as 166 tabelas de `public` que existem no fim da sequência.
 | `spot_check_acesso` | Acesso e plataforma | Concessão e revogação de acesso pontual a ensaio, nota ou lote. | 0001 |
 | `tenant` | Acesso e plataforma | Cliente, com nome, CNPJ, situação e identidade visual. | 0001 |
 | `tenant_politica_privacidade` | Acesso e plataforma | Política de privacidade do cliente, por versão. | 0001 |
+| `campanha_pavimento` | Concessão, obra e cadastro rodoviário | Campanha de monitoração do pavimento de uma concessão, com executora e período. Não se apaga depois de ter carga. | 0268 |
+| `carga_pavimento` | Concessão, obra e cadastro rodoviário | Arquivo de leituras importado para uma campanha, com hash e referência de km. Cancelada com motivo, fica guardada. | 0268 |
 | `dispositivo` | Concessão, obra e cadastro rodoviário | Dispositivo viário (por exemplo entroncamento) usado como referência de eixos. | 0203 |
 | `eixo` | Concessão, obra e cadastro rodoviário | Eixo de uma rodovia com código, sentido e amarração. | 0203 |
 | `eixo_greide_piv` | Concessão, obra e cadastro rodoviário | Ponto de interseção vertical do greide de um eixo. | 0205 |
@@ -190,6 +192,9 @@ O dicionário lista as 166 tabelas de `public` que existem no fim da sequência.
 | `eixo_virada` | Concessão, obra e cadastro rodoviário | Virada de versão do cadastro de eixos. | 0212 |
 | `eixo_virada_revisao` | Concessão, obra e cadastro rodoviário | Item a revisar depois de uma virada de eixos. | 0212 |
 | `etapa_obra` | Concessão, obra e cadastro rodoviário | Etapa configurável da obra, com ordem. | 0001 |
+| `km_referencia` | Concessão, obra e cadastro rodoviário | Correspondência entre km SNV e km PER por trecho, com o traçado. Cópia de `eixo_snv`; só a função `km_referencia_copiar` grava. | 0267 |
+| `leitura_pavimento` | Concessão, obra e cadastro rodoviário | Uma leitura de monitoração do pavimento por linha do arquivo, com o km escrito, o km SNV, o km PER e a coordenada. | 0268 |
+| `limite_pavimento` | Concessão, obra e cadastro rodoviário | Limite de um parâmetro de monitoração por pista e base do segmento, com vigência e fonte. | 0268 |
 | `lote_concessao` | Concessão, obra e cadastro rodoviário | Lote de uma concessão, com código. | 0001 |
 | `lote_faixa` | Concessão, obra e cadastro rodoviário | Faixa de quilômetros de um lote de concessão. | 0001 |
 | `malha_cota` | Concessão, obra e cadastro rodoviário | Cota de um marco da malha. | 0001 |
@@ -364,12 +369,18 @@ O aplicativo chama 120 funções distintas por `rpc`. A tabela abaixo mostra as 
 | `vw_lote_massa` | view | Massa produzida, aplicada e devolvida por lote | 0263 |
 | `vw_nota_fiscal_usina` | view | Notas fiscais por usina | 0248 |
 | `vw_minhas_tarefas`, `vw_tarefas_obra` | view | Tarefas do usuário e da obra | 0001 |
+| `km_referencia_copiar` | função | Copia os trechos de um eixo para a referência de km da concessão. Só o administrador do cliente; nenhuma tela a chama | 0267 |
+| `pavimento_converter` | função | Converte o km escrito ou a coordenada de cada leitura em km SNV e km PER | 0267 |
+| `gravar_carga_pavimento` | função | Grava a carga de leituras de monitoração do pavimento, inteira ou nenhuma | 0268 |
+| `cancelar_carga_pavimento` | função | Cancela uma carga com motivo; a carga fica guardada | 0268 |
+| `vw_leitura_pavimento` | view | Leituras das cargas em vigor, com o limite vigente e a situação (atende, em risco, não atende, sem leitura, sem limite) | 0268 |
+| `vw_campanha_pavimento_resumo` | view | Km por situação em cada campanha, parâmetro, rodovia, sentido, pista e faixa | 0268 |
 
-Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 30 no total. Cinco não aparecem em código do aplicativo fora de testes: `vw_estoque_pilha_saldo`, `vw_estoque_tanque_saldo`, `vw_kpi_repeticoes`, `vw_kpi_tempo_medio` e `vw_laboratorio_peca_foto`.
+Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 32 no total. Cinco não aparecem em código do aplicativo fora de testes: `vw_estoque_pilha_saldo`, `vw_estoque_tanque_saldo`, `vw_kpi_repeticoes`, `vw_kpi_tempo_medio` e `vw_laboratorio_peca_foto`.
 
 ## Como as migrations funcionam
 
-A pasta `db/migrations/` tem 92 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0266 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
+A pasta `db/migrations/` tem 94 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0268 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
 
 O script `db/tools/migrate.sh` aplica primeiro o shim de plataforma e depois as migrations pendentes. Ele registra cada uma em `supabase_migrations.schema_migrations`. O registro mantém o nome do esquema por herança.
 

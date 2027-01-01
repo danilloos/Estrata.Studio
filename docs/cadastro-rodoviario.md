@@ -181,6 +181,8 @@ Restrição: partes do mesmo eixo não se sobrepõem em km SNV dentro do mesmo t
 - `dispositivo` guarda `codigo`, `tipo` (`intersecao`, `trevo`, `retorno`), `eixo_ref_id` e `km_ref`.
 - A última célula de cada trecho SNV tem comprimento livre, e desvios do passo do SNV são aceitos: a conversão de km interpola sem cortar nem corrigir, e nenhum marco é alterado.
 
+**`km_referencia` (migration `0267`)**: cópia própria de `eixo_snv` usada pela monitoração do pavimento, por rodovia, UF e trecho SNV, com km SNV, km PER (o da concessão) e traçado 2D. Mudar o eixo não muda a conversão de leituras já gravadas. A função `km_referencia_copiar(eixo, rodovia, uf, fonte)`, só do administrador do cliente, troca os trechos da rodovia e UF; hoje nenhuma tela a chama. `pavimento_converter` usa a coordenada se ela está a até 100 m do traçado; senão usa o km escrito. Detalhe em `docs/banco.md`.
+
 **`snv_equivalencia`**: tabela de equivalência entre a versão congelada e uma versão posterior do SNV, e entre o km SNV e outras referências (km de placa, estaca de projeto). Colunas: versão de origem e de destino, trecho, km de origem, km de destino. Nasce quando chegar a primeira versão nova.
 
 ### 4.2 Greide
