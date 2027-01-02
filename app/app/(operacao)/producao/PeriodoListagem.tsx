@@ -29,9 +29,11 @@ import {
  */
 export interface PeriodoListagemProps {
   rows: PeriodoMedicaoListRow[];
+  /** `podeVerValor` (lib/auth.ts), calculado na página. Sem ele, a coluna de valor acumulado não existe. */
+  podeVerValor?: boolean;
 }
 
-export function PeriodoListagem({ rows }: PeriodoListagemProps) {
+export function PeriodoListagem({ rows, podeVerValor = false }: PeriodoListagemProps) {
   const router = useRouter();
 
   const columns: DataTableColumn<PeriodoMedicaoListRow>[] = useMemo(
@@ -65,13 +67,17 @@ export function PeriodoListagem({ rows }: PeriodoListagemProps) {
           />
         ),
       },
-      {
-        key: "valor_acumulado",
-        header: "Valor acumulado",
-        accessor: (r) => formatMoeda(r.valor_acumulado),
-        align: "right",
-        width: "170px",
-      },
+      ...(podeVerValor
+        ? [
+            {
+              key: "valor_acumulado",
+              header: "Valor acumulado",
+              accessor: (r: PeriodoMedicaoListRow) => formatMoeda(r.valor_acumulado),
+              align: "right" as const,
+              width: "170px",
+            },
+          ]
+        : []),
       {
         key: "qtd_etapas",
         header: "Qtd etapas",
@@ -87,7 +93,7 @@ export function PeriodoListagem({ rows }: PeriodoListagemProps) {
         width: "120px",
       },
     ],
-    []
+    [podeVerValor]
   );
 
   return (

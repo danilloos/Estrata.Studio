@@ -12,7 +12,7 @@ import {
  *   - validação zod (UUID inválido, status fora do domínio)
  *   - exigência de justificativa para cancelar / reabrir
  *   - propagção de erro server-side (transição inválida, RLS, etc)
- *   - sucesso com valor_acumulado retornado (fechamento)
+ *   - sucesso sem valor_acumulado na resposta (0271: valor só pela view)
  *   - revalidatePath chamado em sucesso
  */
 
@@ -164,17 +164,15 @@ describe("updatePeriodoStatusAction", () => {
   });
 
   it("aceita fechar com justificativa (novoStatus=fechado)", async () => {
-    updatePeriodoStatusMock.mockResolvedValue({
-      id: PERIODO_ID,
-      valor_acumulado: 100,
-    });
+    updatePeriodoStatusMock.mockResolvedValue({ id: PERIODO_ID });
     const fd = formData({
       periodoId: PERIODO_ID,
       novoStatus: "fechado",
       justificativa: "Produção do mês integralmente medida e conferida.",
     });
     const state = await updatePeriodoStatusAction(null, fd);
-    expect(state).toEqual({ ok: true, valor_acumulado: 100 });
+    // 0271: o valor acumulado não volta na resposta da ação (a tela lê a view, só para quem vê valor).
+    expect(state).toEqual({ ok: true });
   });
 
   it("NÃO exige justificativa para iniciar fechamento (em_fechamento)", async () => {
@@ -283,10 +281,7 @@ describe("updatePeriodoStatusAction", () => {
   });
 
   it("em sucesso, retorna { ok: true } e chama revalidatePath", async () => {
-    updatePeriodoStatusMock.mockResolvedValue({
-      id: PERIODO_ID,
-      valor_acumulado: 987.65,
-    });
+    updatePeriodoStatusMock.mockResolvedValue({ id: PERIODO_ID });
     const fd = formData({
       periodoId: PERIODO_ID,
       novoStatus: "fechado",
@@ -294,7 +289,7 @@ describe("updatePeriodoStatusAction", () => {
     });
     const state = await updatePeriodoStatusAction(null, fd);
 
-    expect(state).toEqual({ ok: true, valor_acumulado: 987.65 });
+    expect(state).toEqual({ ok: true });
     expect(revalidatePathMock).toHaveBeenCalledWith(
       `/producao/${PERIODO_ID}`
     );
@@ -307,12 +302,12 @@ describe("updatePeriodoStatusAction", () => {
   describe("gate fechar_periodo (P4)", () => {
     it("gate desliga exige_justificativa: fechar sem justificativa passa", async () => {
       getGateEfetivoMock.mockResolvedValueOnce({ exigeGestor: true, exigeJustificativa: false });
-      updatePeriodoStatusMock.mockResolvedValue({ id: PERIODO_ID, valor_acumulado: 100 });
+      updatePeriodoStatusMock.mockResolvedValue({ id: PERIODO_ID });
 
       const fd = formData({ periodoId: PERIODO_ID, novoStatus: "fechado", justificativa: "" });
       const state = await updatePeriodoStatusAction(null, fd);
 
-      expect(state).toEqual({ ok: true, valor_acumulado: 100 });
+      expect(state).toEqual({ ok: true });
     });
 
     it("cancelar continua exigindo justificativa hardcoded (não consulta o gate)", async () => {

@@ -8,6 +8,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 let statusAtual = "fechado";
 let updateError: { code?: string; message?: string } | null = null;
 const updateMock = vi.fn();
+const rpcMock = vi.fn();
+const ordem: string[] = [];
+const lidas: string[] = [];
+const rpcResult = { data: null, error: null };
 
 function selectChain() {
   const c: Record<string, unknown> = {};
@@ -18,9 +22,18 @@ function selectChain() {
 
 vi.mock("@/lib/supabase-server", () => ({
   createServerClient: async () => ({
-    from: () => ({
-      select: () => selectChain(),
+    rpc: (nome: string, args: unknown) => {
+      ordem.push(`rpc:${nome}`);
+      rpcMock(nome, args);
+      return Promise.resolve(rpcResult);
+    },
+    from: (tabela: string) => ({
+      select: () => {
+        lidas.push(tabela);
+        return selectChain();
+      },
       update: (patch: unknown) => {
+        ordem.push("update");
         updateMock(patch);
         const c: Record<string, unknown> = {};
         c.eq = () => c;
@@ -41,6 +54,8 @@ describe("updatePeriodoStatus — reabrir período fechado", () => {
     vi.clearAllMocks();
     statusAtual = "fechado";
     updateError = null;
+    ordem.length = 0;
+    lidas.length = 0;
   });
 
   it("sem justificativa (ou com 9 caracteres): recusa e não escreve", async () => {
@@ -58,10 +73,24 @@ describe("updatePeriodoStatus — reabrir período fechado", () => {
       expect.objectContaining({
         status: "aberto",
         fechado_em: null,
-        valor_acumulado: null,
         justificativa_reabertura: "Erro de medição na base do trecho",
       })
     );
+    // 0271: a trigger limpa o valor; o app nunca escreve a coluna.
+    expect(updateMock.mock.calls[0][0]).not.toHaveProperty("valor_acumulado");
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("fechar: só troca o status; não lê produção, não chama RPC e nunca grava valor_acumulado (a trigger calcula)", async () => {
+    statusAtual = "em_fechamento";
+    const r = await updatePeriodoStatus("p1", "o1", "fechado");
+    expect(r.error).toBeUndefined();
+    expect(r.id).toBe("p1");
+    expect(updateMock.mock.calls[0][0]).toMatchObject({ status: "fechado" });
+    expect(updateMock.mock.calls[0][0]).not.toHaveProperty("valor_acumulado");
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(lidas).not.toContain("producao_etapa");
+    expect(ordem).toEqual(["update"]);
   });
 
   it("reabrir de em_fechamento não grava justificativa_reabertura (a trigger não pede)", async () => {

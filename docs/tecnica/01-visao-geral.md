@@ -88,7 +88,8 @@ O menu tem 11 grupos e 50 itens (`app/lib/nav.ts`, `NAV_GROUP_ORDER` e `NAV_ITEM
 | Descarga | Registra a descarga lendo o QR do ticket. | `/descarga`, `/descarga/[id]` | `descarga/` |
 | Aplicação | Registra a aplicação da massa e mostra o mapa de calor. | `/aplicacoes`, `/aplicacoes/[id]` | `trecho/aplicacao/` |
 | Campo | Hub de celular para consultar o ticket e registrar a aplicação. | `/campo`, `/campo/aplicar` | `trecho/aplicacao/` |
-| Produção | Lista os períodos de medição e seu detalhe. | `/producao`, `/producao/[periodoId]` | `trecho/periodo/` |
+| Produção | Lista os períodos de medição e seu detalhe. O valor em reais só aparece para o administrador do cliente e o gestor. | `/producao`, `/producao/[periodoId]` | `trecho/periodo/` |
+| Contratos | Lista os contratos com empreiteiras e usinas e mostra os serviços, o preço vigente e o histórico de preços por data-base. Importa a planilha de preços. | `/contratos`, `/contratos/[id]` | `contratos/` |
 | Empreiteiras | Cadastro de empreiteiras. | `/empreiteiras`, `/empreiteiras/novo`, `/empreiteiras/[id]` | `empreiteira/` |
 
 ### Operação: laboratório

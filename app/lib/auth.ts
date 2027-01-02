@@ -482,8 +482,27 @@ export async function podeVerRelatoriosConcessao(projetoId: string): Promise<boo
   return obra ? podeVerRelatorios(obra) : false;
 }
 
+/**
+ * "Ver e informar valor em reais da produção e da medição" (migration 0271): administrador do cliente e gestor da obra,
+ * o mesmo conjunto que fecha o período. Espelha `pode_ver_valor_obra(p_obra)`; erro ou obra vazia nega.
+ */
+export async function podeVerValor(obraId: string): Promise<boolean> {
+  if (!obraId) return false;
+  return lerPodeVerValor(obraId);
+}
+
+const lerPodeVerValor = cache(async (obra: string): Promise<boolean> => {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_ver_valor_obra", { p_obra: obra });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeVerValor]");
+    return false;
+  }
+  return Boolean(data);
+});
+
 /** Uma resposta por obra e por pedido (`cache()` do React, nunca entre pedidos). */
-const lerPodeVerRelatorios = cache(async (obra: string): Promise<boolean> => {
+const lerPodeVerRelatorios =cache(async (obra: string): Promise<boolean> => {
   const supabase = await createServerClient();
   const { data, error } = await supabase.rpc("pode_ver_relatorios", { p_obra: obra });
   if (!error) return Boolean(data);
@@ -536,6 +555,48 @@ export async function podeEscreverConcessao(projetoId: string): Promise<boolean>
     return false;
   }
   return Boolean(data);
+}
+
+/** Concessões em que a pessoa vê e cadastra preço (0270, `projetos_ve_preco()`). Erro na RPC nega tudo. */
+async function projetosQueVePreco(supabase: Awaited<ReturnType<typeof createServerClient>>): Promise<string[]> {
+  const { data, error } = await supabase.rpc("projetos_ve_preco");
+  if (error) {
+    logger.warn({ err: error }, "[auth.projetosQueVePreco]");
+    return [];
+  }
+  return Array.isArray(data) ? data.map(String) : [];
+}
+
+/**
+ * Ver e cadastrar contrato, serviço e preço numa concessão. Espelha `projetos_ve_preco()` (migration 0270).
+ * Botão, tela e action usam esta função (SEC-5 item 4). Sem concessão ou com erro, nega.
+ */
+export async function podeVerPreco(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  return (await projetosQueVePreco(supabase)).includes(projetoId);
+}
+
+/** A pessoa está ligada a uma empresa (linha dela em `usuario_empresa`): lê os contratos da empresa, sem escrever. */
+export async function temEmpresa(): Promise<boolean> {
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+  const { data, error } = await supabase.from("usuario_empresa").select("id").eq("user_id", user.id).limit(1);
+  if (error) {
+    logger.warn({ err: error }, "[auth.temEmpresa]");
+    return false;
+  }
+  return Array.isArray(data) && data.length > 0;
+}
+
+/** Abre a tela de contratos: vê preço em alguma concessão ou tem empresa ligada. */
+export async function podeVerContratos(): Promise<boolean> {
+  const supabase = await createServerClient();
+  if ((await projetosQueVePreco(supabase)).length > 0) return true;
+  return temEmpresa();
 }
 
 /**

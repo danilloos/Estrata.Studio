@@ -57,8 +57,8 @@ function buildPeriodo(
   };
 }
 
-function renderWith(periodo: PeriodoMedicaoDetalhe, podeReabrir?: boolean) {
-  const props: PeriodoStatusActionsProps = { periodo, podeReabrir };
+function renderWith(periodo: PeriodoMedicaoDetalhe, podeReabrir?: boolean, podeVerValor = false) {
+  const props: PeriodoStatusActionsProps = { periodo, podeReabrir, podeVerValor };
   return render(<PeriodoStatusActions {...props} />);
 }
 
@@ -106,10 +106,26 @@ describe("PeriodoStatusActions", () => {
         status: "fechado",
         valor_acumulado: 12345.67,
         fechado_em: "2026-07-29T15:30:00Z",
-      })
+      }),
+      undefined,
+      true
     );
     // 12345.67 → formatado pt-BR: "12.345,67"
     expect(screen.getByText(/12\.345,67/)).toBeInTheDocument();
+  });
+
+  it("operador não vê o valor acumulado do período fechado", () => {
+    renderWith(
+      buildPeriodo({ status: "fechado", valor_acumulado: null, fechado_em: "2026-07-29T15:30:00Z" })
+    );
+    expect(screen.getByText(/fechado em/)).toBeInTheDocument();
+    expect(screen.queryByText(/valor acumulado/i)).toBeNull();
+    expect(screen.queryByText(/R\$/)).toBeNull();
+  });
+
+  it("sem permissão de valor, mesmo um valor que chegue na prop não aparece", () => {
+    renderWith(buildPeriodo({ status: "fechado", valor_acumulado: 999, fechado_em: "2026-07-29T15:30:00Z" }));
+    expect(screen.queryByText(/999/)).toBeNull();
   });
 
   // -------------------------------------------------------------------------
@@ -442,5 +458,43 @@ describe("PeriodoStatusActions", () => {
     await waitFor(() => {
       expect(updatePeriodoStatusActionMock).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("PeriodoStatusActions — lançamentos sem valor na confirmação do fechamento", () => {
+  const abrirFechar = (props: Partial<PeriodoStatusActionsProps>) => {
+    render(<PeriodoStatusActions periodo={buildPeriodo({ status: "aberto" })} {...props} />);
+    fireEvent.click(screen.getByTestId("periodo-status-button-fechado"));
+  };
+
+  it("quem vê valor: a confirmação diz quantos lançamentos estão sem valor e que não entram na soma", () => {
+    abrirFechar({ podeVerValor: true, lancamentosSemValor: 3 });
+    expect(
+      screen.getByText(/3 lançamentos sem valor em reais\. O valor acumulado do período não conta esses lançamentos\./)
+    ).toBeInTheDocument();
+  });
+
+  it("um lançamento: frase no singular", () => {
+    abrirFechar({ podeVerValor: true, lancamentosSemValor: 1 });
+    expect(screen.getByText(/ 1 lançamento sem valor em reais\./)).toBeInTheDocument();
+  });
+
+  it("nenhum lançamento sem valor: sem aviso", () => {
+    abrirFechar({ podeVerValor: true, lancamentosSemValor: 0 });
+    expect(screen.queryByText(/sem valor em reais/)).toBeNull();
+  });
+
+  it("quem não vê valor: sem aviso, mesmo que a contagem chegue na prop", () => {
+    abrirFechar({ podeVerValor: false, lancamentosSemValor: 3 });
+    expect(screen.queryByText(/sem valor em reais/)).toBeNull();
+  });
+
+  it("o aviso não bloqueia: a justificativa continua confirmando o fechamento", async () => {
+    abrirFechar({ podeVerValor: true, lancamentosSemValor: 2 });
+    fireEvent.change(document.querySelector("[data-confirm-dialog-justificativa]") as HTMLTextAreaElement, {
+      target: { value: "Fechamento do mês de julho." },
+    });
+    fireEvent.click(document.querySelector("[data-confirm-dialog-confirmar]")!);
+    await waitFor(() => expect(updatePeriodoStatusActionMock).toHaveBeenCalledTimes(1));
   });
 });

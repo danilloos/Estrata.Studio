@@ -10,25 +10,31 @@ const getPeriodoMedicao = vi.fn();
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("notFound"); } }));
 vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
+const podeVerValor = vi.fn();
 vi.mock("@/lib/auth", () => ({
   getActiveObraContext: async () => ({ obraId: "obra-1" }),
   podeReabrirPeriodo: async () => true,
+  podeVerValor: (...a: unknown[]) => podeVerValor(...a),
 }));
 const listAplicacoesAbertasDoPeriodo = vi.fn();
 vi.mock("@/lib/trecho/periodo/queries", () => ({
   getPeriodoMedicao: (...a: unknown[]) => getPeriodoMedicao(...a),
   listAplicacoesAbertasDoPeriodo: (...a: unknown[]) => listAplicacoesAbertasDoPeriodo(...a),
 }));
+const listProducaoByPeriodo = vi.fn();
 vi.mock("@/lib/trecho/producao/queries", () => ({
-  listProducaoByPeriodo: async () => ({
-    rows: [],
-    kpis: { total_etapas: 0, quantidade_total: { m3: 0, m2: 0, t: 0 }, valor_total: 0 },
-  }),
+  listProducaoByPeriodo: (...a: unknown[]) => listProducaoByPeriodo(...a),
 }));
 vi.mock("@/lib/empreiteira/queries", () => ({ listEmpreiteirasForProducaoSelect: async () => [] }));
 vi.mock("../ProducaoFormPanel", () => ({ ProducaoFormPanel: () => <div data-testid="producao-form-panel" /> }));
-vi.mock("../ProducaoListagem", () => ({ ProducaoListagem: () => <div /> }));
-vi.mock("../PeriodoStatusActions", () => ({ PeriodoStatusActions: () => <div data-testid="periodo-status-actions" /> }));
+vi.mock("../ProducaoListagem", () => ({
+  ProducaoListagem: (p: { periodoStatus?: string }) => <div data-testid="producao-listagem-mock" data-status={p.periodoStatus} />,
+}));
+vi.mock("../PeriodoStatusActions", () => ({
+  PeriodoStatusActions: (p: { lancamentosSemValor?: number }) => (
+    <div data-testid="periodo-status-actions" data-sem-valor={p.lancamentosSemValor} />
+  ),
+}));
 
 import PeriodoDetalhePage from "../page";
 
@@ -60,6 +66,29 @@ describe("/producao/[periodoId] — gatilho de cadastro por status", () => {
     getPeriodoMedicao.mockReset();
     listAplicacoesAbertasDoPeriodo.mockReset();
     listAplicacoesAbertasDoPeriodo.mockResolvedValue([]);
+    podeVerValor.mockReset();
+    podeVerValor.mockResolvedValue(false);
+    listProducaoByPeriodo.mockReset();
+    listProducaoByPeriodo.mockResolvedValue({
+      rows: [],
+      kpis: { total_etapas: 0, quantidade_total: { m3: 0, m2: 0, t: 0 }, valor_total: 0 },
+    });
+  });
+
+  it("operador não vê o cartão 'Valor total' e as consultas vão sem valor", async () => {
+    await renderPage("aberto");
+    expect(podeVerValor).toHaveBeenCalledWith("obra-1");
+    expect(screen.queryByText("Valor total")).toBeNull();
+    expect(getPeriodoMedicao).toHaveBeenCalledWith("p-1", "obra-1", false);
+    expect(listProducaoByPeriodo).toHaveBeenCalledWith("p-1", "obra-1", false);
+  });
+
+  it("gestor vê o cartão 'Valor total' e as consultas pedem o valor", async () => {
+    podeVerValor.mockResolvedValue(true);
+    await renderPage("aberto");
+    expect(screen.getByText("Valor total")).toBeInTheDocument();
+    expect(getPeriodoMedicao).toHaveBeenCalledWith("p-1", "obra-1", true);
+    expect(listProducaoByPeriodo).toHaveBeenCalledWith("p-1", "obra-1", true);
   });
 
   it("período aberto com aplicação aberta: mostra a lista e consulta pelo período e pela obra", async () => {
@@ -88,5 +117,28 @@ describe("/producao/[periodoId] — gatilho de cadastro por status", () => {
   it("período aberto: oferece o cadastro (comportamento de hoje)", async () => {
     await renderPage("aberto");
     expect(screen.getByTestId("producao-form-panel")).toBeInTheDocument();
+  });
+
+  it("a lista recebe o status do período (decide se 'Informar valor' aparece)", async () => {
+    await renderPage("fechado");
+    expect(screen.getByTestId("producao-listagem-mock")).toHaveAttribute("data-status", "fechado");
+  });
+
+  describe("lançamentos sem valor para a confirmação do fechamento", () => {
+    const rows = [{ valor_unitario: null }, { valor_unitario: 5 }, { valor_unitario: null }];
+    const kpis = { total_etapas: 3, quantidade_total: { m3: 0, m2: 0, t: 0 }, valor_total: 0 };
+
+    it("quem vê valor: conta as linhas sem valor", async () => {
+      podeVerValor.mockResolvedValue(true);
+      listProducaoByPeriodo.mockResolvedValue({ rows, kpis });
+      await renderPage("aberto");
+      expect(screen.getByTestId("periodo-status-actions")).toHaveAttribute("data-sem-valor", "2");
+    });
+
+    it("quem não vê valor: zero (as linhas vêm sem valor, a contagem não vaza)", async () => {
+      listProducaoByPeriodo.mockResolvedValue({ rows, kpis });
+      await renderPage("aberto");
+      expect(screen.getByTestId("periodo-status-actions")).toHaveAttribute("data-sem-valor", "0");
+    });
   });
 });

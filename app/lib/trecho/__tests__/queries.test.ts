@@ -586,7 +586,6 @@ describe("listProducaoByPeriodo", () => {
             etapa_outro_descricao: null,
             quantidade: 500,
             unidade: "m3",
-            valor_unitario: null,
             criado_em: "2026-07-15T10:00:00Z",
             empreiteira: { id: EMPREITEIRA_ID, nome: "Construtora X" },
           },
@@ -599,11 +598,14 @@ describe("listProducaoByPeriodo", () => {
             etapa_outro_descricao: null,
             quantidade: 200,
             unidade: "m2",
-            valor_unitario: 50,
             criado_em: "2026-07-16T10:00:00Z",
             empreiteira: { id: EMPREITEIRA_ID, nome: "Construtora X" },
           },
         ],
+        error: null,
+      },
+      vw_producao_valor: {
+        data: [{ id: "pe-2", obra_id: OBRA_ID, periodo_id: PERIODO_ID, valor_unitario: 50 }],
         error: null,
       },
       trecho: {
@@ -623,7 +625,8 @@ describe("listProducaoByPeriodo", () => {
         error: null,
       },
     });
-    const result = await listProducaoByPeriodo(PERIODO_ID, OBRA_ID);
+    // 0271: o valor unitário vem da view, só para quem vê valor (3º argumento).
+    const result = await listProducaoByPeriodo(PERIODO_ID, OBRA_ID, true);
     expect(result.rows).toHaveLength(2);
     expect(result.kpis.total_etapas).toBe(2);
     expect(result.kpis.quantidade_total.m3).toBe(500);

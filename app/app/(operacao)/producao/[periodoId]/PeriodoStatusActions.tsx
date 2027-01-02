@@ -59,10 +59,18 @@ export interface PeriodoStatusActionsProps {
   podeReabrir?: boolean;
   /** T-272 F8: aplicações abertas do período. Com `aberto` e > 0, as ações que saem de `aberto` ficam desabilitadas. */
   aplicacoesAbertas?: number;
+  /** `podeVerValor` (lib/auth.ts), calculado na página. Sem ele, o valor acumulado não aparece. */
+  podeVerValor?: boolean;
+  /** Lançamentos do período sem valor em reais (contados na página, só para quem vê valor). Avisa na confirmação de fechar; não bloqueia. */
+  lancamentosSemValor?: number;
 }
 
-export function PeriodoStatusActions({ periodo, podeReabrir = false, aplicacoesAbertas = 0 }: PeriodoStatusActionsProps) {
+export function PeriodoStatusActions({ periodo, podeReabrir = false, aplicacoesAbertas = 0, podeVerValor = false, lancamentosSemValor = 0 }: PeriodoStatusActionsProps) {
   const statusAtual: PeriodoMedicaoStatus = periodo.status;
+  const avisoSemValor =
+    podeVerValor && lancamentosSemValor > 0
+      ? ` ${lancamentosSemValor} ${lancamentosSemValor === 1 ? "lançamento sem valor" : "lançamentos sem valor"} em reais. O valor acumulado do período não conta esses lançamentos.`
+      : "";
   const bloqueado = statusAtual === "aberto" && aplicacoesAbertas > 0;
   const permitted = PERIODO_TRANSICOES[statusAtual].filter(
     (t) => podeReabrir || !(statusAtual === "fechado" && t === "aberto")
@@ -91,7 +99,7 @@ export function PeriodoStatusActions({ periodo, podeReabrir = false, aplicacoesA
             · fechado em {formatTimestamp(periodo.fechado_em)}
           </span>
         )}
-        {periodo.valor_acumulado !== null && (
+        {podeVerValor && periodo.valor_acumulado !== null && (
           <span className="text-app-label text-lichen">
             · valor acumulado R${" "}
             {periodo.valor_acumulado.toLocaleString("pt-BR", {
@@ -146,7 +154,7 @@ export function PeriodoStatusActions({ periodo, podeReabrir = false, aplicacoesA
               campos={{ periodoId: periodo.id }}
               exigeJustificativa={exigeJustificativaPeriodo(statusAtual, target)}
               justificativaMin={JUSTIFICATIVA_MIN}
-              descricao={DESCRICAO_DIALOGO[target]}
+              descricao={target === "fechado" ? DESCRICAO_DIALOGO[target] + avisoSemValor : DESCRICAO_DIALOGO[target]}
               executar={(fd) => updatePeriodoStatusAction(null, fd)}
               operacaoOffline={
                 // T-272 F7 (DECISÃO-109): transição só online (reabrir fechado) não vai para a fila.

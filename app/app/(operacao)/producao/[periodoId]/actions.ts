@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser, requireActiveObra, podeEscrever, podeReabrirPeriodo, SO_CONSULTA } from "@/lib/auth";
+import { requireUser, requireActiveObra, podeEscrever, podeReabrirPeriodo, podeVerValor, SO_CONSULTA } from "@/lib/auth";
+import { z } from "@/lib/zod";
 import {
   PRODUCAO_ETAPA_FORM_SCHEMA,
+  VALOR_UNITARIO_NUMERO,
   buildProducaoInsert,
 } from "@/lib/trecho/producao/schema";
 import { PERIODO_STATUS_UPDATE_SCHEMA } from "@/lib/trecho/periodo/schema";
@@ -17,7 +19,7 @@ import {
   type PeriodoMedicaoStatus,
   type ProducaoUnidade,
 } from "@/lib/trecho/status";
-import { createProducaoEtapa } from "@/lib/trecho/producao/queries";
+import { createProducaoEtapa, definirValorProducao } from "@/lib/trecho/producao/queries";
 import { updatePeriodoStatus } from "@/lib/trecho/periodo/queries";
 import { parseFormNumber } from "@/lib/form/parse-form-value";
 import { getGateEfetivo } from "@/lib/gate/queries";
@@ -36,12 +38,12 @@ import { fieldErrorsFirstOf } from "@/lib/form/field-errors";
  *   6. revalidatePath("/producao/[periodoId]") — DataTable reflete insert
  *
  * Retorno (CreateProducaoState):
- *   { ok: true, producaoId } | { ok: false, error?, fieldErrors? } | null
+ *   { ok: true, producaoId, aviso? } | { ok: false, error?, fieldErrors? } | null
  *
  * `null` inicial corresponde ao estado "nunca submetido".
  */
 export type CreateProducaoState =
-  | { ok: true; producaoId: string }
+  | { ok: true; producaoId: string; aviso?: string }
   | { ok: false; error?: string; fieldErrors?: Record<string, string> }
   | null;
 
@@ -53,6 +55,12 @@ export async function createProducaoEtapaAction(
   await requireUser();
   const obraId = await requireActiveObra();
   if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+
+  // Valor em reais (migration 0271): só administrador e gestor informam. Recusa antes de qualquer chamada ao banco.
+  const valorEnviado = String(formData.get("valor_unitario") ?? "").trim() !== "";
+  if (valorEnviado && !(await podeVerValor(obraId))) {
+    return { ok: false, error: "Você não tem permissão para informar o valor em reais. Salve o lançamento sem valor." };
+  }
 
   // 2. Extrai valores do FormData
   const raw = {
@@ -139,9 +147,54 @@ export async function createProducaoEtapaAction(
     };
   }
 
-  // 6. Revalidação para a listagem refletir o insert
+  // 6. Revalidação para a listagem refletir o insert. `aviso` = salvo sem o valor (a RPC do valor falhou): segue como sucesso.
   revalidatePath(`/producao/${d.periodo_medicao_id}`);
-  return { ok: true, producaoId: result.id };
+  return { ok: true, producaoId: result.id, ...(result.aviso ? { aviso: result.aviso } : {}) };
+}
+
+// ============================================================================
+// "Informar valor" — valor em reais de um lançamento que já existe (migration 0271)
+// ============================================================================
+
+export type DefinirValorProducaoState = { ok: true } | { ok: false; error: string } | null;
+
+const DEFINIR_VALOR_SCHEMA = z.object({
+  producaoId: z.string().trim().guid("Lançamento inválido."),
+  periodoId: z.string().trim().guid("Período inválido."),
+  valor: VALOR_UNITARIO_NUMERO,
+});
+
+/**
+ * Server Action — informa ou troca o valor unitário de uma produção. Só quem vê valor (`podeVerValor`, a mesma função
+ * que mostra o botão na lista); o banco confere de novo (`producao_definir_valor`: permissão, período aberto, 2 casas).
+ */
+export async function definirValorProducaoAction(
+  _prev: DefinirValorProducaoState,
+  formData: FormData
+): Promise<DefinirValorProducaoState> {
+  await requireUser();
+  const obraId = await requireActiveObra();
+  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeVerValor(obraId))) {
+    return { ok: false, error: "Você não tem permissão para informar o valor em reais." };
+  }
+
+  const parsed = DEFINIR_VALOR_SCHEMA.safeParse({
+    producaoId: String(formData.get("producaoId") ?? ""),
+    periodoId: String(formData.get("periodoId") ?? ""),
+    valor: parseFormNumber(formData.get("valor_unitario")),
+  });
+  if (!parsed.success) {
+    const valorInvalido = parsed.error.issues.find((i) => i.path[0] === "valor");
+    return { ok: false, error: valorInvalido ? valorInvalido.message : "Lançamento ou período inválido." };
+  }
+
+  const { producaoId, periodoId, valor } = parsed.data;
+  const result = await definirValorProducao(producaoId, valor);
+  if (result.error) return { ok: false, error: result.error };
+
+  revalidatePath(`/producao/${periodoId}`);
+  return { ok: true };
 }
 
 // ============================================================================
@@ -162,12 +215,12 @@ export async function createProducaoEtapaAction(
  *   6. revalidatePath("/producao/[periodoId]") — UI reflete novo status.
  *
  * Retorna (UpdatePeriodoStatusState):
- *   { ok: true; valor_acumulado?: number | null } | { ok: false; error? } | null
+ *   { ok: true } | { ok: false; error? } | null
  *
  * `null` inicial corresponde ao estado "nunca submetido".
  */
 export type UpdatePeriodoStatusState =
-  | { ok: true; valor_acumulado?: number | null }
+  | { ok: true }
   | { ok: false; error?: string; fieldErrors?: Record<string, string> }
   | null;
 
@@ -253,7 +306,7 @@ export async function updatePeriodoStatusAction(
     };
   }
 
-  // 6. Revalidação para refletir novo status + valor_acumulado
+  // 6. Revalidação para refletir novo status (o valor acumulado vem da view, só para quem vê valor)
   revalidatePath(`/producao/${periodoId}`);
-  return { ok: true, valor_acumulado: result.valor_acumulado };
+  return { ok: true };
 }

@@ -30,7 +30,7 @@ const TODOS = [
   ["Acervo", ["Jazidas e pedreiras", "Sondagens", "Monitoração do pavimento", "Cadastro rodoviário", "Perfil da rodovia"]],
   [
     "Cadastros",
-    ["Usinas", "Empreiteiras", "Caminhões", "Fornecedores", "Laboratórios", "Equipamentos"],
+    ["Usinas", "Empreiteiras", "Caminhões", "Fornecedores", "Laboratórios", "Equipamentos", "Contratos"],
   ],
 ];
 
@@ -51,8 +51,8 @@ describe("nav — grupos e itens", () => {
     ]);
   });
 
-  it("33 itens da operação, com as rotas de hoje e sem Pendências, Controle Tecnológico nem Concreto moldado (vive em Fichas)", () => {
-    expect(NAV_ITEMS.filter((i) => !i.href.startsWith("/admin"))).toHaveLength(33);
+  it("34 itens da operação, com as rotas de hoje e sem Pendências, Controle Tecnológico nem Concreto moldado (vive em Fichas)", () => {
+    expect(NAV_ITEMS.filter((i) => !i.href.startsWith("/admin"))).toHaveLength(34);
     expect(NAV_ITEMS.map((i) => i.href)).not.toContain("/concreto");
     expect(NAV_ITEMS.map((i) => i.href)).toContain("/cadastro");
     expect(NAV_ITEMS.map((i) => i.href)).toContain("/cadastro/perfil");
@@ -94,7 +94,7 @@ describe("nav — menuDoPapel", () => {
     expect(getActiveNavItem("/pavimento/limites")?.href).toBe("/pavimento");
   });
 
-  it("gestor e administrador da concessão veem os 33 itens", () => {
+  it("gestor e administrador da concessão veem os 34 itens", () => {
     for (const papel of ["gestor", "admin"]) {
       expect(rotulos(papel)).toEqual(TODOS);
     }
@@ -202,6 +202,34 @@ describe("nav — papel laboratório (0227): Fichas de ensaio (o concreto moldad
 
   it("operador e leitor: o menu perde o item Concreto moldado", () => {
     for (const papel of ["operador", "leitor"]) expect(menuDoPapel(papel).flatMap((g) => g.items.map((i) => i.href)), papel).not.toContain("/concreto");
+  });
+});
+
+describe("nav — Contratos (0270): quem vê preço em alguma concessão ou tem empresa ligada", () => {
+  const temContratos = (papel: string | null, acesso?: { administra: boolean; plataforma: boolean; contratos?: boolean }) =>
+    menuDoPapel(papel, acesso).some((g) => g.items.some((i) => i.href === "/contratos"));
+
+  it("quem não vê preço nem tem empresa não recebe o item de menu", () => {
+    for (const papel of ["operador", "leitor", "laboratorio", "fiscal_usina", "apontador", null]) {
+      expect(temContratos(papel), String(papel)).toBe(false);
+      expect(temContratos(papel, { administra: false, plataforma: false, contratos: false }), String(papel)).toBe(false);
+    }
+  });
+
+  it("administrador e gestor recebem o item", () => {
+    expect(temContratos("admin")).toBe(true);
+    expect(temContratos("gestor")).toBe(true);
+  });
+
+  it("quem tem empresa ligada recebe o item, seja qual for o papel", () => {
+    for (const papel of ["operador", "leitor", "laboratorio", "fiscal_usina", "apontador", null]) {
+      expect(temContratos(papel, { administra: false, plataforma: false, contratos: true }), String(papel)).toBe(true);
+    }
+  });
+
+  it("as rotas de contrato marcam o item ativo", () => {
+    expect(getActiveNavItem("/contratos")?.label).toBe("Contratos");
+    expect(getActiveNavItem("/contratos/abc")?.href).toBe("/contratos");
   });
 });
 

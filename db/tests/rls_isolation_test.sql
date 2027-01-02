@@ -13300,7 +13300,7 @@ declare
   e_fecha text := 'ok'; e_igual text := 'aceito'; e_nova text := 'ok'; v_na_trilha int; v_user uuid; v_st text;
 begin
   perform set_config('request.jwt.claims', c, true);
-  begin update public.periodo_medicao set status = 'fechado', fechado_em = now(), valor_acumulado = 1 where id = '00000000-0000-0000-0000-000000522f01'; exception when others then e_fecha := sqlstate; end;
+  begin update public.periodo_medicao set status = 'fechado', fechado_em = now() where id = '00000000-0000-0000-0000-000000522f01'; exception when others then e_fecha := sqlstate; end;
   begin update public.periodo_medicao set status = 'aberto', justificativa_reabertura = 'Erro de medição na base do trecho' where id = '00000000-0000-0000-0000-000000522f01'; exception when others then e_igual := sqlstate; end;
   begin update public.periodo_medicao set status = 'aberto', justificativa_reabertura = 'Segunda correção do mesmo mês' where id = '00000000-0000-0000-0000-000000522f01'; exception when others then e_nova := sqlstate; end;
   reset role;
@@ -36372,6 +36372,633 @@ begin
   perform pg_temp.tp_res('C1654_0269_carga_grande_com_coordenada', coalesce(ok, false),
     format('carga=%s · leituras por coordenada=%s · tempo=%s ms (limite 5000)', left(r, 80), n_coord, ms));
 exception when others then perform pg_temp.tp_res('C1654_0269_carga_grande_com_coordenada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- 0270: contratos, serviços, histórico de preço e vínculo pessoa-empresa. Casos C1655 a C1663.
+-- Cenário (fictício, empresas e preços inventados): concessão c950 (cliente A) e a concessão C2 (mesmo cliente). Empresas E1 e E2.
+-- Contratos: c1 (c950, E1), c2 (c950, E2), c3 (C2, E2), cv (c950, E2, vigência curta), cimp (c950, E2, para importar).
+-- Papéis: A administrador do cliente, G gestor de c950, O operador, R leitor, L laboratório, F fiscal, PA pessoa da empresa E1, PB da E2.
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+create function pg_temp.ct_id(p_n int) returns uuid language sql as $$ select ('00000000-0000-0000-0000-00000270' || lpad(p_n::text, 4, '0'))::uuid $$;
+create function pg_temp.ct_u(p_l text) returns text language sql as $$
+  select case p_l when 'A' then '00000000-0000-0000-0000-0000000a0100' when 'G' then '00000000-0000-0000-0000-0000000a0f03'
+                  when 'O' then '00000000-0000-0000-0000-0000000a0f04' when 'R' then '00000000-0000-0000-0000-0000000a0f05'
+                  when 'F' then '00000000-0000-0000-0000-0000000a0f06' when 'L' then '00000000-0000-0000-0000-0000000a0226'
+                  when 'PA' then '00000000-0000-0000-0000-0000000a0270' when 'PB' then '00000000-0000-0000-0000-0000000a0271'
+                  when 'PC' then '00000000-0000-0000-0000-0000000a0272' when 'PD' then '00000000-0000-0000-0000-0000000a0273' end $$;
+-- Roda o comando como o papel (cliente A); devolve o texto do primeiro valor ou 'E:<SQLSTATE>:<mensagem>'.
+create function pg_temp.ct_msg(p_l text, p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', format('{"role":"authenticated","aud":"authenticated","sub":"%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}',
+    pg_temp.ct_u(p_l)), true);
+  set local role authenticated;
+  execute p_sql into v;
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return coalesce(v, 'nulo');
+exception when others then
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return 'E:' || sqlstate || ':' || sqlerrm;
+end $$;
+-- Quatro contagens (contrato, serviço, preço, visão) de uma concessão, separadas por barra.
+create function pg_temp.ct_cont(p_l text, p_proj uuid) returns text language sql as $$
+  select pg_temp.ct_msg(p_l, format($q$select concat_ws('/', (select count(*) from public.contrato where projeto_id = %1$L), (select count(*) from public.contrato_servico where projeto_id = %1$L),
+    (select count(*) from public.contrato_servico_preco where projeto_id = %1$L), (select count(*) from public.contrato_servico_vigente where projeto_id = %1$L))$q$, p_proj)) $$;
+create function pg_temp.ct_contrato(p_l text, p_proj uuid, p_num text) returns text language sql as $$
+  select pg_temp.ct_msg(p_l, format($q$insert into public.contrato (tenant_id, projeto_id, numero, objeto, empreiteira_id, vig_ini, vig_fim)
+    values ('00000000-0000-0000-0000-0000000000a1', %L, %L, 'TESTE objeto', %L, '2027-01-01', '2027-12-31') returning id::text$q$, p_proj, p_num, pg_temp.ct_id(2))) $$;
+create function pg_temp.ct_servico(p_l text, p_cod text, p_adt text) returns text language sql as $$
+  select pg_temp.ct_msg(p_l, format($q$insert into public.contrato_servico (tenant_id, projeto_id, contrato_id, codigo, descricao, unidade, quantidade, aditivo)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', %L, %L, 'TESTE serviço', 'm2', 10, %L) returning id::text$q$, pg_temp.ct_id(10), p_cod, p_adt)) $$;
+create function pg_temp.ct_preco(p_l text, p_serv uuid, p_base date, p_preco numeric) returns text language sql as $$
+  select pg_temp.ct_msg(p_l, format($q$insert into public.contrato_servico_preco (tenant_id, projeto_id, contrato_id, servico_id, data_base, preco)
+    select tenant_id, projeto_id, contrato_id, id, %L, %L from public.contrato_servico where id = %L returning id::text$q$, p_base, p_preco, p_serv)) $$;
+create function pg_temp.ct_linha(p_cod text, p_un text, p_preco numeric, p_adt text default null) returns jsonb language sql as $$
+  select jsonb_build_object('codigo', p_cod, 'descricao', 'TESTE ' || p_cod, 'unidade', p_un, 'quantidade', 5, 'preco', p_preco, 'aditivo', p_adt) $$;
+create function pg_temp.ct_importar(p_l text, p_base date, p_linhas jsonb) returns text language sql as $$
+  select pg_temp.ct_msg(p_l, format('select public.contrato_importar_servicos(%L, %L, %L::jsonb)::text', pg_temp.ct_id(14), p_base, p_linhas::text)) $$;
+
+insert into public.projeto (id, tenant_id, nome, codigo) values (pg_temp.ct_id(1), '00000000-0000-0000-0000-0000000000a1', 'Concessão contratos 2', 'CTR2');
+insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin) values
+  (pg_temp.ct_u('PA')::uuid, '00000000-0000-0000-0000-0000000000a1', 'TESTE pessoa E1', 'ct-pa@pavicycle.test', false),
+  (pg_temp.ct_u('PB')::uuid, '00000000-0000-0000-0000-0000000000a1', 'TESTE pessoa E2', 'ct-pb@pavicycle.test', false),
+  ('00000000-0000-0000-0000-0000000a0272', '00000000-0000-0000-0000-0000000000a1', 'TESTE pessoa livre', 'ct-pc@pavicycle.test', false);
+insert into public.projeto_membership (user_id, projeto_id, role) values
+  (pg_temp.ct_u('O')::uuid, '00000000-0000-0000-0000-00000000c950', 'operador'),
+  (pg_temp.ct_u('F')::uuid, '00000000-0000-0000-0000-00000000c950', 'fiscal_usina');
+insert into public.empreiteira (id, tenant_id, nome) values
+  (pg_temp.ct_id(2), '00000000-0000-0000-0000-0000000000a1', 'TESTE Empreiteira Contrato 1'),
+  (pg_temp.ct_id(3), '00000000-0000-0000-0000-0000000000a1', 'TESTE Empreiteira Contrato 2');
+insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id) values
+  ('00000000-0000-0000-0000-0000000000a1', pg_temp.ct_u('PA')::uuid, pg_temp.ct_id(2)),
+  ('00000000-0000-0000-0000-0000000000a1', pg_temp.ct_u('PB')::uuid, pg_temp.ct_id(3));
+insert into public.contrato (id, tenant_id, projeto_id, numero, objeto, empreiteira_id, vig_ini, vig_fim) values
+  (pg_temp.ct_id(10), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'TESTE-001', 'TESTE objeto 1', pg_temp.ct_id(2), '2020-01-01', '2099-12-31'),
+  (pg_temp.ct_id(11), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'TESTE-002', 'TESTE objeto 2', pg_temp.ct_id(3), '2020-01-01', '2099-12-31'),
+  (pg_temp.ct_id(12), '00000000-0000-0000-0000-0000000000a1', pg_temp.ct_id(1), 'TESTE-003', 'TESTE objeto 3', pg_temp.ct_id(3), '2020-01-01', '2099-12-31'),
+  (pg_temp.ct_id(13), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'TESTE-V', 'TESTE vigência', pg_temp.ct_id(3), '2027-03-01', '2027-03-10'),
+  (pg_temp.ct_id(14), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'TESTE-IMP', 'TESTE importação', pg_temp.ct_id(3), '2020-01-01', '2099-12-31');
+insert into public.contrato_servico (id, tenant_id, projeto_id, contrato_id, codigo, descricao, unidade, quantidade) values
+  (pg_temp.ct_id(20), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', pg_temp.ct_id(10), 'S01', 'TESTE fresagem', 'm2', 100),
+  (pg_temp.ct_id(21), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', pg_temp.ct_id(11), 'S01', 'TESTE fresagem', 'm2', 100),
+  (pg_temp.ct_id(22), '00000000-0000-0000-0000-0000000000a1', pg_temp.ct_id(1), pg_temp.ct_id(12), 'S01', 'TESTE fresagem', 'm2', 100);
+insert into public.contrato_servico_preco (tenant_id, projeto_id, contrato_id, servico_id, data_base, preco) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', pg_temp.ct_id(10), pg_temp.ct_id(20), '2027-01-01', 10.5),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', pg_temp.ct_id(11), pg_temp.ct_id(21), '2027-01-01', 20.25),
+  ('00000000-0000-0000-0000-0000000000a1', pg_temp.ct_id(1), pg_temp.ct_id(12), pg_temp.ct_id(22), '2027-01-01', 30);
+
+-- C1655:o gestor lê contrato, serviço, preço e a visão da concessão dele e zero linhas da outra concessão do mesmo cliente; o administrador lê as duas.
+do $$
+declare g1 text; g2 text; a2 text; ok boolean;
+begin
+  g1 := pg_temp.ct_cont('G', '00000000-0000-0000-0000-00000000c950');
+  g2 := pg_temp.ct_cont('G', pg_temp.ct_id(1));
+  a2 := pg_temp.ct_cont('A', pg_temp.ct_id(1));
+  ok := g1 = '4/2/2/2' and g2 = '0/0/0/0' and a2 = '1/1/1/1';
+  perform pg_temp.tp_res('C1655_0270_gestor_le_so_a_concessao_dele', coalesce(ok, false), format('gestor c950=%s · gestor outra=%s · administrador outra=%s', g1, g2, a2));
+exception when others then perform pg_temp.tp_res('C1655_0270_gestor_le_so_a_concessao_dele', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1656:operador, laboratório, leitor e fiscalização leem zero linhas de contrato, serviço, preço e da visão.
+do $$
+declare r text; n_memb int; ok boolean;
+begin
+  -- Controle positivo: o gestor (G) lê as mesmas linhas, e leitor e laboratório têm vínculo na concessão; sem isso o zero poderia valer por falta de vínculo.
+  select string_agg(l || '=' || pg_temp.ct_cont(l, '00000000-0000-0000-0000-00000000c950'), ' ' order by l) into r from unnest(array['O', 'L', 'R', 'F', 'G']) l;
+  select count(*) into n_memb from public.projeto_membership where projeto_id = '00000000-0000-0000-0000-00000000c950'
+     and user_id in (pg_temp.ct_u('O')::uuid, pg_temp.ct_u('L')::uuid, pg_temp.ct_u('R')::uuid, pg_temp.ct_u('F')::uuid, pg_temp.ct_u('G')::uuid);
+  ok := r = 'F=0/0/0/0 G=4/2/2/2 L=0/0/0/0 O=0/0/0/0 R=0/0/0/0' and n_memb = 5;
+  perform pg_temp.tp_res('C1656_0270_outros_papeis_nao_leem', coalesce(ok, false), r || ' · vínculos=' || n_memb);
+exception when others then perform pg_temp.tp_res('C1656_0270_outros_papeis_nao_leem', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1657:a pessoa da empresa E1 lê o contrato dela com o preço e zero linhas do contrato da E2; não grava em nenhum (42501) e não altera nem apaga nada.
+do $$
+declare pa text; pb text; ic text; i_s text; ip text; upd text; del text; ok boolean;
+begin
+  pa := pg_temp.ct_msg('PA', $q$select concat_ws('/', (select count(*) from public.contrato), (select count(*) from public.contrato_servico),
+    (select count(*) from public.contrato_servico_preco), (select count(*) from public.contrato_servico_vigente where preco = 10.5),
+    (select count(*) from public.contrato where id = '00000000-0000-0000-0000-000002700011'))$q$);
+  pb := pg_temp.ct_msg('PB', $q$select concat_ws('/', (select count(*) from public.contrato), (select count(*) from public.contrato_servico_preco where preco = 10.5))$q$);
+  ic := pg_temp.ct_contrato('PA', '00000000-0000-0000-0000-00000000c950', 'TESTE-PA');
+  i_s := pg_temp.ct_servico('PA', 'PA1', null);
+  ip := pg_temp.ct_preco('PA', pg_temp.ct_id(20), '2027-09-01', 99);
+  upd := pg_temp.ct_msg('PA', $q$with u as (update public.contrato set objeto = 'TESTE alterado' returning 1) select count(*)::text from u$q$);
+  del := pg_temp.ct_msg('PA', $q$with d as (delete from public.contrato_servico returning 1) select count(*)::text from d$q$);
+  ok := pa = '1/1/1/1/0' and pb = '4/0' and ic like 'E:42501:%' and i_s like 'E:42501:%' and ip like 'E:42501:%' and upd = '0' and del = '0';
+  perform pg_temp.tp_res('C1657_0270_empresa_le_o_dela_e_nao_grava', coalesce(ok, false),
+    format('E1=%s · E2=%s · contrato=%s · serviço=%s · preço=%s · update=%s · delete=%s', pa, pb, left(ic, 40), left(i_s, 40), left(ip, 40), upd, del));
+exception when others then perform pg_temp.tp_res('C1657_0270_empresa_le_o_dela_e_nao_grava', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1658:o gestor não grava o vínculo pessoa-empresa (42501); o administrador grava; linha com as duas empresas ou com nenhuma dá 23514; a pessoa lê só as próprias linhas.
+do $$
+declare v text := '00000000-0000-0000-0000-0000000a0272'; g text; a text; duas text; nenhuma text; pa text; adm text; ok boolean;
+begin
+  g := pg_temp.ct_msg('G', format($q$insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, v, pg_temp.ct_id(2)));
+  a := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, v, pg_temp.ct_id(2)));
+  duas := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id, usina_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L, %L) returning id::text$q$, v, pg_temp.ct_id(2), '00000000-0000-0000-0000-000000171fa1'));
+  nenhuma := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id) values ('00000000-0000-0000-0000-0000000000a1', %L) returning id::text$q$, v));
+  pa := pg_temp.ct_msg('PA', 'select count(*)::text from public.usuario_empresa');
+  adm := pg_temp.ct_msg('A', 'select count(*)::text from public.usuario_empresa');
+  ok := g like 'E:42501:%' and pg_temp.pv_ok(a) and duas like 'E:23514:%' and nenhuma like 'E:23514:%' and pa = '1' and adm = '3';
+  perform pg_temp.tp_res('C1658_0270_vinculo_pessoa_empresa', coalesce(ok, false),
+    format('gestor=%s · administrador=%s · duas empresas=%s · nenhuma=%s · pessoa vê=%s · administrador vê=%s', left(g, 40), left(a, 8), left(duas, 40), left(nenhuma, 40), pa, adm));
+exception when others then perform pg_temp.tp_res('C1658_0270_vinculo_pessoa_empresa', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1659:o contrato vale no dia de `vig_fim` até 23:30 da Bahia (já é o dia seguinte em UTC), não vale no dia seguinte nem antes do início, e não vale depois de encerrado.
+do $$
+declare fim text; depois text; antes text; enc_antes text; enc_depois text; agora text; oper text; ok boolean;
+begin
+  fim := pg_temp.ct_msg('A', format($q$select public.contrato_vigente(%L, '2027-03-10 23:30:00-03'::timestamptz)::text$q$, pg_temp.ct_id(13)));
+  depois := pg_temp.ct_msg('A', format($q$select public.contrato_vigente(%L, '2027-03-11 00:00:01-03'::timestamptz)::text$q$, pg_temp.ct_id(13)));
+  antes := pg_temp.ct_msg('A', format($q$select public.contrato_vigente(%L, '2027-02-28 23:59:59-03'::timestamptz)::text$q$, pg_temp.ct_id(13)));
+  update public.contrato set encerrado_em = '2027-03-05 12:00:00-03', encerrado_motivo = 'TESTE encerramento' where id = pg_temp.ct_id(13);
+  enc_antes := pg_temp.ct_msg('A', format($q$select public.contrato_vigente(%L, '2027-03-05 13:00:00-03'::timestamptz)::text$q$, pg_temp.ct_id(13)));
+  enc_depois := pg_temp.ct_msg('A', format($q$select public.contrato_vigente(%L, '2027-03-04 13:00:00-03'::timestamptz)::text$q$, pg_temp.ct_id(13)));
+  agora := pg_temp.ct_msg('A', format($q$select public.contrato_vigente(%L)::text$q$, pg_temp.ct_id(10)));
+  oper := pg_temp.ct_msg('O', format($q$select public.contrato_vigente(%L)::text$q$, pg_temp.ct_id(10)));
+  ok := fim = 'true' and depois = 'false' and antes = 'false' and enc_antes = 'false' and enc_depois = 'true' and agora = 'true' and oper = 'false';
+  perform pg_temp.tp_res('C1659_0270_vigencia_no_fuso_da_bahia', coalesce(ok, false),
+    format('último dia 23:30=%s · dia seguinte=%s · antes do início=%s · depois de encerrado=%s · antes de encerrar=%s · hoje=%s · operador=%s', fim, depois, antes, enc_antes, enc_depois, agora, oper));
+exception when others then perform pg_temp.tp_res('C1659_0270_vigencia_no_fuso_da_bahia', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1660:número de contrato repetido na concessão dá 23505 e o mesmo número em outra concessão entra; código repetido sem aditivo dá 23505 e o mesmo código com aditivo entra.
+do $$
+declare rep text; outra text; cod_rep text; cod_adt text; adt_rep text; ok boolean;
+begin
+  rep := pg_temp.ct_contrato('G', '00000000-0000-0000-0000-00000000c950', 'TESTE-001');
+  outra := pg_temp.ct_contrato('A', pg_temp.ct_id(1), 'TESTE-001');
+  cod_rep := pg_temp.ct_servico('G', 'S01', null);
+  cod_adt := pg_temp.ct_servico('G', 'S01', 'ADT 1');
+  adt_rep := pg_temp.ct_servico('G', 'S01', 'ADT 1');
+  ok := rep like 'E:23505:%' and pg_temp.pv_ok(outra) and cod_rep like 'E:23505:%' and pg_temp.pv_ok(cod_adt) and adt_rep like 'E:23505:%';
+  perform pg_temp.tp_res('C1660_0270_unicidade_de_contrato_e_servico', coalesce(ok, false),
+    format('número repetido=%s · em outra concessão=%s · código repetido=%s · com aditivo=%s · aditivo repetido=%s', left(rep, 40), left(outra, 8), left(cod_rep, 40), left(cod_adt, 8), left(adt_rep, 40)));
+exception when others then perform pg_temp.tp_res('C1660_0270_unicidade_de_contrato_e_servico', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1661:criar e alterar contrato deixa linha em `auditoria` com a concessão; a alteração guarda o valor anterior; o preço inserido também é registrado.
+do $$
+declare novo text; alt text; n_ins int; n_upd int; v_antes text; n_preco int; ok boolean;
+begin
+  novo := pg_temp.ct_contrato('G', '00000000-0000-0000-0000-00000000c950', 'TESTE-AUD');
+  alt := pg_temp.ct_msg('G', format($q$update public.contrato set objeto = 'TESTE objeto novo' where id = %L returning id::text$q$, novo));
+  select count(*) into n_ins from public.auditoria where entidade_tipo = 'contrato' and entidade_id = novo::uuid and acao = 'INSERT' and project_id = '00000000-0000-0000-0000-00000000c950';
+  select count(*), max(antes ->> 'objeto') into n_upd, v_antes from public.auditoria where entidade_tipo = 'contrato' and entidade_id = novo::uuid and acao = 'UPDATE' and project_id = '00000000-0000-0000-0000-00000000c950';
+  select count(*) into n_preco from public.auditoria where entidade_tipo = 'contrato_servico_preco' and project_id = '00000000-0000-0000-0000-00000000c950' and acao = 'INSERT';
+  ok := pg_temp.pv_ok(novo) and alt = novo and n_ins = 1 and n_upd = 1 and v_antes = 'TESTE objeto' and n_preco >= 2;
+  perform pg_temp.tp_res('C1661_0270_auditoria_do_contrato', coalesce(ok, false),
+    format('criação=%s · alteração=%s · valor anterior=%s · preços registrados=%s', n_ins, n_upd, v_antes, n_preco));
+exception when others then perform pg_temp.tp_res('C1661_0270_auditoria_do_contrato', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1662:preço com data-base nova entra e o anterior continua; a visão mostra o da maior data-base; a mesma data-base dá 23505; update e delete de preço dão 42501;
+-- apagar serviço com preço dá 23503.
+do $$
+declare novo text; n_preco int; vig text; igual text; upd text; del text; apaga text; ok boolean;
+begin
+  novo := pg_temp.ct_preco('G', pg_temp.ct_id(20), '2027-06-01', 12.5);
+  select count(*) into n_preco from public.contrato_servico_preco where servico_id = pg_temp.ct_id(20);
+  select concat_ws('/', preco, data_base) into vig from public.contrato_servico_vigente where id = pg_temp.ct_id(20);
+  igual := pg_temp.ct_preco('G', pg_temp.ct_id(20), '2027-06-01', 13);
+  upd := pg_temp.ct_msg('G', format($q$update public.contrato_servico_preco set preco = 1 where servico_id = %L returning id::text$q$, pg_temp.ct_id(20)));
+  del := pg_temp.ct_msg('G', format($q$delete from public.contrato_servico_preco where servico_id = %L returning id::text$q$, pg_temp.ct_id(20)));
+  apaga := pg_temp.ct_msg('G', format($q$delete from public.contrato_servico where id = %L returning id::text$q$, pg_temp.ct_id(20)));
+  ok := pg_temp.pv_ok(novo) and n_preco = 2 and vig = '12.5000/2027-06-01' and igual like 'E:23505:%' and upd like 'E:42501:%' and del like 'E:42501:%' and apaga like 'E:23503:%';
+  perform pg_temp.tp_res('C1662_0270_historico_de_preco', coalesce(ok, false),
+    format('preço novo=%s · preços=%s · vigente=%s · mesma data-base=%s · update=%s · delete=%s · apagar serviço=%s', left(novo, 8), n_preco, vig, left(igual, 40), left(upd, 40), left(del, 40), left(apaga, 40)));
+exception when others then perform pg_temp.tp_res('C1662_0270_historico_de_preco', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1663:a importação cria 2 serviços com preço; reimportar com data-base nova acrescenta 2 preços sem criar serviço; a mesma data-base dá 23505 com a frase e o código;
+-- unidade `kg` ou diferente da cadastrada dá 22023 com o código e nada é gravado; o operador chamando recebe 42501 e nada é gravado.
+do $$
+declare ci uuid := pg_temp.ct_id(14); r1 text; r2 text; r3 text; kg text; un text; oper text; n_serv int; n_preco int; n_serv2 int; n_preco2 int; i3 int; ok boolean;
+begin
+  r1 := pg_temp.ct_importar('G', '2027-01-01', jsonb_build_array(pg_temp.ct_linha('I1', 'm2', 10.5), pg_temp.ct_linha('I2', 't', 20)));
+  r2 := pg_temp.ct_importar('G', '2027-07-01', jsonb_build_array(pg_temp.ct_linha('I1', 'm2', 11), pg_temp.ct_linha('I2', 't', 21)));
+  select count(*) into n_serv from public.contrato_servico where contrato_id = ci;
+  select count(*) into n_preco from public.contrato_servico_preco where contrato_id = ci;
+  r3 := pg_temp.ct_importar('G', '2027-07-01', jsonb_build_array(pg_temp.ct_linha('I1', 'm2', 12)));
+  kg := pg_temp.ct_importar('G', '2027-08-01', jsonb_build_array(pg_temp.ct_linha('I3', 'm', 5), pg_temp.ct_linha('I4', 'kg', 5)));
+  un := pg_temp.ct_importar('G', '2027-08-01', jsonb_build_array(pg_temp.ct_linha('I1', 'm', 5)));
+  oper := pg_temp.ct_importar('O', '2027-09-01', jsonb_build_array(pg_temp.ct_linha('I5', 'm', 5)));
+  select count(*) into n_serv2 from public.contrato_servico where contrato_id = ci;
+  select count(*) into n_preco2 from public.contrato_servico_preco where contrato_id = ci;
+  select count(*) into i3 from public.contrato_servico where contrato_id = ci and codigo in ('I3', 'I4', 'I5');
+  ok := r1::jsonb = '{"criados": 2, "precos": 2}'::jsonb and r2::jsonb = '{"criados": 0, "precos": 2}'::jsonb and n_serv = 2 and n_preco = 4
+    and r3 like 'E:23505:%Já existe preço com esta data-base para o serviço I1.%'
+    and kg like 'E:22023:%I4%' and un like 'E:22023:%I1%' and oper like 'E:42501:%'
+    and n_serv2 = 2 and n_preco2 = 4 and i3 = 0;
+  perform pg_temp.tp_res('C1663_0270_importar_servicos', coalesce(ok, false),
+    format('primeira=%s · data-base nova=%s · serviços/preços=%s/%s · mesma data-base=%s · kg=%s · unidade diferente=%s · operador=%s · depois=%s/%s',
+      r1, r2, n_serv, n_preco, left(r3, 90), left(kg, 90), left(un, 90), left(oper, 60), n_serv2, n_preco2));
+exception when others then perform pg_temp.tp_res('C1663_0270_importar_servicos', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1664:o administrador do cliente A não liga contrato nem pessoa a empreiteira ou usina do cliente B, nem liga pessoa de outro cliente (23503); nada é gravado.
+do $$
+declare eb text := '00000000-0000-0000-0000-0000001719b1'; ub text := '00000000-0000-0000-0000-000000171fb1'; pb text := '00000000-0000-0000-0000-0000000b0200';
+        c1 text; c2 text; u1 text; u2 text; u3 text; n_c int; n_u int; ok boolean;
+begin
+  c1 := pg_temp.ct_msg('A', format($q$insert into public.contrato (tenant_id, projeto_id, numero, vig_ini, vig_fim, empreiteira_id)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'TESTE-XB1', '2027-01-01', '2027-12-31', %L) returning id::text$q$, eb));
+  c2 := pg_temp.ct_msg('A', format($q$insert into public.contrato (tenant_id, projeto_id, numero, vig_ini, vig_fim, usina_id)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'TESTE-XB2', '2027-01-01', '2027-12-31', %L) returning id::text$q$, ub));
+  u1 := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, pg_temp.ct_u('PA'), eb));
+  u2 := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, usina_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, pg_temp.ct_u('PA'), ub));
+  u3 := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id) values (%L, %L, %L) returning id::text$q$, '00000000-0000-0000-0000-0000000000a1', pb, pg_temp.ct_id(2)));
+  select count(*) into n_c from public.contrato where numero like 'TESTE-XB%';
+  select count(*) into n_u from public.usuario_empresa where tenant_id = '00000000-0000-0000-0000-0000000000a1';
+  ok := c1 like 'E:23503:%' and c2 like 'E:23503:%' and u1 like 'E:23503:%' and u2 like 'E:23503:%' and u3 like 'E:23503:%' and n_c = 0 and n_u = 3;
+  perform pg_temp.tp_res('C1664_0270_empresa_e_pessoa_do_mesmo_cliente', coalesce(ok, false),
+    format('contrato/empreiteira B=%s · contrato/usina B=%s · vínculo/empreiteira B=%s · vínculo/usina B=%s · pessoa de B=%s · contratos gravados=%s · vínculos=%s',
+      left(c1, 30), left(c2, 30), left(u1, 30), left(u2, 30), left(u3, 30), n_c, n_u));
+exception when others then perform pg_temp.tp_res('C1664_0270_empresa_e_pessoa_do_mesmo_cliente', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1665:o vínculo pessoa-empresa deixa rastro na auditoria (quem ligou quem); a pessoa liga a uma só empresa: repetir a mesma ou ligar a outra (empreiteira ou usina) dá 23505.
+do $$
+declare pc text := '00000000-0000-0000-0000-0000000a0272'; dup text; outra text; outra_usina text; n_aud int; autor text; ok boolean;
+begin
+  dup := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, pc, pg_temp.ct_id(2)));
+  -- Cada pessoa liga a UMA empresa: uma segunda empresa diferente (empreiteira ou usina) também dá 23505.
+  outra := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, pc, pg_temp.ct_id(3)));
+  outra_usina := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, usina_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, pc, '00000000-0000-0000-0000-000000171fa1'));
+  select count(*), max(user_id::text) into n_aud, autor from public.auditoria
+   where entidade_tipo = 'usuario_empresa' and acao = 'INSERT' and depois ->> 'user_id' = pc and tenant_id = '00000000-0000-0000-0000-0000000000a1';
+  ok := dup like 'E:23505:%' and outra like 'E:23505:%' and outra_usina like 'E:23505:%' and n_aud = 1 and autor = pg_temp.ct_u('A');
+  perform pg_temp.tp_res('C1665_0270_vinculo_auditado_e_unico', coalesce(ok, false),
+    format('repetido=%s · outra empreiteira=%s · outra usina=%s · linhas na auditoria=%s · autor=%s', left(dup, 40), left(outra, 40), left(outra_usina, 40), n_aud, autor));
+exception when others then perform pg_temp.tp_res('C1665_0270_vinculo_auditado_e_unico', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1666:a pessoa ligada a uma usina lê a linha da própria usina (o nome) e o contrato dela, e zero outras usinas.
+do $$
+declare ua uuid := '00000000-0000-0000-0000-000000171fa1'; propria text; outras text; contrato text; n_usinas int; ok boolean;
+begin
+  insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin)
+  values (pg_temp.ct_u('PD')::uuid, '00000000-0000-0000-0000-0000000000a1', 'TESTE pessoa usina', 'ct-pd@pavicycle.test', false);
+  insert into public.usuario_empresa (tenant_id, user_id, usina_id) values ('00000000-0000-0000-0000-0000000000a1', pg_temp.ct_u('PD')::uuid, ua);
+  insert into public.contrato (tenant_id, projeto_id, numero, vig_ini, vig_fim, usina_id)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'TESTE-USI', '2027-01-01', '2027-12-31', ua);
+  select count(*) into n_usinas from public.usina where tenant_id = '00000000-0000-0000-0000-0000000000a1' and id <> ua and excluido_em is null;
+  propria := pg_temp.ct_msg('PD', format('select count(*)::text from public.usina where id = %L', ua));
+  outras := pg_temp.ct_msg('PD', format('select count(*)::text from public.usina where id <> %L', ua));
+  contrato := pg_temp.ct_msg('PD', 'select count(*)::text from public.contrato');
+  ok := propria = '1' and outras = '0' and contrato = '1' and n_usinas > 0;
+  perform pg_temp.tp_res('C1666_0270_pessoa_da_usina_le_a_propria_usina', coalesce(ok, false),
+    format('própria=%s · outras=%s (existem %s) · contratos=%s', propria, outras, n_usinas, contrato));
+exception when others then perform pg_temp.tp_res('C1666_0270_pessoa_da_usina_le_a_propria_usina', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1667:depois que o serviço tem preço, código, unidade e aditivo não mudam (23514); descrição e quantidade seguem editáveis; antes do preço tudo muda; o dono da tabela passa.
+do $$
+declare s uuid := pg_temp.ct_id(23); antes text; cod text; un text; adt text; descr text; qtd text; dono text; ok boolean;
+begin
+  insert into public.contrato_servico (id, tenant_id, projeto_id, contrato_id, codigo, descricao, unidade, quantidade)
+  values (s, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', pg_temp.ct_id(10), 'Z1', 'TESTE Z', 'm2', 10);
+  antes := pg_temp.ct_msg('G', format($q$update public.contrato_servico set codigo = 'Z0', unidade = 'm3' where id = %L returning id::text$q$, s));
+  perform pg_temp.ct_preco('G', s, '2027-01-01', 5);
+  cod := pg_temp.ct_msg('G', format($q$update public.contrato_servico set codigo = 'Z9' where id = %L returning id::text$q$, s));
+  un := pg_temp.ct_msg('G', format($q$update public.contrato_servico set unidade = 't' where id = %L returning id::text$q$, s));
+  adt := pg_temp.ct_msg('G', format($q$update public.contrato_servico set aditivo = 'ADT 9' where id = %L returning id::text$q$, s));
+  descr := pg_temp.ct_msg('G', format($q$update public.contrato_servico set descricao = 'TESTE Z novo' where id = %L returning id::text$q$, s));
+  qtd := pg_temp.ct_msg('G', format($q$update public.contrato_servico set quantidade = 11 where id = %L returning id::text$q$, s));
+  update public.contrato_servico set codigo = 'Z8' where id = s;
+  dono := (select codigo from public.contrato_servico where id = s);
+  ok := pg_temp.pv_ok(antes) and cod like 'E:23514:%' and un like 'E:23514:%' and adt like 'E:23514:%' and pg_temp.pv_ok(descr) and pg_temp.pv_ok(qtd) and dono = 'Z8';
+  perform pg_temp.tp_res('C1667_0270_servico_com_preco_nao_muda_codigo_unidade_aditivo', coalesce(ok, false),
+    format('antes do preço=%s · código=%s · unidade=%s · aditivo=%s · descrição=%s · quantidade=%s · dono=%s', left(antes, 8), left(cod, 30), left(un, 30), left(adt, 30), left(descr, 8), left(qtd, 8), dono));
+exception when others then perform pg_temp.tp_res('C1667_0270_servico_com_preco_nao_muda_codigo_unidade_aditivo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1668:a importação recusa (22023, com o código) preço com mais de 4 casas e quantidade com mais de 3, sem arredondar; 4 e 3 casas entram.
+do $$
+declare ci uuid := pg_temp.ct_id(14); p5 text; q4 text; pmin text; bom text; n_ruim int; ok boolean;
+begin
+  p5 := pg_temp.ct_importar('G', '2028-01-01', jsonb_build_array(pg_temp.ct_linha('R1', 'm', 1.00005)));
+  q4 := pg_temp.ct_importar('G', '2028-01-01', jsonb_build_array(jsonb_set(pg_temp.ct_linha('R2', 'm', 1), '{quantidade}', '1.0005'::jsonb)));
+  pmin := pg_temp.ct_importar('G', '2028-01-01', jsonb_build_array(pg_temp.ct_linha('R3', 'm', 0.00001)));
+  select count(*) into n_ruim from public.contrato_servico where contrato_id = ci and codigo in ('R1', 'R2', 'R3');
+  bom := pg_temp.ct_importar('G', '2028-01-01', jsonb_build_array(jsonb_set(pg_temp.ct_linha('R4', 'm', 10.1234), '{quantidade}', '5.123'::jsonb)));
+  ok := p5 like 'E:22023:%R1%' and q4 like 'E:22023:%R2%' and pmin like 'E:22023:%R3%' and n_ruim = 0 and bom::jsonb = '{"criados": 1, "precos": 1}'::jsonb;
+  perform pg_temp.tp_res('C1668_0270_importar_recusa_casas_demais', coalesce(ok, false),
+    format('preço 5 casas=%s · quantidade 4 casas=%s · preço 0,00001=%s · gravados=%s · 4 e 3 casas=%s', left(p5, 60), left(q4, 60), left(pmin, 60), n_ruim, left(bom, 40)));
+exception when others then perform pg_temp.tp_res('C1668_0270_importar_recusa_casas_demais', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- C1669–C1679 (0271; DECISÃO-542) — valor em reais da produção (`producao_etapa.valor_unitario`) e da medição
+-- (`periodo_medicao.valor_acumulado`) só para administrador do cliente e gestor da obra.
+-- Arranjo como dono do banco (obra A1 a100 do gestor a0401; obra A2 170a2 de outra concessão; obra B1 b200 de outro cliente):
+--   períodos: 1 aberto (produção 11 e 17) · 2 fechado com 999,99 (produção 14) · 3 fechado da A2 com 555,55 (produção 15)
+--             4 aberto para fechar pelo sync (produção 12 e 13 = 25 + 12 = 37) · 5 aberto para fechar pelo status (18, 19 e a apagada 20 = 12,50 + 0,33)
+--             8 aberto com a produção 22 (2 x 3,50; a quantidade muda antes de fechar) · 9 aberto sem produção · 10 em fechamento com valor velho 5
+--             6 fechado do cliente B com 777,77 (produção 16) · 7 aberto da A2 com a produção 21 (valor 8) e sem valor acumulado.
+-- Atores: operador a0300 · gestor a0401 (obra A1) · gestor a0504 (outra concessão) · administrador a0100.
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+create function pg_temp.vp_id(p_n int) returns uuid language sql as $$ select ('00000000-0000-0000-0000-00000271' || lpad(p_n::text, 4, '0'))::uuid $$;
+-- Roda o comando como a pessoa (cliente A); devolve o texto do primeiro valor ou 'E:<SQLSTATE>:<mensagem>'.
+create function pg_temp.vp_msg(p_user uuid, p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', format('{"role":"authenticated","aud":"authenticated","sub":"%s","app_metadata":{"tenant_id":"00000000-0000-0000-0000-0000000000a1"}}', p_user), true);
+  set local role authenticated;
+  execute p_sql into v;
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return coalesce(v, 'nulo');
+exception when others then
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return 'E:' || sqlstate || ':' || sqlerrm;
+end $$;
+
+insert into public.empreiteira (id, tenant_id, nome) values
+  (pg_temp.vp_id(31), '00000000-0000-0000-0000-0000000000a1', 'TESTE empreiteira valor A'),
+  (pg_temp.vp_id(32), '00000000-0000-0000-0000-0000000000b2', 'TESTE empreiteira valor B');
+insert into public.trecho (id, tenant_id, obra_id, rodovia, km_inicial, km_final, sentido, pista, faixa, latitude, longitude, geom) values
+  (pg_temp.vp_id(41), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', 'BR-271', 271.000, 271.500, 'crescente', 'principal', 'faixa_1', -12.9, -38.5, st_setsrid(st_makepoint(-38.5, -12.9), 4326)),
+  (pg_temp.vp_id(42), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000170a2', 'BR-271', 272.000, 272.500, 'crescente', 'principal', 'faixa_1', -12.9, -38.5, st_setsrid(st_makepoint(-38.5, -12.9), 4326)),
+  (pg_temp.vp_id(43), '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000b200', 'BR-271', 273.000, 273.500, 'crescente', 'principal', 'faixa_1', -22.9, -43.2, st_setsrid(st_makepoint(-43.2, -22.9), 4326));
+insert into public.periodo_medicao (id, tenant_id, obra_id, empreiteira_id, numero, mes_referencia, status, fechado_em, valor_acumulado) values
+  (pg_temp.vp_id(1), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(31), 2711, '2031-01-01', 'aberto', null, null),
+  (pg_temp.vp_id(2), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(31), 2712, '2031-02-01', 'fechado', now(), 999.99),
+  (pg_temp.vp_id(3), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000170a2', pg_temp.vp_id(31), 2713, '2031-03-01', 'fechado', now(), 555.55),
+  (pg_temp.vp_id(4), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(31), 2714, '2031-04-01', 'aberto', null, null),
+  (pg_temp.vp_id(5), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(31), 2715, '2031-05-01', 'aberto', null, null),
+  (pg_temp.vp_id(6), '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000b200', pg_temp.vp_id(32), 2716, '2031-06-01', 'fechado', now(), 777.77),
+  (pg_temp.vp_id(7), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000170a2', pg_temp.vp_id(31), 2717, '2031-07-01', 'aberto', null, null),
+  (pg_temp.vp_id(8), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(31), 2718, '2031-08-01', 'aberto', null, null),
+  (pg_temp.vp_id(9), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(31), 2719, '2031-09-01', 'aberto', null, null),
+  (pg_temp.vp_id(10), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(31), 2720, '2031-10-01', 'em_fechamento', null, 5);
+insert into public.producao_etapa (id, tenant_id, obra_id, periodo_medicao_id, trecho_id, empreiteira_id, etapa_servico, quantidade, unidade, valor_unitario, excluido_em) values
+  (pg_temp.vp_id(11), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(1), pg_temp.vp_id(41), pg_temp.vp_id(31), 'base_pavimentacao', 5, 'm3', 20, null),
+  (pg_temp.vp_id(12), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(4), pg_temp.vp_id(41), pg_temp.vp_id(31), 'base_pavimentacao', 10, 'm3', 2.5, null),
+  (pg_temp.vp_id(13), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(4), pg_temp.vp_id(41), pg_temp.vp_id(31), 'capa_asfaltica', 3, 'm3', 4, null),
+  (pg_temp.vp_id(14), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(2), pg_temp.vp_id(41), pg_temp.vp_id(31), 'base_pavimentacao', 1, 'm3', 9, null),
+  (pg_temp.vp_id(15), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000170a2', pg_temp.vp_id(3), pg_temp.vp_id(42), pg_temp.vp_id(31), 'base_pavimentacao', 1, 'm3', 8, null),
+  (pg_temp.vp_id(16), '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000b200', pg_temp.vp_id(6), pg_temp.vp_id(43), pg_temp.vp_id(32), 'base_pavimentacao', 1, 'm3', 7, null),
+  (pg_temp.vp_id(17), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(1), pg_temp.vp_id(41), pg_temp.vp_id(31), 'sub_base_pavimentacao', 5, 'm3', 20, null),
+  (pg_temp.vp_id(18), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(5), pg_temp.vp_id(41), pg_temp.vp_id(31), 'base_pavimentacao', 2, 'm3', 6.25, null),
+  (pg_temp.vp_id(19), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(5), pg_temp.vp_id(41), pg_temp.vp_id(31), 'capa_asfaltica', 1, 'm3', 0.33, null),
+  (pg_temp.vp_id(20), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(5), pg_temp.vp_id(41), pg_temp.vp_id(31), 'corpo_aterro', 1, 'm3', 1000, now()),
+  (pg_temp.vp_id(21), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000170a2', pg_temp.vp_id(7), pg_temp.vp_id(42), pg_temp.vp_id(31), 'base_pavimentacao', 1, 'm3', 8, null),
+  (pg_temp.vp_id(22), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(8), pg_temp.vp_id(41), pg_temp.vp_id(31), 'base_pavimentacao', 2, 'm3', 3.5, null);
+
+-- C1669:o operador lê a quantidade da produção e o status do período, mas as visões de valor não lhe devolvem linha; o gestor lê o valor pelas visões.
+-- (O 42501 de `valor_unitario`/`valor_acumulado` lidos pela tabela vem com a 0272, em outra entrega.)
+do $$
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; pe uuid := pg_temp.vp_id(11); pm uuid := pg_temp.vp_id(2);
+        q text; st text; ov text; op text; gv text; gp text; ok boolean;
+begin
+  q := pg_temp.vp_msg(o, format('select (quantidade = 5)::text from public.producao_etapa where id = %L', pe));
+  st := pg_temp.vp_msg(o, format('select status from public.periodo_medicao where id = %L', pm));
+  ov := pg_temp.vp_msg(o, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pe));
+  op := pg_temp.vp_msg(o, format('select valor_acumulado::text from public.vw_periodo_valor where id = %L', pm));
+  gv := pg_temp.vp_msg('00000000-0000-0000-0000-0000000a0401', format('select (valor_unitario = 20)::text from public.vw_producao_valor where id = %L', pe));
+  gp := pg_temp.vp_msg('00000000-0000-0000-0000-0000000a0401', format('select (valor_acumulado = 999.99)::text from public.vw_periodo_valor where id = %L', pm));
+  ok := q = 'true' and st = 'fechado' and ov = 'nulo' and op = 'nulo' and gv = 'true' and gp = 'true';
+  perform pg_temp.tp_res('C1669_0271_operador_sem_valor_nas_visoes', coalesce(ok, false),
+    format('quantidade=%s · status=%s · visões do operador=%s/%s · visões do gestor=%s/%s', q, st, left(ov, 12), left(op, 12), left(gv, 12), left(gp, 12)));
+exception when others then perform pg_temp.tp_res('C1669_0271_operador_sem_valor_nas_visoes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1670:o operador lê zero linhas das duas visões de valor.
+do $$
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; n1 text; n2 text; um text; ok boolean;
+begin
+  n1 := pg_temp.vp_msg(o, 'select count(*)::text from public.vw_producao_valor');
+  n2 := pg_temp.vp_msg(o, 'select count(*)::text from public.vw_periodo_valor');
+  um := pg_temp.vp_msg(o, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pg_temp.vp_id(11)));
+  ok := n1 = '0' and n2 = '0' and um = 'nulo';
+  perform pg_temp.tp_res('C1670_0271_operador_le_zero_linhas_nas_visoes', coalesce(ok, false), format('produção=%s · período=%s · linha conhecida=%s', n1, n2, um));
+exception when others then perform pg_temp.tp_res('C1670_0271_operador_le_zero_linhas_nas_visoes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1671:o gestor da obra A1 lê o valor das linhas da obra dele (e da linha apagada, não); zero das obras de outra concessão e de outro cliente; o gestor de outra concessão lê zero da A1.
+do $$
+declare g constant uuid := '00000000-0000-0000-0000-0000000a0401'; g2 constant uuid := '00000000-0000-0000-0000-0000000a0504';
+        p1 text; p_apagada text; p_a2 text; p_b text; m2 text; m3 text; m6 text; fora text; outro1 text; outro2 text; ok boolean;
+begin
+  p1 := pg_temp.vp_msg(g, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pg_temp.vp_id(11)));
+  p_apagada := pg_temp.vp_msg(g, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pg_temp.vp_id(20)));
+  p_a2 := pg_temp.vp_msg(g, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pg_temp.vp_id(15)));
+  p_b := pg_temp.vp_msg(g, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pg_temp.vp_id(16)));
+  m2 := pg_temp.vp_msg(g, format('select valor_acumulado::text from public.vw_periodo_valor where id = %L', pg_temp.vp_id(2)));
+  m3 := pg_temp.vp_msg(g, format('select valor_acumulado::text from public.vw_periodo_valor where id = %L', pg_temp.vp_id(3)));
+  m6 := pg_temp.vp_msg(g, format('select valor_acumulado::text from public.vw_periodo_valor where id = %L', pg_temp.vp_id(6)));
+  fora := pg_temp.vp_msg(g, $q$select ((select count(*) from public.vw_producao_valor where obra_id in ('00000000-0000-0000-0000-0000000170a2', '00000000-0000-0000-0000-00000000b200'))
+                                      + (select count(*) from public.vw_periodo_valor where obra_id in ('00000000-0000-0000-0000-0000000170a2', '00000000-0000-0000-0000-00000000b200')))::text$q$);
+  outro1 := pg_temp.vp_msg(g2, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pg_temp.vp_id(11)));
+  outro2 := pg_temp.vp_msg(g2, format('select valor_acumulado::text from public.vw_periodo_valor where id = %L', pg_temp.vp_id(2)));
+  ok := p1 = '20.00' and p_apagada = 'nulo' and p_a2 = 'nulo' and p_b = 'nulo' and m2 = '999.99' and m3 = 'nulo' and m6 = 'nulo' and fora = '0'
+    and outro1 = 'nulo' and outro2 = 'nulo';
+  perform pg_temp.tp_res('C1671_0271_gestor_le_so_o_valor_da_propria_obra', coalesce(ok, false),
+    format('produção A1=%s · apagada=%s · A2=%s · B=%s · período A1=%s · A2=%s · B=%s · linhas de A2 e B=%s · gestor de outra concessão: produção=%s período=%s',
+      p1, p_apagada, p_a2, p_b, m2, m3, m6, fora, outro1, outro2));
+exception when others then perform pg_temp.tp_res('C1671_0271_gestor_le_so_o_valor_da_propria_obra', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1672:o administrador do cliente A lê o valor das obras do cliente (A1 e A2), e zero do cliente B.
+do $$
+declare a constant uuid := '00000000-0000-0000-0000-0000000a0100'; p1 text; p_a2 text; p_b text; m2 text; m3 text; m6 text; fora text; ok boolean;
+begin
+  p1 := pg_temp.vp_msg(a, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pg_temp.vp_id(11)));
+  p_a2 := pg_temp.vp_msg(a, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pg_temp.vp_id(15)));
+  p_b := pg_temp.vp_msg(a, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pg_temp.vp_id(16)));
+  m2 := pg_temp.vp_msg(a, format('select valor_acumulado::text from public.vw_periodo_valor where id = %L', pg_temp.vp_id(2)));
+  m3 := pg_temp.vp_msg(a, format('select valor_acumulado::text from public.vw_periodo_valor where id = %L', pg_temp.vp_id(3)));
+  m6 := pg_temp.vp_msg(a, format('select valor_acumulado::text from public.vw_periodo_valor where id = %L', pg_temp.vp_id(6)));
+  fora := pg_temp.vp_msg(a, $q$select ((select count(*) from public.vw_producao_valor where obra_id = '00000000-0000-0000-0000-00000000b200')
+                                      + (select count(*) from public.vw_periodo_valor where obra_id = '00000000-0000-0000-0000-00000000b200'))::text$q$);
+  ok := p1 = '20.00' and p_a2 = '8.00' and p_b = 'nulo' and m2 = '999.99' and m3 = '555.55' and m6 = 'nulo' and fora = '0';
+  perform pg_temp.tp_res('C1672_0271_administrador_le_o_valor_do_proprio_cliente', coalesce(ok, false),
+    format('produção A1=%s · A2=%s · B=%s · período A1=%s · A2=%s · B=%s · linhas de B=%s', p1, p_a2, p_b, m2, m3, m6, fora));
+exception when others then perform pg_temp.tp_res('C1672_0271_administrador_le_o_valor_do_proprio_cliente', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1673:o operador insere produção com quantidade e sem valor (passa; o valor fica nulo) e a linha nova não aparece na visão de valor para ele.
+-- (O bloqueio de `insert`/`update` da coluna pela tabela vem com a 0272, em outra entrega.)
+do $$
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300';
+        sem text; novo uuid; na_visao text; n int; v_valor numeric; ok boolean;
+begin
+  sem := pg_temp.vp_msg(o, format($q$insert into public.producao_etapa (tenant_id, obra_id, periodo_medicao_id, trecho_id, empreiteira_id, etapa_servico, quantidade, unidade)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', %L, %L, %L, 'corpo_aterro', 4, 'm3') returning id::text$q$,
+    pg_temp.vp_id(1), pg_temp.vp_id(41), pg_temp.vp_id(31)));
+  na_visao := pg_temp.vp_msg(o, format('select id::text from public.vw_producao_valor where periodo_id = %L', pg_temp.vp_id(1)));
+  select count(*), max(valor_unitario) into n, v_valor from public.producao_etapa where periodo_medicao_id = pg_temp.vp_id(1) and etapa_servico in ('corpo_aterro', 'capa_asfaltica');
+  ok := pg_temp.pv_ok(sem) and na_visao = 'nulo' and n = 1 and v_valor is null;
+  perform pg_temp.tp_res('C1673_0271_operador_insere_sem_valor', coalesce(ok, false),
+    format('operador sem valor=%s · visão de valor para o operador=%s · linhas novas=%s valor=%s', left(sem, 8), left(na_visao, 30), n, v_valor));
+exception when others then perform pg_temp.tp_res('C1673_0271_operador_insere_sem_valor', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1674:`producao_definir_valor`: o gestor da obra e o administrador gravam; o operador, o gestor de outra concessão, a obra do outro cliente e o id que não existe dão 42501;
+-- período fechado e valor negativo dão 23514 e valor com 3 casas dá 22023, sem mudar nada; nulo limpa.
+do $$
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; g constant uuid := '00000000-0000-0000-0000-0000000a0401';
+        g2 constant uuid := '00000000-0000-0000-0000-0000000a0504'; a constant uuid := '00000000-0000-0000-0000-0000000a0100';
+        pe uuid := pg_temp.vp_id(11); r_o text; r_g2 text; r_g text; v_g numeric; r_fechado text; v_fechado numeric; r_neg text; v_neg numeric; r_nada text;
+        r_limpa text; v_limpa numeric; r_a text; v_a numeric; r_b text; r_volta text; r_casas text; v_casas numeric; ok boolean;
+begin
+  r_o := pg_temp.vp_msg(o, format('select ''ok'' from (select public.producao_definir_valor(%L, 99)) x', pe));
+  r_g2 := pg_temp.vp_msg(g2, format('select ''ok'' from (select public.producao_definir_valor(%L, 99)) x', pe));
+  r_g := pg_temp.vp_msg(g, format('select ''ok'' from (select public.producao_definir_valor(%L, 33.5)) x', pe));
+  select valor_unitario into v_g from public.producao_etapa where id = pe;
+  r_fechado := pg_temp.vp_msg(g, format('select ''ok'' from (select public.producao_definir_valor(%L, 50)) x', pg_temp.vp_id(14)));
+  select valor_unitario into v_fechado from public.producao_etapa where id = pg_temp.vp_id(14);
+  r_neg := pg_temp.vp_msg(g, format('select ''ok'' from (select public.producao_definir_valor(%L, -1)) x', pe));
+  select valor_unitario into v_neg from public.producao_etapa where id = pe;
+  r_casas := pg_temp.vp_msg(g, format('select ''ok'' from (select public.producao_definir_valor(%L, 10.125)) x', pe));
+  select valor_unitario into v_casas from public.producao_etapa where id = pe;
+  r_nada := pg_temp.vp_msg(g, format('select ''ok'' from (select public.producao_definir_valor(%L, 1)) x', pg_temp.vp_id(99)));
+  r_limpa := pg_temp.vp_msg(g, format('select ''ok'' from (select public.producao_definir_valor(%L, null)) x', pe));
+  select valor_unitario into v_limpa from public.producao_etapa where id = pe;
+  r_a := pg_temp.vp_msg(a, format('select ''ok'' from (select public.producao_definir_valor(%L, 8.5)) x', pg_temp.vp_id(21)));
+  select valor_unitario into v_a from public.producao_etapa where id = pg_temp.vp_id(21);
+  r_b := pg_temp.vp_msg(a, format('select ''ok'' from (select public.producao_definir_valor(%L, 8.5)) x', pg_temp.vp_id(16)));
+  r_volta := pg_temp.vp_msg(g, format('select ''ok'' from (select public.producao_definir_valor(%L, 20)) x', pe));
+  ok := r_o like 'E:42501:%' and r_g2 like 'E:42501:%' and r_g = 'ok' and v_g = 33.5
+    and r_fechado like 'E:23514:%' and v_fechado = 9 and r_neg like 'E:23514:%' and v_neg = 33.5 and r_casas like 'E:22023:%' and v_casas = 33.5 and r_nada like 'E:42501:%'
+    and r_limpa = 'ok' and v_limpa is null and r_a = 'ok' and v_a = 8.5 and r_b like 'E:42501:%' and r_volta = 'ok';
+  perform pg_temp.tp_res('C1674_0271_producao_definir_valor', coalesce(ok, false),
+    format('operador=%s · gestor de outra concessão=%s · gestor=%s valor=%s · período fechado=%s valor=%s · negativo=%s valor=%s · 3 casas=%s valor=%s · id inexistente=%s · nulo=%s valor=%s · administrador=%s valor=%s · obra do outro cliente=%s · volta=%s',
+      left(r_o, 30), left(r_g2, 30), r_g, v_g, left(r_fechado, 30), v_fechado, left(r_neg, 30), v_neg, left(r_casas, 30), v_casas, left(r_nada, 30), r_limpa, v_limpa, r_a, v_a, left(r_b, 30), r_volta));
+exception when others then perform pg_temp.tp_res('C1674_0271_producao_definir_valor', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1675:fechar o período pelo caminho de sincronização: o operador não fecha (not_found, nada muda); o gestor fecha, o valor acumulado gravado é 37 (25 + 12, conferido como dono do banco)
+-- e o JSON traz o valor; a repetição da mesma operação (replay) devolve o mesmo valor; quem não pode ver o valor nunca o recebe no JSON.
+do $$
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; g constant uuid := '00000000-0000-0000-0000-0000000a0401'; pm uuid := pg_temp.vp_id(4); op uuid := pg_temp.vp_id(90);
+        r_o text; st_o text; v_o numeric; r_g text; r_replay text; st text; v numeric; em timestamptz; n_upd int; ok boolean;
+begin
+  r_o := pg_temp.vp_msg(o, format($q$select public.fn_sync_status_update('periodo', %L, 'fechado', null, %L, null, null)::text$q$, pm, pg_temp.vp_id(91)));
+  select status, valor_acumulado into st_o, v_o from public.periodo_medicao where id = pm;
+  r_g := pg_temp.vp_msg(g, format($q$select public.fn_sync_status_update('periodo', %L, 'fechado', null, %L, null, null)::text$q$, pm, op));
+  r_replay := pg_temp.vp_msg(g, format($q$select public.fn_sync_status_update('periodo', %L, 'fechado', null, %L, null, null)::text$q$, pm, op));
+  select status, valor_acumulado, fechado_em into st, v, em from public.periodo_medicao where id = pm;
+  -- o fechamento deixa UMA linha UPDATE na trilha (o valor e o status vão no mesmo comando)
+  select count(*) into n_upd from public.auditoria where entidade_tipo = 'periodo_medicao' and entidade_id = pm and acao = 'UPDATE';
+  ok := n_upd = 1 and r_o like '%not_found%' and r_o not like '%valor_acumulado%' and st_o = 'aberto' and v_o is null
+    and (r_g::jsonb ->> 'applied') = 'true' and (r_g::jsonb ->> 'valor_acumulado')::numeric = 37 and (r_g::jsonb ->> 'current_status') = 'fechado'
+    and (r_replay::jsonb ->> 'replay') = 'true' and (r_replay::jsonb ->> 'valor_acumulado')::numeric = 37
+    and st = 'fechado' and v = 37 and em is not null;
+  perform pg_temp.tp_res('C1675_0271_fechar_periodo_pelo_sync_grava_o_valor', coalesce(ok, false),
+    format('operador=%s · antes=%s/%s · gestor=%s · replay=%s · depois=%s valor=%s fechado_em=%s · linhas UPDATE na trilha=%s', left(r_o, 60), st_o, v_o, left(r_g, 120), left(r_replay, 120), st, v, em is not null, n_upd));
+exception when others then perform pg_temp.tp_res('C1675_0271_fechar_periodo_pelo_sync_grava_o_valor', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1676:a trilha continua: o operador muda a quantidade e o gestor muda o valor da produção 11; cada um deixa linha UPDATE na auditoria com o autor, e o valor entra no snapshot.
+do $$
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; g constant uuid := '00000000-0000-0000-0000-0000000a0401'; pe uuid := pg_temp.vp_id(11);
+        r_o text; r_g text; n_o int; n_g int; ok boolean;
+begin
+  r_o := pg_temp.vp_msg(o, format('update public.producao_etapa set quantidade = 6 where id = %L returning id::text', pe));
+  r_g := pg_temp.vp_msg(g, format('select ''ok'' from (select public.producao_definir_valor(%L, 21.75)) x', pe));
+  select count(*) into n_o from public.auditoria where entidade_tipo = 'producao_etapa' and entidade_id = pe and acao = 'UPDATE'
+     and user_id = o and (depois ->> 'quantidade')::numeric = 6;
+  select count(*) into n_g from public.auditoria where entidade_tipo = 'producao_etapa' and entidade_id = pe and acao = 'UPDATE'
+     and user_id = g and (depois ->> 'valor_unitario')::numeric = 21.75 and (antes ->> 'valor_unitario')::numeric = 20;
+  ok := pg_temp.pv_ok(r_o) and r_g = 'ok' and n_o = 1 and n_g = 1;
+  perform pg_temp.tp_res('C1676_0271_alteracao_de_producao_deixa_trilha', coalesce(ok, false),
+    format('operador=%s · gestor=%s · linhas do operador=%s · linhas do gestor (antes 20, depois 21,75)=%s', left(r_o, 8), r_g, n_o, n_g));
+exception when others then perform pg_temp.tp_res('C1676_0271_alteracao_de_producao_deixa_trilha', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1677:`restaurar_versao` de produção com valor continua funcionando: o gestor restaura a 1ª versão (valor 30, quantidade 6) e o operador recebe 42501.
+do $$
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; g constant uuid := '00000000-0000-0000-0000-0000000a0401'; pe uuid := pg_temp.vp_id(17);
+        v_aud uuid; r_o text; r_g text; v numeric; q numeric; ok boolean;
+begin
+  update public.producao_etapa set valor_unitario = 30, quantidade = 6 where id = pe;
+  update public.producao_etapa set valor_unitario = 40, quantidade = 7 where id = pe;
+  select id into v_aud from public.auditoria where entidade_tipo = 'producao_etapa' and entidade_id = pe and acao = 'UPDATE' and (depois ->> 'valor_unitario')::numeric = 30;
+  r_o := pg_temp.vp_msg(o, format($q$select 'ok' from (select public.restaurar_versao('producao_etapa', %L, %L)) x$q$, pe, v_aud));
+  r_g := pg_temp.vp_msg(g, format($q$select 'ok' from (select public.restaurar_versao('producao_etapa', %L, %L)) x$q$, pe, v_aud));
+  select valor_unitario, quantidade into v, q from public.producao_etapa where id = pe;
+  ok := v_aud is not null and r_o like 'E:42501:%' and r_g = 'ok' and v = 30 and q = 6;
+  perform pg_temp.tp_res('C1677_0271_restaurar_versao_com_valor', coalesce(ok, false),
+    format('operador=%s · gestor=%s · depois: valor=%s quantidade=%s (esperado 30 e 6)', left(r_o, 40), r_g, v, q));
+exception when others then perform pg_temp.tp_res('C1677_0271_restaurar_versao_com_valor', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1678:`pode_ver_valor_obra`: verdadeiro para o administrador do cliente e o gestor da obra; falso para o operador, o gestor de outra concessão, a obra do outro cliente, nulo e id inexistente; o `anon` não executa.
+do $$
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; g constant uuid := '00000000-0000-0000-0000-0000000a0401';
+        g2 constant uuid := '00000000-0000-0000-0000-0000000a0504'; a constant uuid := '00000000-0000-0000-0000-0000000a0100';
+        a1 text := '00000000-0000-0000-0000-00000000a100'; a2 text := '00000000-0000-0000-0000-0000000170a2'; b1 text := '00000000-0000-0000-0000-00000000b200';
+        r text[]; anon_exec boolean; ok boolean;
+begin
+  r := array[
+    pg_temp.vp_msg(a, format('select public.pode_ver_valor_obra(%L)::text', a1)), pg_temp.vp_msg(a, format('select public.pode_ver_valor_obra(%L)::text', a2)),
+    pg_temp.vp_msg(a, format('select public.pode_ver_valor_obra(%L)::text', b1)),
+    pg_temp.vp_msg(g, format('select public.pode_ver_valor_obra(%L)::text', a1)), pg_temp.vp_msg(g, format('select public.pode_ver_valor_obra(%L)::text', a2)),
+    pg_temp.vp_msg(g2, format('select public.pode_ver_valor_obra(%L)::text', a1)),
+    pg_temp.vp_msg(o, format('select public.pode_ver_valor_obra(%L)::text', a1)),
+    pg_temp.vp_msg(a, 'select public.pode_ver_valor_obra(null)::text'), pg_temp.vp_msg(a, format('select public.pode_ver_valor_obra(%L)::text', pg_temp.vp_id(99)))];
+  anon_exec := has_function_privilege('anon', 'public.pode_ver_valor_obra(uuid)', 'execute');
+  ok := r = array['true', 'true', 'false', 'true', 'false', 'false', 'false', 'false', 'false'] and not anon_exec;
+  perform pg_temp.tp_res('C1678_0271_pode_ver_valor_obra', coalesce(ok, false),
+    format('admin A1/A2/B1=%s,%s,%s · gestor A1/A2=%s,%s · gestor de outra concessão A1=%s · operador A1=%s · nulo=%s · inexistente=%s · anon executa=%s',
+      r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], anon_exec));
+exception when others then perform pg_temp.tp_res('C1678_0271_pode_ver_valor_obra', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1679:fechar o período por um `update` simples de status: o banco calcula o valor (gatilho `trg_pm_valor_ao_fechar`), em uma linha de trilha.
+-- Operador e gestor de outra concessão não fecham (0 linhas, nada muda); o gestor fecha o período 5 e fica 12,83 (12,50 + 0,33; a linha apagada não conta);
+-- a quantidade muda antes de fechar e a soma é a nova (período 8: 4 x 3,50 = 14); o administrador fecha a A2 (8,50) e o período sem produção (0); o período do outro cliente não fecha;
+-- o período já fechado dá 23514 sem mudar o valor; reabrir limpa o valor; `em_fechamento -> aberto` também limpa o valor velho.
+do $$
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; g constant uuid := '00000000-0000-0000-0000-0000000a0401';
+        g2 constant uuid := '00000000-0000-0000-0000-0000000a0504'; a constant uuid := '00000000-0000-0000-0000-0000000a0100'; pm uuid := pg_temp.vp_id(5);
+        fecha constant text := $q$update public.periodo_medicao set status = 'fechado', fechado_em = now() where id = %L returning id::text$q$;
+        r_o text; st_o text; r_g2 text; antes numeric; r_g text; v numeric; st text; n_upd int; n_fechado int; r_a text; v_a numeric; r_b text; v_b numeric;
+        r_0 text; v_0 numeric; r_f text; v_f numeric; r_q text; r_q8 text; v_q numeric; r_re text; v_re numeric; em_re timestamptz; r_ef text; v_ef numeric; st_ef text; ok boolean;
+begin
+  r_o := pg_temp.vp_msg(o, format(fecha, pg_temp.vp_id(1)));
+  select status into st_o from public.periodo_medicao where id = pg_temp.vp_id(1);
+  r_g2 := pg_temp.vp_msg(g2, format(fecha, pm));
+  select valor_acumulado into antes from public.periodo_medicao where id = pm;
+  r_g := pg_temp.vp_msg(g, format(fecha, pm));
+  select valor_acumulado, status into v, st from public.periodo_medicao where id = pm;
+  select count(*), count(*) filter (where depois ->> 'status' = 'fechado') into n_upd, n_fechado
+    from public.auditoria where entidade_tipo = 'periodo_medicao' and entidade_id = pm and acao = 'UPDATE';
+  r_a := pg_temp.vp_msg(a, format(fecha, pg_temp.vp_id(7)));
+  select valor_acumulado into v_a from public.periodo_medicao where id = pg_temp.vp_id(7);
+  r_0 := pg_temp.vp_msg(a, format(fecha, pg_temp.vp_id(9)));
+  select valor_acumulado into v_0 from public.periodo_medicao where id = pg_temp.vp_id(9);
+  r_b := pg_temp.vp_msg(a, format(fecha, pg_temp.vp_id(6)));
+  select valor_acumulado into v_b from public.periodo_medicao where id = pg_temp.vp_id(6);
+  r_f := pg_temp.vp_msg(g, format(fecha, pg_temp.vp_id(2)));
+  select valor_acumulado into v_f from public.periodo_medicao where id = pg_temp.vp_id(2);
+  -- a quantidade muda depois do cadastro e antes do fechamento: vale a soma do momento em que fecha
+  r_q := pg_temp.vp_msg(o, format('update public.producao_etapa set quantidade = 4 where id = %L returning id::text', pg_temp.vp_id(22)));
+  r_q8 := pg_temp.vp_msg(g, format(fecha, pg_temp.vp_id(8)));
+  select valor_acumulado into v_q from public.periodo_medicao where id = pg_temp.vp_id(8);
+  -- reabrir o período 5 limpa o valor e a data de fechamento
+  r_re := pg_temp.vp_msg(g, format($q$update public.periodo_medicao set status = 'aberto', justificativa_reabertura = 'Correção de medição do mês' where id = %L returning id::text$q$, pm));
+  select valor_acumulado, fechado_em into v_re, em_re from public.periodo_medicao where id = pm;
+  -- em_fechamento -> aberto com valor velho também limpa
+  r_ef := pg_temp.vp_msg(g, format($q$update public.periodo_medicao set status = 'aberto' where id = %L returning id::text$q$, pg_temp.vp_id(10)));
+  select valor_acumulado, status into v_ef, st_ef from public.periodo_medicao where id = pg_temp.vp_id(10);
+  ok := r_o = 'nulo' and st_o = 'aberto' and r_g2 = 'nulo' and antes is null and pg_temp.pv_ok(r_g) and v = 12.83 and st = 'fechado' and n_upd = 1 and n_fechado = 1
+    and pg_temp.pv_ok(r_a) and v_a = 8.5 and pg_temp.pv_ok(r_0) and v_0 = 0 and r_b = 'nulo' and v_b = 777.77 and r_f like 'E:23514:%' and v_f = 999.99
+    and pg_temp.pv_ok(r_q) and pg_temp.pv_ok(r_q8) and v_q = 14
+    and pg_temp.pv_ok(r_re) and v_re is null and em_re is null and pg_temp.pv_ok(r_ef) and v_ef is null and st_ef = 'aberto';
+  perform pg_temp.tp_res('C1679_0271_fechar_periodo_calcula_o_valor', coalesce(ok, false),
+    format('operador=%s status=%s · gestor de outra concessão=%s · antes=%s · gestor=%s valor=%s status=%s · trilha=%s/%s fechado · administrador na A2 valor=%s · sem produção valor=%s · outro cliente=%s valor=%s · período já fechado=%s valor=%s · quantidade mudada valor=%s · reabrir valor=%s fechado_em=%s · em fechamento -> aberto valor=%s',
+      left(r_o, 10), st_o, left(r_g2, 10), antes, left(r_g, 8), v, st, n_upd, n_fechado, v_a, v_0, left(r_b, 10), v_b, left(r_f, 30), v_f, v_q, v_re, em_re, v_ef));
+exception when others then perform pg_temp.tp_res('C1679_0271_fechar_periodo_calcula_o_valor', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------

@@ -51,6 +51,10 @@ Os casos 07 a 09 (descarga, lotes, foto e ficha de umidade) precisam de obra com
 - Cada execução cria cliente, obra, código de usina e códigos de carga novos (o código da usina é único no banco inteiro, por isso é sorteado). Parâmetros: `cargas` (saídas, lotes alternados A, B, A...) e `previas` (quantas já descarregadas, todas na mesma aplicação).
 - No celular de teste (`entrarNoCelular`): GPS fixo em cima do trecho, aviso de localização já visto, sem `getUserMedia` (a foto entra por arquivo, de forma estável). A foto fictícia é desenhada no próprio navegador.
 
+## Contratos (caso 43)
+
+O caso `casos/43-contratos.spec.ts` usa `semearCampo` com gestor e operador e só acrescenta ao banco da pilha uma segunda empreiteira fictícia (`consultarBanco`), para existir um contrato que a pessoa da empresa não pode ver. O resto vai pela tela: o gestor cria o contrato com dois serviços e um aditivo, importa uma planilha de preços com data-base nova (gerada no próprio caso por `lib/xlsx_minimo.ts`, sem arquivo no repositório) e confere o histórico de preços; o administrador liga uma pessoa Visualizador à empresa pela ficha dela; essa pessoa vê só o contrato da empresa, sem botões de escrita. O operador não tem o item Contratos no menu, é recusado pelo endereço direto e não vê o campo de valor ao lançar produção (o gestor vê).
+
 Só roda contra a pilha de ensaio (`estrata_e2e`); não use contra outra pilha.
 
 Regras ao escrever caso novo: sem esperas fixas (espere por estado); nome em português dizendo a regra; mensagem de falha dizendo o que esperava; só dados fictícios.

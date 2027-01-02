@@ -793,9 +793,28 @@ Mudança em `tenant` sai na trilha `auditoria` com o cliente (a própria linha) 
 
 O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, como nas outras tabelas. Aplicar **antes** do aplicativo novo; o antigo segue salvando, sem o autor. Casos C1493 a C1495 da suíte de acesso (total 1303).
 
+## Contratos, serviços e histórico de preço (`0270`)
+
+A `0270` cria quatro tabelas: `contrato`, `contrato_servico`, `contrato_servico_preco` e `usuario_empresa`. Todas têm `tenant_id`, auditoria e política de acesso.
+
+- **`contrato`**: pertence a uma concessão (`projeto_id`) e a exatamente uma empresa, empreiteira ou usina. O número é único na concessão. A vigência vale até o fim do dia do `vig_fim`, no fuso America/Bahia (`contrato_vigente`). Encerrar grava `encerrado_em` e o motivo.
+- **`contrato_servico`**: serviço do contrato, com código, descrição, unidade (`m`, `m2`, `m3`, `t`, `tkm` ou `vb`) e quantidade. O mesmo código repete com outro aditivo (aditivo de quantidade é linha nova). Depois que o serviço tem preço, código, unidade e aditivo não mudam.
+- **`contrato_servico_preco`**: um preço por serviço e por data-base. A tabela só aceita linha nova: ninguém altera nem apaga. Preço maior que zero, até 4 casas.
+- **`usuario_empresa`**: liga uma pessoa a uma empreiteira ou a uma usina. Cada pessoa liga a uma só empresa. Só o administrador do cliente grava, e cada mudança fica na auditoria.
+
+Quem lê e quem grava: o administrador do cliente e o gestor da concessão leem e gravam (função `projetos_ve_preco`). A pessoa ligada à empresa lê o contrato, os serviços e os preços da empresa dela (função `contratos_da_empresa`) e lê também a linha da própria usina (política `usina_select_empresa`), e nunca grava. O laboratório não lê e o visualizador não grava (políticas restritivas). Operador, apontador e fiscal da usina não leem.
+
+Outros objetos: `usinas_da_pessoa` (usinas ligadas à pessoa), `contrato_servico_vigente` (visão com o preço da maior data-base de cada serviço; respeita o acesso de quem consulta) e `contrato_importar_servicos(contrato, data_base, linhas)`. Esta função cria o serviço que não existe e acrescenta o preço da data-base; serviço que já existe só recebe o preço, sem mudar descrição, unidade nem quantidade. Tudo ou nada. Ela recusa preço com mais de 4 casas e quantidade com mais de 3, em vez de arredondar.
+
+Telas: `/contratos` e `/contratos/[id]` (menu Contratos) e, na ficha do usuário em `/admin/usuarios/[id]`, o bloco "Empresa da pessoa". A planilha importada é `.xlsx`, primeira aba, com os títulos `codigo`, `descricao`, `unidade`, `quantidade`, `preco` e, se houver, `aditivo`; a tela confere o arquivo antes de gravar e a data-base dos preços vale para todas as linhas. O roteiro de tela `e2e/casos/43-contratos.spec.ts` percorre o fluxo. Aplicar **antes** do aplicativo novo.
+
+## Valor da produção e da medição restrito (`0271`)
+
+Nesta entrega só o aplicativo e as visões escondem o valor de `producao_etapa.valor_unitario` e `periodo_medicao.valor_acumulado`; o bloqueio das duas colunas no banco vem na entrega seguinte (`0272`), que só se aplica depois que esta versão do aplicativo estiver no ar. A regra: só o administrador do cliente e o gestor da obra leem e gravam o valor. A `0271` (aditiva) cria `pode_ver_valor_obra`, as visões `vw_producao_valor` e `vw_periodo_valor`, a função `producao_definir_valor` e o gatilho `trg_pm_valor_ao_fechar`: ao mudar o status do período para `fechado`, o banco soma `quantidade * valor_unitario` da produção não excluída e grava o total (zero sem produção); ao voltar para `aberto`, limpa o valor. A `fn_sync_status_update` devolve o valor só a quem o vê. Casos C1669 a C1679 da suíte de acesso (total 1490). Nas telas de produção (`/producao` e `/producao/[periodoId]`), quem não vê valor não tem o campo "Valor unitário", as colunas de valor, o quadro "Valor total" nem a coluna "Valor acumulado": as consultas do aplicativo listam as colunas e só pedem o valor pelas visões quando `podeVerValor` é verdadeiro. O lançamento do operador nasce sem valor. Quem vê valor informa ou altera na lista, pelo botão "Informar valor" ou "Alterar valor" da linha, só com o período aberto: a ação do servidor confere `podeVerValor` e chama `producao_definir_valor` (o banco recusa com `42501` quem não pode, `23514` período que não está aberto e `22023` mais de 2 casas). Ao fechar o período, a confirmação diz quantos lançamentos estão sem valor (só para quem vê valor); o aviso não impede o fechamento. O roteiro `e2e/casos/43-contratos.spec.ts` confere que o operador não vê o campo nem o botão e que o gestor informa o valor na linha.
+
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1465 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1490 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 

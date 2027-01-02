@@ -67,6 +67,8 @@ export type NavGroupKey =
 export interface NavAcesso {
   administra: boolean;
   plataforma: boolean;
+  /** 0270: a pessoa está ligada a uma empresa (lê os contratos dela). Vem de `temEmpresa()` no servidor. */
+  contratos?: boolean;
 }
 
 export interface NavItem {
@@ -77,6 +79,8 @@ export interface NavItem {
   papeis: readonly UserRole[];
   /** Itens da administração: visíveis por flag de acesso, não por papel (`papeis` vazio). */
   acesso?: keyof NavAcesso;
+  /** O item também aparece para quem tem esta flag de acesso, além dos `papeis` (ex.: Contratos para quem tem empresa ligada). */
+  ouAcesso?: keyof NavAcesso;
   /** Só a rota exata marca o item ativo (`/admin` não pode marcar `/admin/...`). */
   exato?: boolean;
   /** Outras rotas que também marcam este item ativo (telas que vivem dentro dele, mas não são sub-rota). */
@@ -177,6 +181,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/fornecedores", label: "Fornecedores", group: "cadastros", papeis: GESTAO },
   { href: "/laboratorios", label: "Laboratórios", group: "cadastros", papeis: GESTAO },
   { href: "/equipamentos", label: "Equipamentos", group: "cadastros", papeis: GESTAO },
+  // 0270: contratos com serviços e preços. Admin e gestor; quem está ligado a uma empresa lê os contratos dela.
+  { href: "/contratos", label: "Contratos", group: "cadastros", papeis: GESTAO, ouAcesso: "contratos" },
   // Plataforma — só Master Admin (lista cross-tenant).
   { href: "/admin/clientes", label: "Concessões", group: "plataforma", papeis: [], acesso: "plataforma" },
   { href: "/admin/master-admins", label: "Master Admins", group: "plataforma", papeis: [], acesso: "plataforma" },
@@ -228,7 +234,9 @@ export function menuDoPapel(
     items: NAV_ITEMS.filter(
       (item) =>
         item.group === key &&
-        (item.acesso ? acesso[item.acesso] : item.papeis.includes(efetivo)) &&
+        (item.acesso
+          ? acesso[item.acesso]
+          : item.papeis.includes(efetivo) || (item.ouAcesso !== undefined && acesso[item.ouAcesso] === true)) &&
         (!item.relatorio || papelVeRelatorios(efetivo) || (item.fichas === true && papelVeFichas(efetivo)))
     ),
   })).filter((group) => group.items.length > 0);

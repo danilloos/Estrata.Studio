@@ -142,6 +142,11 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Habilitar empreiteira na obra (vínculo com vigência)", permitido: { admin: true, gestor: true } },
   // P-01: cadastrar a empreiteira em si é só do admin do cliente (policy empreiteira_write, is_tenant_admin).
   { acao: "Cadastrar empreiteira (só o admin do cliente)", permitido: {}, soAdminCliente: true },
+  // 0270: contrato, serviço e preço valem por `projetos_ve_preco()`; a pessoa ligada a uma empresa só lê os contratos dela.
+  { acao: "Ver e cadastrar contratos, serviços e preços (a pessoa ligada à empresa lê só os contratos dela, sem cadastrar)", permitido: { admin: true, gestor: true } },
+  { acao: "Ligar a pessoa a uma empresa (só o admin do cliente)", permitido: {}, soAdminCliente: true },
+  // 0271: o valor em reais da produção e da medição vale por `pode_ver_valor_obra` (admin do cliente e gestor da obra).
+  { acao: "Ver e informar valor em reais da produção e da medição", permitido: { admin: true, gestor: true } },
   // 0204 (fatia 6): o cadastro manual de aplicação (trecho + aplicação) é só do gestor e do administrador, travado no
   // banco (`pode_gerir_aplicacao`, `podeGerirAplicacao`). O que apontador, fiscal e operador cadastram (inclusive sem
   // internet) fica em pendência até o gestor aceitar ou descartar (`resolver_aplicacao_pendente`).

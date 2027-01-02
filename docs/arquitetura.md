@@ -66,6 +66,8 @@ O produto tem três camadas. Esta é a regra para todo código novo.
 
 A monitoração do pavimento (campanhas, cargas de leitura, limites e referência de km; `docs/banco.md`) segue a regra: código em `app/lib/pavimento/monitoracao/` e telas em `app/app/(concessao)/pavimento/`; liga-se ao resto por id no banco (concessão, cliente) e pela função `pavimento_converter`, sem importar outro módulo de produto. A leitura da planilha (conferência do arquivo, SheetJS e leitura das linhas) roda num worker (`worker_threads`, `leitura.worker.ts`), para o laço de eventos do servidor continuar respondendo ao `/api/health` em instância de 0,15 CPU.
 
+Contratos (contrato, serviços, histórico de preço por data-base e vínculo pessoa-empresa; `docs/banco.md`): código em `app/lib/contratos/` (`actions.ts`, `queries.ts`, `schema.ts` e `planilha.ts`, a leitura da planilha `.xlsx` de serviços e preços), cálculo puro em `app/lib/domain/contrato.ts`, componentes em `app/components/contratos/` e telas em `app/app/(concessao)/contratos/`. O bloco "Empresa da pessoa" fica na ficha do usuário (`app/app/(admin)/admin/usuarios/[id]/`). Liga-se ao resto por id no banco: concessão, empreiteira ou usina e pessoa. A permissão passa por `podeVerPreco`, `temEmpresa` e `podeVerContratos` em `app/lib/auth.ts`, e o valor em reais da produção e da medição passa por `podeVerValor`. A regra de quem lê e grava mora no banco (`projetos_ve_preco`, `contratos_da_empresa`, `pode_ver_valor_obra`); a tela só escolhe o que mostrar.
+
 Contrato:
 
 1. Um módulo de produto importa da plataforma e do núcleo. Nunca importa de outro módulo de produto.
