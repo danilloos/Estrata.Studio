@@ -539,7 +539,7 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 
 Caso C1605 na suíte de acesso.
 
-## Monitoração do pavimento: referência de km, campanhas, cargas e limites (`0267`, `0268`)
+## Monitoração do pavimento: referência de km, campanhas, cargas e limites (`0267`, `0268`, `0269`)
 
 Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua funcionando com este banco: as telas novas não existem nele. Aplicar na ordem, primeiro a `0267`.
 
@@ -554,7 +554,9 @@ Exige aplicar no banco antes do aplicativo novo. O aplicativo anterior continua 
 - **Acesso.** Quem vê a concessão e não é só laboratório lê as quatro tabelas, `km_referencia` e as duas visões. Escrevem em campanha, carga (pela função) e cancelamento os papéis que escrevem na concessão (`pode_escrever_projeto`: administrador da concessão, gestor e operador, além do administrador do cliente). Limite é só do administrador do cliente (`is_tenant_admin()`). Campanha, carga e limite entram na trilha `auditoria`, com a concessão preenchida, pelo gatilho `fn_auditoria_pavimento`. A leitura não entra: são milhares de linhas por carga, e a carga já guarda o arquivo, o hash e o autor.
 - **Desfazer.** `0268`: apagar as visões, as funções `gravar_carga_pavimento`, `cancelar_carga_pavimento`, `pavimento_intervalo`, `fn_auditoria_pavimento` e `fn_campanha_pavimento_imutavel` e as quatro tabelas, nesta ordem: leitura, carga, limite, campanha. `0267`: apagar as duas funções e a tabela `km_referencia`.
 
-Casos C1635 a C1653 na suíte de acesso. O roteiro de tela `e2e/casos/42-monitoracao-pavimento.spec.ts` percorre o fluxo pelas telas.
+- **Conversão com traçado grande (`0269`).** Refaz `pavimento_converter` sem mudar o resultado: o traçado de cada trecho vira geografia uma vez por chamada (CTE `ref` materializada) e a posição do ponto no traçado é calculada uma vez por ponto. Antes, o custo por ponto crescia com os vértices do traçado (14 ms com 100 mil vértices; 5.000 pontos levavam 192 s na gravação); agora são cerca de 1,5 ms por ponto. Desfazer: reaplicar a definição da `0267`.
+
+Casos C1635 a C1654 na suíte de acesso. O roteiro de tela `e2e/casos/42-monitoracao-pavimento.spec.ts` percorre o fluxo pelas telas.
 
 ## Densidades e fresado em toneladas (`0265`, `0266`)
 
@@ -793,7 +795,7 @@ O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, 
 
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1464 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1465 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
