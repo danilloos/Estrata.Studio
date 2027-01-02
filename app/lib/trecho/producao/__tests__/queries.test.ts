@@ -170,7 +170,7 @@ describe("createProducaoEtapa — valor só pela RPC", () => {
     h.rpcResult.error = { code: "23514", message: "periodo nao aberto" };
     const r = await createProducaoEtapa("o1", trechoPayload, producaoPayload(12.5));
     expect(r.id).toBe("producao_etapa-novo");
-    expect(r.error).toMatch(/salv/i);
-    expect(r.error).toMatch(/sem (o )?valor/i);
+    expect(r.error).toBeUndefined();
+    expect(r.aviso).toBe("O lançamento foi salvo sem o valor em reais. Avise o administrador.");
   });
 });

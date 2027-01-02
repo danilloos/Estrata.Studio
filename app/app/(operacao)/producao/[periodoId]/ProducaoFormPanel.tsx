@@ -189,7 +189,7 @@ export function ProducaoFormPanel({
             className="bg-status-ok-bg text-status-ok-text text-app-body rounded-md px-3 py-2"
             data-testid="producao-form-success"
           >
-            Produção salva. Aparece na listagem abaixo.
+            {state?.ok && state.aviso ? state.aviso : "Produção salva. Aparece na listagem abaixo."}
           </div>
         )}
 

@@ -174,10 +174,14 @@ describe("POST /api/sync — trava de período (T-272 F8)", () => {
     expect(r.json.error).toMatch(/sem área/i);
   });
 
-  // Migration 0271: `fn_sync_status_update` devolve valor_acumulado nulo a quem não vê valor; a rota repassa o nulo.
-  it("resposta de sincronização sem valor para operador: valorAcumulado chega nulo, nunca 0", async () => {
+  // GUARDA de formato, não prova da regra: quem decide se a pessoa vê valor é o banco (`fn_sync_status_update`, 0271;
+  // prova no teste SQL de isolamento). A rota só não pode inventar 0 nem deixar a chave sumir quando o valor vem nulo ou ausente.
+  it.each([
+    ["nulo", null],
+    ["ausente", undefined],
+  ])("guarda: valor_acumulado %s na resposta do banco sai como valorAcumulado nulo, nunca 0", async (_nome, valor) => {
     h.rpcOutras.mockResolvedValue({
-      data: { applied: true, current_status: "em_fechamento", previous_status: "aberto", valor_acumulado: null },
+      data: { applied: true, current_status: "em_fechamento", previous_status: "aberto", valor_acumulado: valor },
       error: null,
     });
     const r = (await enviar(corpo({ kind: "periodo_status_update", novoStatus: "em_fechamento" }))) as {
@@ -186,7 +190,7 @@ describe("POST /api/sync — trava de período (T-272 F8)", () => {
     };
     expect(r.status).toBe(200);
     expect(r.json.ok).toBe(true);
-    expect(r.json.valorAcumulado).toBeNull();
+    expect(r.json).toHaveProperty("valorAcumulado", null);
   });
 
   it("resposta de sincronização para gestor: o valor passa como veio", async () => {

@@ -21,7 +21,8 @@ vi.mock("@/lib/trecho/producao/queries", () => ({
 }));
 vi.mock("@/lib/trecho/periodo/queries", () => ({ updatePeriodoStatus: vi.fn() }));
 vi.mock("@/lib/gate/queries", () => ({ getGateEfetivo: vi.fn() }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const revalidatePathMock = vi.fn();
+vi.mock("next/cache", () => ({ revalidatePath: (p: string) => revalidatePathMock(p) }));
 
 const G1 = "11111111-1111-1111-1111-111111111111";
 const G2 = "22222222-2222-2222-2222-222222222222";
@@ -77,11 +78,19 @@ describe("createProducaoEtapaAction — valor unitário", () => {
     expect(createProducaoEtapaMock.mock.calls[0][2].valor_unitario).toBe(12.5);
   });
 
-  it("lançamento salvo sem valor (RPC falhou): devolve o aviso da query", async () => {
+  it("lançamento salvo sem valor (RPC falhou): sucesso com aviso e a lista é revalidada", async () => {
     podeVerValorMock.mockResolvedValue(true);
-    createProducaoEtapaMock.mockResolvedValue({ id: "pe1", error: "Lançamento salvo sem valor. Tente informar o valor de novo." });
+    const aviso = "O lançamento foi salvo sem o valor em reais. Avise o administrador.";
+    createProducaoEtapaMock.mockResolvedValue({ id: "pe1", aviso });
     const r = await createProducaoEtapaAction(null, fd({ valor_unitario: "12.5" }));
+    expect(r).toEqual({ ok: true, producaoId: "pe1", aviso });
+    expect(revalidatePathMock).toHaveBeenCalledWith(`/producao/${G1}`);
+  });
+
+  it("valor com mais de 2 casas decimais é recusado antes do banco", async () => {
+    podeVerValorMock.mockResolvedValue(true);
+    const r = await createProducaoEtapaAction(null, fd({ valor_unitario: "12.505" }));
     expect(r).toMatchObject({ ok: false });
-    expect(r && !r.ok ? r.error : "").toMatch(/salvo sem valor/i);
+    expect(createProducaoEtapaMock).not.toHaveBeenCalled();
   });
 });

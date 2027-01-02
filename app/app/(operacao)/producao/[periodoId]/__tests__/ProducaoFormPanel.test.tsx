@@ -278,6 +278,23 @@ describe("ProducaoFormPanel", () => {
       });
     });
 
+    it("salvo sem valor (aviso): mostra o aviso, limpa o formulário e um segundo Salvar não envia de novo", async () => {
+      const aviso = "O lançamento foi salvo sem o valor em reais. Avise o administrador.";
+      createProducaoEtapaActionMock.mockResolvedValueOnce({ ok: true, producaoId: "pe-new", aviso });
+      renderAberto(<ProducaoFormPanel {...DEFAULT_PROPS} podeVerValor />);
+      await fillValidForm();
+      fireEvent.change(screen.getByTestId("producao-valor_unitario"), { target: { value: "12.5" } });
+      fireEvent.click(screen.getByTestId("producao-submit"));
+
+      await waitFor(() => expect(screen.getByText(aviso)).toBeInTheDocument());
+      expect(screen.queryByTestId("producao-form-server-error")).toBeNull();
+      expect(screen.getByTestId("producao-trecho-rodovia")).toHaveValue("");
+
+      fireEvent.click(screen.getByTestId("producao-submit"));
+      await waitFor(() => expect(screen.getAllByRole("alert").length).toBeGreaterThan(0));
+      expect(createProducaoEtapaActionMock).toHaveBeenCalledTimes(1);
+    });
+
     it("em erro do server mostra banner de erro", async () => {
       createProducaoEtapaActionMock.mockResolvedValueOnce({
         ok: false,

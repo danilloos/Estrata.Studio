@@ -36,12 +36,12 @@ import { fieldErrorsFirstOf } from "@/lib/form/field-errors";
  *   6. revalidatePath("/producao/[periodoId]") — DataTable reflete insert
  *
  * Retorno (CreateProducaoState):
- *   { ok: true, producaoId } | { ok: false, error?, fieldErrors? } | null
+ *   { ok: true, producaoId, aviso? } | { ok: false, error?, fieldErrors? } | null
  *
  * `null` inicial corresponde ao estado "nunca submetido".
  */
 export type CreateProducaoState =
-  | { ok: true; producaoId: string }
+  | { ok: true; producaoId: string; aviso?: string }
   | { ok: false; error?: string; fieldErrors?: Record<string, string> }
   | null;
 
@@ -139,17 +139,15 @@ export async function createProducaoEtapaAction(
     producaoPayload
   );
   if (result.error || !result.id) {
-    // Salvo sem valor (a RPC do valor falhou depois da inserção): a listagem já tem a linha.
-    if (result.id) revalidatePath(`/producao/${d.periodo_medicao_id}`);
     return {
       ok: false,
       error: result.error ?? "Falha ao salvar produção.",
     };
   }
 
-  // 6. Revalidação para a listagem refletir o insert
+  // 6. Revalidação para a listagem refletir o insert. `aviso` = salvo sem o valor (a RPC do valor falhou): segue como sucesso.
   revalidatePath(`/producao/${d.periodo_medicao_id}`);
-  return { ok: true, producaoId: result.id };
+  return { ok: true, producaoId: result.id, ...(result.aviso ? { aviso: result.aviso } : {}) };
 }
 
 // ============================================================================

@@ -18,15 +18,10 @@ import type {
 } from "./schema";
 import type { TrechoInsertPayload } from "../schema";
 import { PRODUCAO_KPIS_ZERO } from "./schema";
-import { mensagemErroBanco, type MensagensErroBanco } from "@/lib/db/erro";
-
-// Frases do valor unitário gravado pela RPC `producao_definir_valor` (42501 sem permissão, 23514 valor negativo ou período fechado).
-const MSG_ERRO_VALOR: MensagensErroBanco = {
-  rls: "você não tem permissão para informar valor.",
-  checagem: "o valor é inválido ou o período não está aberto.",
-  padrao: "não foi possível gravar o valor.",
-};
 import { fetchTrechoMap, translatePgError, type TrechoJoinRow } from "../_shared";
+
+// A RPC `producao_definir_valor` falhou depois da inserção (o app não tem edição de valor; quem corrige é o administrador).
+const AVISO_SEM_VALOR = "O lançamento foi salvo sem o valor em reais. Avise o administrador.";
 
 /**
  * Queries server-only de Produção por Etapa (T-29).
@@ -132,7 +127,7 @@ export async function createProducaoEtapa(
   obraId: string,
   trechoPayload: TrechoInsertPayload,
   producaoPayload: ProducaoEtapaInsertPayload
-): Promise<{ id?: string; error?: string }> {
+): Promise<{ id?: string; error?: string; aviso?: string }> {
   const supabase = await createServerClient();
   const user = await requireUser();
 
@@ -218,10 +213,8 @@ export async function createProducaoEtapa(
     });
     if (valorErr) {
       logger.warn({ err: valorErr }, "[trecho.createProducaoEtapa.valor]");
-      return {
-        id: producaoRow.id,
-        error: `O lançamento foi salvo sem o valor: ${mensagemErroBanco(valorErr, MSG_ERRO_VALOR)} Informe o valor depois.`,
-      };
+      // O lançamento existe: não é erro (o formulário ficaria cheio e convidaria a salvar de novo). Segue como sucesso com aviso.
+      return { id: producaoRow.id, aviso: AVISO_SEM_VALOR };
     }
   }
 
