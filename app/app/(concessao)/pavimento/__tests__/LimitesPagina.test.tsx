@@ -69,6 +69,14 @@ describe("página /pavimento/limites", () => {
     expect(within(linha).getByText("Contrato, anexo de exemplo")).toBeInTheDocument();
   });
 
+  it("extensão mínima aparece como foi cadastrada, sem arredondar (95,5 não vira 96)", async () => {
+    h.limites = [{ ...LIMITE, extensao_minima_pct: 95.5 }, { ...LIMITE, id: "00000000-0000-0000-0000-0000000000a2", parametro: "ATR", extensao_minima_pct: 90 }];
+    await abrir();
+    expect(screen.getByText("95,5%")).toBeInTheDocument();
+    expect(screen.getByText("90%")).toBeInTheDocument();
+    expect(screen.queryByText("96%")).toBeNull();
+  });
+
   it("gestor não vê 'Novo limite' nem 'Editar', e a tela diz quem cadastra", async () => {
     await abrir();
     expect(screen.queryByRole("button", { name: /novo limite/i })).toBeNull();
@@ -135,7 +143,7 @@ describe("página /pavimento/limites", () => {
     h.limites = [];
     await abrir();
     expect(screen.getByText("Nenhum limite cadastrado")).toBeInTheDocument();
-    expect(screen.getByText(/sem limite contratual/i)).toBeInTheDocument();
+    expect(screen.getByText(/sem limite cadastrado/i)).toBeInTheDocument();
   });
 
   it("erro de leitura mostra o estado de erro, nunca a lista vazia", async () => {

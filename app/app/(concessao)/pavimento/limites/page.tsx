@@ -57,8 +57,8 @@ export default async function LimitesPagina() {
             titulo="Nenhum limite cadastrado"
             descricao={
               podeEditar
-                ? "Sem limite contratual, todo segmento aparece como “Sem limite”. Cadastre o primeiro limite em “Novo limite”."
-                : "Sem limite contratual, todo segmento aparece como “Sem limite”. Peça ao administrador do cliente para cadastrar os limites."
+                ? "Sem limite cadastrado, todo segmento aparece como “Sem limite”. Cadastre o primeiro limite em “Novo limite”."
+                : "Sem limite cadastrado, todo segmento aparece como “Sem limite”. Peça ao administrador do cliente para cadastrar os limites."
             }
           />
         </div>

@@ -35924,8 +35924,9 @@ end $$;
 
 -- C1641 — só o administrador do cliente copia (gestor leva 42501) e a cópia troca a anterior; ninguém grava direto na tabela.
 do $$
-declare gestor text; admin1 text; admin2 text; total text; direto_adm text; direto_gestor text; ok boolean;
+declare gestor text; admin1 text; admin2 text; admin3 text; total text; direto_adm text; direto_gestor text; ok boolean;
   copia constant text := $q$select public.km_referencia_copiar('00000000-0000-0000-0000-000000267e01', 'BR-997', 'BA', 'teste')::text$q$;
+  copia_suja constant text := $q$select public.km_referencia_copiar('00000000-0000-0000-0000-000000267e01', '  br-997 ', 'BA', 'teste')::text$q$;
   ins constant text := $q$with x as (insert into public.km_referencia (tenant_id, projeto_id, rodovia, uf, versao_snv, trecho_snv, km_snv_ini, km_snv_fim, km_per_ini, km_per_fim, geom)
     values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'BR-996', 'BA', '202607A', 'T-X', 0, 1, 0, 1,
             ST_SetSRID(ST_MakeLine(ST_MakePoint(-43, 0), ST_MakePoint(-42.99, 0)), 4326)) returning 1) select count(*)::text from x$q$;
@@ -35933,10 +35934,12 @@ begin
   gestor := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1', copia);
   admin1 := pg_temp.lg_val('A', copia);
   admin2 := pg_temp.lg_val('A', copia);
-  total := pg_temp.lg_val('A', 'select count(*)::text from public.km_referencia where rodovia = ''BR-997''');
+  -- Nome digitado em minúsculas e com espaços nas pontas: a cópia grava a forma normalizada e troca a anterior, sem duplicar.
+  admin3 := pg_temp.lg_val('A', copia_suja);
+  total := pg_temp.lg_val('A', 'select count(*) || ''/'' || count(*) filter (where rodovia = ''BR-997'') from public.km_referencia where upper(btrim(rodovia)) = ''BR-997''');
   direto_adm := pg_temp.lg_val('A', ins);
   direto_gestor := pg_temp.rs_val('00000000-0000-0000-0000-0000000a0f03', '00000000-0000-0000-0000-0000000000a1', ins);
-  ok := gestor = 'E:42501' and admin1 = '1' and admin2 = '1' and total = '1' and direto_adm = 'E:42501' and direto_gestor = 'E:42501';
+  ok := gestor = 'E:42501' and admin1 = '1' and admin2 = '1' and admin3 = '1' and total = '1/1' and direto_adm = 'E:42501' and direto_gestor = 'E:42501';
   perform pg_temp.tp_res('C1641_0267_so_administrador_copia', coalesce(ok, false),
     format('gestor=%s · administrador=%s e %s · linhas após repetir=%s · inserção direta (administrador/gestor)=%s %s', gestor, admin1, admin2, total, direto_adm, direto_gestor));
 exception when others then perform pg_temp.tp_res('C1641_0267_so_administrador_copia', false, 'erro: ' || sqlerrm);
@@ -36315,7 +36318,7 @@ end $$;
 
 -- C1653: a linha se repete entre abas do mesmo arquivo (entra); a mesma aba com a mesma linha duas vezes dá 22023 com o nome da aba; o resumo separa principal e marginal.
 do $$
-declare ca text := pg_temp.pv_id(12); abas text; rep text; linhas text; pistas text; ok boolean; refmista text; rod_mista text;
+declare ca text := pg_temp.pv_id(12); abas text; rep text; linhas text; pistas text; ok boolean; refmista text; rod_mista text; conv_direto text;
 begin
   perform pg_temp.pv_camp(12, 'Abas');
   -- Referência guardada com maiúsculas e minúsculas misturadas: a normalização da rodovia da carga não pode quebrar a busca por ela.
@@ -36326,6 +36329,11 @@ begin
   refmista := pg_temp.pv_gravar('G', pg_temp.pv_id(13), 'mista.xlsx', 72, jsonb_build_array(
     pg_temp.pv_rod(pg_temp.pv_l(2, 1.0, 1.2, 1, 'IRI', '2027-01-15', 'F1', 'principal', 'Norte'), '  br-998 ')));
   select string_agg(rodovia, ',') into rod_mista from public.leitura_pavimento where campanha_id = pg_temp.pv_id(13)::uuid;
+  -- O conversor chamado direto também acha a referência em caixa mista, com a rodovia em qualquer caixa e com espaços nas pontas e no meio.
+  conv_direto := pg_temp.lg_val('A',$q$select concat_ws('/',
+      (select count(*) from public.pavimento_converter('00000000-0000-0000-0000-00000000c950', ' br-998 ', 'BA', 'PER', '[{"n":1,"km_ini":1.0,"km_fim":1.2}]'::jsonb) where metodo = 'km_escrito'),
+      (select count(*) from public.pavimento_converter('00000000-0000-0000-0000-00000000c950', 'BR-998', 'BA', 'PER', '[{"n":1,"km_ini":1.0,"km_fim":1.2}]'::jsonb) where metodo = 'km_escrito'),
+      (select count(*) from public.pavimento_converter('00000000-0000-0000-0000-00000000c950', 'BR-990', 'BA', 'PER', '[{"n":1,"km_ini":1.0,"km_fim":1.2}]'::jsonb) where metodo = 'km_escrito'))$q$);
   abas := pg_temp.pv_gravar('G', ca, 'abas.xlsx', 70, jsonb_build_array(
     pg_temp.pv_l(7, 1.0, 1.2, 1, 'IRI', '2027-01-15', 'F1', 'principal', 'Norte'),
     pg_temp.pv_l(7, 1.0, 1.2, 1, 'IRI', '2027-01-15', 'F1', 'marginal', 'Sul')));
@@ -36335,9 +36343,9 @@ begin
   select string_agg(aba || ':' || linha, ',' order by aba) into linhas from public.leitura_pavimento where campanha_id = ca::uuid;
   select string_agg(pista, ',' order by pista desc) into pistas from public.vw_campanha_pavimento_resumo where campanha_id = ca::uuid;
   ok := pg_temp.pv_ok(abas) and rep like 'E:22023:%Aba Norte, linha 7%' and linhas = 'Norte:7,Sul:7' and pistas = 'principal,marginal'
-    and pg_temp.pv_ok(refmista) and rod_mista = 'BR-998';
+    and pg_temp.pv_ok(refmista) and rod_mista = 'BR-998' and conv_direto = '1/1/0';
   perform pg_temp.tp_res('C1653_0268_linha_repetida_entre_abas', coalesce(ok, false),
-    format('duas abas=%s · mesma aba=%s · gravadas=%s · resumo por pista=%s · referência com caixa mista=%s · gravada como=%s', left(abas, 8), left(rep, 70), linhas, pistas, left(refmista, 70), rod_mista));
+    format('duas abas=%s · mesma aba=%s · gravadas=%s · resumo por pista=%s · referência com caixa mista=%s · gravada como=%s · conversor direto (espaços, caixa, sem referência)=%s', left(abas, 8), left(rep, 70), linhas, pistas, left(refmista, 70), rod_mista, conv_direto));
 exception when others then perform pg_temp.tp_res('C1653_0268_linha_repetida_entre_abas', false, 'erro: ' || sqlerrm);
 end $$;
 

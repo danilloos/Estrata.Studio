@@ -4,6 +4,7 @@ import {
   PARAMETROS,
   PISTAS,
   SENTIDOS,
+  normalizarRodovia,
   type Formato,
   type LeituraLida,
   type LeituraPlanilha,
@@ -98,9 +99,10 @@ const semAcento = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "
 
 /** "br-999 / ba" → { rodovia: "BR-999", uf: "BA" }. */
 function rodoviaEUf(v: ValorXlsx | undefined): { rodovia: string; uf: string } | null {
-  const t = texto(v)?.replace(/\s+/g, "").toUpperCase();
-  const m = t ? /^(.+)\/([A-Z]{2})$/.exec(t) : null;
-  return m ? { rodovia: m[1], uf: m[2] } : null;
+  const t = texto(v);
+  const m = t ? /^(.+)\/\s*([A-Za-z]{2})$/.exec(t.trim()) : null;
+  const rodovia = m ? normalizarRodovia(m[1]) : "";
+  return m && rodovia ? { rodovia, uf: m[2].toUpperCase() } : null;
 }
 
 const sentidoDe = (v: ValorXlsx | undefined): Sentido | null => {
@@ -359,7 +361,7 @@ function lerPadrao(aba: AbaXlsx, leituras: LeituraLida[], problemas: ProblemaLin
     if (semKm && semDados(ler("valor"), ler("lat"), ler("lon"))) continue;
     try {
       if (semKm) throw new Falha("km inicial ausente ou inválido");
-      const rodovia = texto(ler("rodovia"))?.replace(/\s+/g, "").toUpperCase();
+      const rodovia = normalizarRodovia(texto(ler("rodovia")) ?? "");
       if (!rodovia) throw new Falha("rodovia ausente");
       const uf = texto(ler("uf"))?.toUpperCase();
       if (!uf || !/^[A-Z]{2}$/.test(uf)) throw new Falha("UF inválida");

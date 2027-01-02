@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 /** Página /pavimento/[id]/importar: quem só consulta recebe o aviso e nenhum controle de importar. */
-const h = vi.hoisted(() => ({ campanha: null as unknown, pode: true, falha: false }));
+const h = vi.hoisted(() => ({ campanha: null as unknown, pode: true, falha: false, consultas: vi.fn() }));
 
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "u1" }),
@@ -11,6 +11,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/pavimento/monitoracao/queries", () => ({
   getCampanha: async () => {
+    h.consultas();
     if (h.falha) throw new Error("getCampanha");
     return h.campanha;
   },
@@ -58,6 +59,12 @@ describe("página /pavimento/[id]/importar", () => {
     h.falha = true;
     await abrir();
     expect(screen.getByRole("alert")).toHaveTextContent(/não foi possível ler/i);
+  });
+
+  it("id que não é UUID vira página não encontrada, sem consultar o banco", async () => {
+    h.consultas.mockReset();
+    await expect(ImportarPagina({ params: Promise.resolve({ id: "abc" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(h.consultas).not.toHaveBeenCalled();
   });
 
   it("campanha que não existe vira página não encontrada", async () => {

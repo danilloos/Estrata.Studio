@@ -119,6 +119,7 @@ export interface FiltroLeituras {
   rodovia: string;
   uf: string;
   sentido: Sentido;
+  pista: Pista;
   faixa: string;
   situacao?: Situacao;
 }
@@ -190,10 +191,11 @@ export async function listLeituras(campanhaId: string, filtro: FiltroLeituras): 
       .eq("rodovia", filtro.rodovia)
       .eq("uf", filtro.uf)
       .eq("sentido", filtro.sentido)
+      .eq("pista", filtro.pista)
       .eq("faixa", filtro.faixa);
     if (filtro.situacao) q = q.eq("situacao", filtro.situacao);
     return q;
-  }, ["pista", "km_per_ini", "km_per_fim", "id"]);
+  }, ["km_per_ini", "km_per_fim", "id"]);
   if (!r.ok) falhaDeLeitura("listLeituras", r.error, { campanhaId });
   return r.rows;
 }

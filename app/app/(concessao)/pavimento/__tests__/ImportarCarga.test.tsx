@@ -129,8 +129,10 @@ describe("ImportarCarga", () => {
     const aviso = screen.getByRole("alert");
     expect(aviso).toHaveTextContent(/BR-999\/BA/);
     expect(aviso).toHaveTextContent(/BR-997\/BA/);
-    expect(aviso).toHaveTextContent(/administrador do cliente/i);
-    expect(within(aviso).getByRole("link", { name: /cadastro rodoviário/i })).toHaveAttribute("href", "/cadastro");
+    expect(aviso).toHaveTextContent(/referência de km dessa rodovia ainda não foi carregada/i);
+    expect(aviso).toHaveTextContent(/administrador da plataforma/i);
+    expect(within(aviso).queryByRole("link")).toBeNull();
+    expect(aviso).not.toHaveTextContent(/cadastro rodoviário/i);
   });
 
   it("recusa do arquivo volta ao início com a frase e sem lista vazia", async () => {

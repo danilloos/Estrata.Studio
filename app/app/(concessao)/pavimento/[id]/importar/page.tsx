@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { podeEscreverConcessao, requireUser, SO_CONSULTA } from "@/lib/auth";
 import { getCampanha, type CampanhaPavimento } from "@/lib/pavimento/monitoracao/queries";
+import { ehUuid } from "@/lib/pavimento/monitoracao/schema";
 import { BackLink } from "@/components/ui/BackLink";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { BaixarModelos } from "../../BaixarModelos";
@@ -13,6 +14,7 @@ import { ImportarCarga } from "./ImportarCarga";
 export default async function ImportarPagina({ params }: { params: Promise<{ id: string }> }) {
   await requireUser();
   const { id } = await params;
+  if (!ehUuid(id)) notFound();
 
   let campanha: CampanhaPavimento | null = null;
   let falhou = false;

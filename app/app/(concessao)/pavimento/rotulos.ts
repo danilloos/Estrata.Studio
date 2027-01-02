@@ -1,6 +1,6 @@
 import { formatDate } from "@/lib/domain/format";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
-import type { Parametro, Pista, ReferenciaKm, Sentido, Situacao } from "@/lib/pavimento/monitoracao/schema";
+import type { Formato, Parametro, Pista, ReferenciaKm, Sentido, Situacao } from "@/lib/pavimento/monitoracao/schema";
 
 /** Textos das telas de monitoração do pavimento. Tela escrita em português simples, sem sigla solta. */
 
@@ -17,6 +17,13 @@ export const ROTULO_PARAMETRO: Record<Parametro, string> = {
 
 export const ROTULO_SENTIDO: Record<Sentido, string> = { crescente: "Crescente", decrescente: "Decrescente" };
 export const ROTULO_PISTA: Record<Pista, string> = { principal: "Principal", marginal: "Marginal" };
+
+export const ROTULO_FORMATO: Record<Formato, string> = {
+  iri: "Planilha de IRI",
+  atr: "Planilha de ATR",
+  fwd: "Planilha de FWD",
+  padrao: "Planilha padrão",
+};
 
 export const ROTULO_REFERENCIA: Record<ReferenciaKm, string> = {
   SNV: "SNV (quilometragem do Sistema Nacional de Viação)",

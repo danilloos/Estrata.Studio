@@ -12,6 +12,9 @@
 -- avanço físico: a medida da referência informada anda no sinal do km escrito; a outra anda no sinal que lhe corresponde no trecho.
 -- A interpolação é linear entre o começo e o fim do trecho.
 --
+-- Rodovia: uma regra só, em maiúsculas, sem espaço nas pontas e com os espaços internos repetidos reduzidos a um. A cópia grava assim e a
+-- conversão compara os dois lados assim, então referência antiga em caixa mista também é achada.
+--
 -- Desfazer: apagar as duas funções e a tabela `km_referencia`.
 
 -- ---------------------------------------------------------------------------
@@ -81,7 +84,7 @@ create function public.km_referencia_copiar(p_eixo uuid, p_rodovia text, p_uf te
 declare
   v_projeto uuid;
   v_tenant uuid;
-  v_rodovia text := btrim(p_rodovia);
+  v_rodovia text := upper(btrim(regexp_replace(p_rodovia, '\s+', ' ', 'g')));
   v_uf text := upper(btrim(p_uf));
   v_n integer;
 begin
@@ -104,7 +107,8 @@ begin
   end if;
 
   delete from public.km_referencia k
-   where k.projeto_id = v_projeto and k.rodovia = v_rodovia and k.uf = v_uf;
+   where k.projeto_id = v_projeto and k.uf = v_uf
+     and upper(btrim(regexp_replace(k.rodovia, '\s+', ' ', 'g'))) = v_rodovia;
 
   insert into public.km_referencia (tenant_id, projeto_id, rodovia, uf, versao_snv, trecho_snv,
                                     km_snv_ini, km_snv_fim, km_per_ini, km_per_fim, geom, fonte)
@@ -139,7 +143,8 @@ begin
   return query
   with ref as (
     select r.* from public.km_referencia r
-     where r.projeto_id = p_projeto and r.rodovia = p_rodovia and r.uf = p_uf),
+     where r.projeto_id = p_projeto and r.uf = p_uf
+       and upper(btrim(regexp_replace(r.rodovia, '\s+', ' ', 'g'))) = upper(btrim(regexp_replace(p_rodovia, '\s+', ' ', 'g')))),
   ponto as (
     select x.n, x.km_ini, x.km_fim,
            case when x.lat between -90 and 90 and x.lon between -180 and 180

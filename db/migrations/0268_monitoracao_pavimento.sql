@@ -21,7 +21,7 @@
 -- Aba: cada leitura traz o nome da aba da planilha (obrigatório, até 100 caracteres). A linha repetida só conta dentro da mesma aba.
 --
 -- Texto e km: rodovia e faixa são gravadas em maiúsculas, sem espaço nas pontas e com os espaços internos repetidos reduzidos a um
--- (" br-116 " e "BR-116" são a mesma rodovia; "f1" e "F1", a mesma faixa). A busca na referência de km compara a rodovia já normalizada com
+-- (" br-999 " e "BR-999" são a mesma rodovia; "f1" e "F1", a mesma faixa). A busca na referência de km compara a rodovia já normalizada com
 -- a da referência, também normalizada. O km escrito vai de 0 a 9999,999; fora disso a linha é recusada com a aba e o número dela.
 --
 -- Autoria: `criado_por` e `criado_em` da campanha não mudam por UPDATE de quem escreve na concessão (42501); apagar o usuário continua
@@ -321,7 +321,7 @@ create trigger trg_audit_limite_pavimento after insert or delete or update on pu
 -- venha no pedido é ignorado. Qualquer erro desfaz a carga inteira. A mensagem traz a aba e o número da linha do arquivo.
 create function public.gravar_carga_pavimento(p_campanha uuid, p_carga jsonb, p_leituras jsonb) returns uuid
     language plpgsql security definer
-    set search_path to 'public', 'extensions'
+    set search_path to 'public', 'extensions', 'pg_temp'
     as $$
 declare
   v_camp public.campanha_pavimento%rowtype;
@@ -333,7 +333,6 @@ declare
   v_n int;
   v_linha text;
   v_msg text;
-  v_rod_ref text;
   g record;
   c_int constant text := '^[0-9]{1,9}$';
   c_num constant text := '^-?[0-9]+(\.[0-9]+)?$';
@@ -440,17 +439,13 @@ begin
     raise exception '%: %.', v_linha, v_msg using errcode = '22023';
   end if;
 
-  -- Conversão do km, uma vez por rodovia e UF. A rodovia da carga já vem normalizada (maiúsculas, espaços acertados); a referência guarda o
-  -- nome como foi cadastrado (só sem espaço nas pontas), então a busca compara os dois normalizados e passa à conversão o nome da referência.
+  -- Conversão do km, uma vez por rodovia e UF. A rodovia da carga já vem normalizada (maiúsculas, espaços acertados) e a conversão
+  -- normaliza também a da referência, então referência gravada com caixa mista é achada.
   for g in select distinct t.rodovia, t.uf from pav_carga_tmp t loop
-    v_rod_ref := coalesce((select r.rodovia from public.km_referencia r
-                            where r.projeto_id = v_camp.projeto_id and r.uf = g.uf
-                              and upper(btrim(regexp_replace(r.rodovia, '\s+', ' ', 'g'))) = g.rodovia
-                            order by (r.rodovia = g.rodovia) desc, r.rodovia limit 1), g.rodovia);
     update pav_carga_tmp t
        set trecho_snv = c.trecho_snv, km_snv_ini = c.km_snv_ini, km_snv_fim = c.km_snv_fim,
            km_per_ini = c.km_per_ini, km_per_fim = c.km_per_fim, afastamento_m = c.afastamento_m, metodo = c.metodo
-      from public.pavimento_converter(v_camp.projeto_id, v_rod_ref, g.uf, v_ref, (
+      from public.pavimento_converter(v_camp.projeto_id, g.rodovia, g.uf, v_ref, (
              select jsonb_agg(jsonb_build_object('n', q.n, 'km_ini', q.km_ini, 'km_fim', q.km_fim, 'lat', q.lat, 'lon', q.lon))
                from pav_carga_tmp q where q.rodovia = g.rodovia and q.uf = g.uf)) c
      where t.n = c.n;

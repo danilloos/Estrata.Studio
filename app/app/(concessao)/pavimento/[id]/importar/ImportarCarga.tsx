@@ -172,11 +172,8 @@ function Previa({
 
       {semReferencia.length > 0 && (
         <p role="alert" className="rounded-input bg-status-block-bg px-3 py-2 text-app-body text-status-block-text">
-          A concessão não tem a referência de km para {semReferencia.join(", ")}. Quem resolve é o administrador do cliente: ele cadastra a referência em{" "}
-          <Link href="/cadastro" className="font-semibold underline underline-offset-2">
-            Cadastro rodoviário
-          </Link>
-          . Depois, envie o arquivo de novo.
+          A referência de km dessa rodovia ainda não foi carregada para esta concessão ({semReferencia.join(", ")}). Peça ao administrador da plataforma
+          para carregá-la. Depois, envie o arquivo de novo.
         </p>
       )}
 

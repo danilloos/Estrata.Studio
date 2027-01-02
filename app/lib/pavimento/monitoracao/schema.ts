@@ -19,7 +19,17 @@ export type Pista = (typeof PISTAS)[number];
 export const REFERENCIAS_KM = ["SNV", "PER"] as const;
 export type ReferenciaKm = (typeof REFERENCIAS_KM)[number];
 
-export const FORMATOS = ["iri", "atr", "fwd", "padrao"] as const;
+/**
+ * Regra única do nome da rodovia, a mesma do banco (0267 e 0268): maiúsculas, sem espaço nas pontas e com os espaços
+ * internos repetidos reduzidos a um. " br-999 " e "BR-999" são a mesma rodovia.
+ */
+export const normalizarRodovia = (s: string): string => s.replace(/\s+/g, " ").trim().toUpperCase();
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Id de rota que não tem cara de UUID nem chega ao banco: a página responde 404. */
+export const ehUuid = (s: string): boolean => UUID.test(s);
+
+export const FORMATOS =["iri", "atr", "fwd", "padrao"] as const;
 export type Formato = (typeof FORMATOS)[number];
 
 /** Uma leitura normalizada, pronta para `gravar_carga_pavimento`. */

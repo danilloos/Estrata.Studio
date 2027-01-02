@@ -248,6 +248,13 @@ describe("lerLeituras: padrão", () => {
     });
   });
 
+  it("rodovia: mesma regra do banco (maiúsculas, pontas sem espaço, espaços internos reduzidos a um) nos formatos padrão e IRI", () => {
+    const p = lerLeituras([padrao({ 2: { 0: "  br   999 ", 1: "ba", 2: "crescente", 4: "1", 5: 1, 6: 2, 7: "IRI", 9: "2026-03-10" } })], "padrao");
+    expect(p.leituras[0].rodovia).toBe("BR 999");
+    const i = lerLeituras([iri({ 7: L_IRI }, { rodovia: " br   999 / ba " })], "iri");
+    expect([i.leituras[0].rodovia, i.leituras[0].uf]).toEqual(["BR 999", "BA"]);
+  });
+
   it("aceita data AAAA-MM-DD e recusa campo obrigatório vazio", () => {
     const ok = lerLeituras([padrao({ 2: { 0: "BR-999", 1: "BA", 2: "crescente", 4: "1", 5: 1, 6: 2, 7: "IRI", 9: "2026-03-10" } })], "padrao");
     expect(ok.leituras[0].medido_em).toBe("2026-03-10");

@@ -63,6 +63,8 @@ function banco(
     semCorrespondencia?: number[];
     /** Rodovias que a concessão não tem: todos os pontos delas voltam sem correspondência. */
     semRodovia?: string[];
+    /** Rodovias da referência, como foram gravadas: o banco compara as duas pontas normalizadas (maiúsculas, espaços acertados). */
+    referencias?: string[];
     /** Teto de linhas por resposta, como o da leitura pela API. */
     corte?: number;
     metodo?: (n: number) => string;
@@ -72,7 +74,10 @@ function banco(
   h.rpc.mockImplementation(async (nome: string, args: Record<string, unknown>) => {
     if (nome === "pavimento_converter") {
       const pontos = args.p_pontos as Ponto[];
-      const semRodovia = opcoes.semRodovia?.includes(args.p_rodovia as string);
+      const norm = (s: string) => s.replace(/\s+/g, " ").trim().toUpperCase();
+      const semRodovia =
+        opcoes.semRodovia?.includes(args.p_rodovia as string) ||
+        (opcoes.referencias !== undefined && !opcoes.referencias.some((r) => norm(r) === norm(args.p_rodovia as string)));
       return {
         data: pontos.slice(0, opcoes.corte ?? pontos.length).map((p) => ({
           n: p.n,
@@ -267,6 +272,28 @@ describe("analisarCarga: prévia", () => {
     expect(r.problemas).toHaveLength(200);
     expect(r.problemas.some((p) => p.mensagem.includes("não tem referência de km"))).toBe(false);
     expect(r.semReferencia).toEqual(["BR-999/BA", "BR-997/BA"]);
+  });
+
+  it.each([["BR-999"], ["Br-999"]])(
+    "rodovia ' br-999 ' da planilha acha a referência gravada como %s (a conversão recebe o nome normalizado)",
+    async (gravada) => {
+      banco({ referencias: [gravada] });
+      const bytes = await xlsx({ Leituras: [linha({ rodovia: " br-999 " })] });
+      const r = await analisarCarga(PROJETO, "SNV", bytes, "caixa.xlsx");
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.semReferencia).toEqual([]);
+      expect(r.totalProblemas).toBe(0);
+      expect(conversoes()[0][1]).toMatchObject({ p_rodovia: "BR-999" });
+    },
+  );
+
+  it("rodovia com espaços repetidos no meio vira um espaço só, como no banco", async () => {
+    banco({ referencias: ["br  999"] });
+    const bytes = await xlsx({ Leituras: [linha({ rodovia: "BR   999" })] });
+    const r = await analisarCarga(PROJETO, "SNV", bytes, "espaco.xlsx");
+    expect(r.ok && r.semReferencia).toEqual([]);
+    expect(conversoes()[0][1]).toMatchObject({ p_rodovia: "BR 999" });
   });
 
   it("sem par sem referência: semReferencia vem vazio", async () => {

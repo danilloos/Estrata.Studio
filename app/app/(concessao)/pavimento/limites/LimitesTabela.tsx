@@ -1,7 +1,7 @@
 "use client";
 
 import { DataTable } from "@/components/ui/DataTable";
-import { formatDecimal } from "@/lib/domain/format";
+import { formatDecimal, formatDecimalAte } from "@/lib/domain/format";
 import type { LimitePavimento } from "@/lib/pavimento/monitoracao/queries";
 import { ROTULO_PARAMETRO, ROTULO_PISTA, rotuloPeriodo } from "../rotulos";
 import { LimitePanel } from "./LimitePanel";
@@ -28,7 +28,7 @@ export function LimitesTabela({ limites, podeEditar }: { limites: LimitePaviment
           key: "ext",
           header: "Extensão mínima",
           align: "right",
-          accessor: (l) => (l.extensao_minima_pct === null ? "Não exige" : `${formatDecimal(l.extensao_minima_pct, 0)}%`),
+          accessor: (l) => (l.extensao_minima_pct === null ? "Não exige" : `${formatDecimalAte(l.extensao_minima_pct, 2)}%`),
         },
         { key: "papel", header: "Papel", accessor: (l) => (l.papel === "contratual" ? "Contratual" : "Alerta") },
         { key: "vig", header: "Vigência", accessor: (l) => rotuloPeriodo(l.vig_ini, l.vig_fim) },

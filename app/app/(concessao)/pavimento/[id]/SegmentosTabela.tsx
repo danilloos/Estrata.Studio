@@ -80,7 +80,7 @@ function Tabela({ linhas }: { linhas: LinhaSegmento[] }) {
           header: "Limite e fonte",
           render: (l) =>
             l.limite === null ? (
-              <span className="text-lichen">Sem limite contratual</span>
+              <span className="text-lichen">Sem limite</span>
             ) : (
               <>
                 <span>{l.limite}</span>

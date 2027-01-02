@@ -53,7 +53,7 @@ import {
 const CAMPANHA = "00000000-0000-0000-0000-0000000000c1";
 const PROJETO = "00000000-0000-0000-0000-0000000000a1";
 const FALHA = { code: "XX000", message: "texto cru do banco" };
-const FILTRO = { parametro: "IRI", rodovia: "BR-999", uf: "BA", sentido: "crescente", faixa: "1" } as const;
+const FILTRO = { parametro: "IRI", rodovia: "BR-999", uf: "BA", sentido: "crescente", pista: "marginal", faixa: "1" } as const;
 
 const eqs = (tabela: string) => h.ops.filter((o) => o.tabela === tabela && o.op === "eq").map((o) => o.args);
 
@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 describe("listLeituras", () => {
-  it("lê da visão, filtra por campanha e pelos cinco campos, sem filtrar situação quando ela não vem", async () => {
+  it("lê da visão, filtra por campanha e pelos seis campos (com a pista), sem filtrar situação quando ela não vem", async () => {
     h.paginas.vw_leitura_pavimento = [{ data: [{ id: "l1" }], error: null }];
     const r = await listLeituras(CAMPANHA, FILTRO);
     expect(r).toEqual([{ id: "l1" }]);
@@ -76,6 +76,7 @@ describe("listLeituras", () => {
         ["rodovia", "BR-999"],
         ["uf", "BA"],
         ["sentido", "crescente"],
+        ["pista", "marginal"],
         ["faixa", "1"],
       ])
     );

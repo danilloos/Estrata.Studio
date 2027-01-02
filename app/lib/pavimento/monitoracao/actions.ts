@@ -11,7 +11,7 @@ import { MSG_IMPORTACAO_GRANDE } from "@/lib/sondagem/schema";
 import { z } from "@/lib/zod";
 import { analisarCarga, gravarCarga, type AnaliseCarga } from "./importar";
 import { cancelarCarga, criarCampanha, getCampanha, getCarga, salvarLimite } from "./queries";
-import { PARAMETROS, PISTAS, REFERENCIAS_KM, SENTIDOS } from "./schema";
+import { PARAMETROS, PISTAS, REFERENCIAS_KM } from "./schema";
 
 /**
  * Ações da monitoração do pavimento. A concessão de cada ação vem do banco (campanha, carga) ou da obra ativa no servidor,

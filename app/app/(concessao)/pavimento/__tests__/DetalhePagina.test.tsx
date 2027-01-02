@@ -11,6 +11,8 @@ const h = vi.hoisted(() => ({
   resumo: [] as unknown[],
   cargas: [] as unknown[],
   leituras: [] as unknown[],
+  filtros: [] as Record<string, unknown>[],
+  consultas: vi.fn(),
   falha: false,
   cancelar: vi.fn(),
   refresh: vi.fn(),
@@ -23,12 +25,16 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/pavimento/monitoracao/queries", () => ({
   getCampanha: async () => {
+    h.consultas();
     if (h.falha) throw new Error("getCampanha");
     return h.campanha;
   },
   getResumo: async () => h.resumo,
   listCargas: async () => h.cargas,
-  listLeituras: async () => h.leituras,
+  listLeituras: async (_id: string, filtro: Record<string, unknown>) => {
+    h.filtros.push(filtro);
+    return h.leituras;
+  },
 }));
 vi.mock("@/lib/pavimento/monitoracao/actions", () => ({ cancelarCargaAction: (fd: FormData) => h.cancelar(fd) }));
 vi.mock("next/navigation", () => ({
@@ -110,7 +116,7 @@ const CARGA = {
   cancelado_em: null,
   cancelamento_motivo: null,
 };
-const TRECHO = { parametro: "IRI", rodovia: "BR-999", uf: "BA", sentido: "crescente", faixa: "1" };
+const TRECHO = { parametro: "IRI", rodovia: "BR-999", uf: "BA", sentido: "crescente", pista: "principal", faixa: "1" };
 
 const muitas = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ ...LEITURA, id: `l${i}`, km_per_ini: 100 + i, km_per_fim: 100 + i, km_snv_ini: 90 + i, km_snv_fim: 90 + i }));
@@ -126,6 +132,8 @@ beforeEach(() => {
   h.cargas = [CARGA];
   h.leituras = [LEITURA];
   h.falha = false;
+  h.filtros = [];
+  h.consultas.mockReset();
   h.cancelar.mockReset();
   h.cancelar.mockResolvedValue({ ok: true });
   h.refresh.mockReset();
@@ -144,6 +152,38 @@ describe("página /pavimento/[id]", () => {
     const ver = within(linha).getByRole("link", { name: /ver segmentos/i });
     expect(ver.getAttribute("href")).toContain("parametro=IRI");
     expect(ver.getAttribute("href")).toContain("rodovia=BR-999");
+  });
+
+  it("principal e marginal na mesma faixa: duas linhas, dois links e os segmentos não se misturam", async () => {
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    h.resumo = [RESUMO, { ...RESUMO, pista: "marginal", km_lidos: 3 }];
+    const principal = { ...LEITURA, id: "lp", pista: "principal", km_per_ini: 10, km_per_fim: 10.2 };
+    const marginal = { ...LEITURA, id: "lm", pista: "marginal", km_per_ini: 50, km_per_fim: 50.2 };
+    h.leituras = [principal, marginal];
+    await abrir();
+    const links = screen.getAllByRole("link", { name: /ver segmentos/i });
+    expect(links).toHaveLength(2);
+    const hrefs = links.map((a) => a.getAttribute("href"));
+    expect(new Set(hrefs).size).toBe(2);
+    expect(hrefs.some((x) => x?.includes("pista=principal"))).toBe(true);
+    expect(hrefs.some((x) => x?.includes("pista=marginal"))).toBe(true);
+    expect(erro.mock.calls.flat().join(" ")).not.toMatch(/same key|duplicate|unique "key"/i);
+    erro.mockRestore();
+  });
+
+  it("trecho pedido com a pista marginal: a consulta dos segmentos leva a pista e só a linha do resumo dela vale", async () => {
+    h.resumo = [RESUMO, { ...RESUMO, pista: "marginal" }];
+    h.leituras = [{ ...LEITURA, pista: "marginal" }];
+    await abrir({ ...TRECHO, pista: "marginal" });
+    expect(h.filtros).toEqual([expect.objectContaining({ pista: "marginal", faixa: "1", rodovia: "BR-999" })]);
+    expect(screen.getByText("1 segmento neste trecho")).toBeInTheDocument();
+    expect(screen.getByText(/faixa 1, pista marginal|pista marginal/i)).toBeInTheDocument();
+  });
+
+  it("endereço sem pista não escolhe trecho (a pista faz parte da chave)", async () => {
+    await abrir({ parametro: "IRI", rodovia: "BR-999", uf: "BA", sentido: "crescente", faixa: "1" });
+    expect(screen.getByText(/escolha um trecho no resumo/i)).toBeInTheDocument();
+    expect(h.filtros).toEqual([]);
   });
 
   it("sem trecho escolhido: pede para escolher, sem tabela de segmentos", async () => {
@@ -261,6 +301,25 @@ describe("página /pavimento/[id]", () => {
     await abrir();
     expect(screen.getByRole("alert")).toHaveTextContent(/não foi possível ler/i);
     expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("id que não é UUID vira página não encontrada, sem consultar o banco", async () => {
+    await expect(DetalhePagina({ params: Promise.resolve({ id: "abc" }), searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(h.consultas).not.toHaveBeenCalled();
+  });
+
+  it("carga do formato padrão aparece com rótulo legível, não com o código", async () => {
+    h.cargas = [{ ...CARGA, formato: "padrao" }];
+    await abrir();
+    expect(screen.getByText(/Planilha padrão/)).toBeInTheDocument();
+    expect(screen.queryByText(/PADRAO/)).toBeNull();
+  });
+
+  it("segmento sem limite usa a mesma palavra do selo: 'Sem limite'", async () => {
+    h.leituras = [{ ...LEITURA, limite: null, limite_fonte: null, situacao: "sem_limite" }];
+    await abrir(TRECHO);
+    expect(screen.queryByText(/sem limite contratual/i)).toBeNull();
+    expect(screen.getAllByText("Sem limite").length).toBeGreaterThanOrEqual(2);
   });
 
   it("campanha que não existe ou a RLS esconde vira página não encontrada", async () => {

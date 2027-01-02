@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { podeEscreverConcessao, requireUser } from "@/lib/auth";
 import { formatDate, formatDecimal } from "@/lib/domain/format";
-import { PARAMETROS } from "@/lib/pavimento/monitoracao/schema";
-import type { Parametro, Sentido } from "@/lib/pavimento/monitoracao/schema";
+import { ehUuid, PARAMETROS } from "@/lib/pavimento/monitoracao/schema";
+import type { Parametro, Pista, Sentido } from "@/lib/pavimento/monitoracao/schema";
 import {
   getCampanha,
   getResumo,
@@ -18,7 +18,7 @@ import { BackLink } from "@/components/ui/BackLink";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { BaixarModelos } from "../BaixarModelos";
-import { ROTULO_PARAMETRO, ROTULO_PISTA, ROTULO_SENTIDO, rotuloPeriodo } from "../rotulos";
+import { ROTULO_FORMATO, ROTULO_PARAMETRO, ROTULO_PISTA, ROTULO_SENTIDO, rotuloPeriodo } from "../rotulos";
 import { CargasLista, type LinhaCarga } from "./CargasLista";
 import { ResumoTabela, type LinhaResumo } from "./ResumoTabela";
 import { SegmentosTabela, type LinhaSegmento } from "./SegmentosTabela";
@@ -35,15 +35,25 @@ function um(v: string | string[] | undefined): string {
   return Array.isArray(v) ? (v[0] ?? "") : (v ?? "");
 }
 
-function chaveTrecho(r: { parametro: string; rodovia: string; uf: string; sentido: string; faixa: string }): string {
-  return [r.parametro, r.rodovia, r.uf, r.sentido, r.faixa].join("|");
+/** Um trecho do resumo é o par parâmetro, rodovia, UF, sentido, pista e faixa (a mesma chave da visão do banco). */
+interface ChaveDoTrecho {
+  parametro: string;
+  rodovia: string;
+  uf: string;
+  sentido: string;
+  pista: string;
+  faixa: string;
+}
+
+function chaveTrecho(r: ChaveDoTrecho): string {
+  return JSON.stringify([r.parametro, r.rodovia, r.uf, r.sentido, r.pista, r.faixa]);
 }
 
 const POR_PAGINA = 100;
 
 /** Endereço do trecho na campanha, sem página (a página entra depois, em `&pagina=`). */
-function hrefTrecho(campanhaId: string, r: { parametro: string; rodovia: string; uf: string; sentido: string; faixa: string }): string {
-  const q = new URLSearchParams({ parametro: r.parametro, rodovia: r.rodovia, uf: r.uf, sentido: r.sentido, faixa: r.faixa });
+function hrefTrecho(campanhaId: string, r: ChaveDoTrecho): string {
+  const q = new URLSearchParams({ parametro: r.parametro, rodovia: r.rodovia, uf: r.uf, sentido: r.sentido, pista: r.pista, faixa: r.faixa });
   return `/pavimento/${campanhaId}?${q.toString()}`;
 }
 
@@ -73,7 +83,7 @@ function linhaCarga(c: CargaPavimento): LinhaCarga {
   return {
     id: c.id,
     arquivo: c.arquivo_nome,
-    detalhe: `Planilha de ${c.formato.toUpperCase()} · km escrito em ${c.referencia_km} · enviada em ${formatDate(c.criado_em)}`,
+    detalhe: `${ROTULO_FORMATO[c.formato] ?? c.formato} · km escrito em ${c.referencia_km} · enviada em ${formatDate(c.criado_em)}`,
     cancelamento: cancelada,
   };
 }
@@ -98,6 +108,7 @@ async function carregar(id: string, busca: Busca): Promise<Dados | null> {
       rodovia: um(busca.rodovia),
       uf: um(busca.uf),
       sentido: um(busca.sentido),
+      pista: um(busca.pista),
       faixa: um(busca.faixa),
     });
     const trecho = resumo.find((r) => chaveTrecho(r) === pedido) ?? null;
@@ -107,6 +118,7 @@ async function carregar(id: string, busca: Busca): Promise<Dados | null> {
           rodovia: trecho.rodovia,
           uf: trecho.uf,
           sentido: trecho.sentido as Sentido,
+          pista: trecho.pista as Pista,
           faixa: trecho.faixa,
         })
       : [];
@@ -117,13 +129,14 @@ async function carregar(id: string, busca: Busca): Promise<Dados | null> {
 }
 
 function rotuloTrecho(r: ResumoPavimento): string {
-  return `${ROTULO_PARAMETRO[r.parametro as Parametro] ?? r.parametro}, ${r.rodovia}/${r.uf}, sentido ${ROTULO_SENTIDO[r.sentido as Sentido] ?? r.sentido}, faixa ${r.faixa}`;
+  return `${ROTULO_PARAMETRO[r.parametro as Parametro] ?? r.parametro}, ${r.rodovia}/${r.uf}, sentido ${ROTULO_SENTIDO[r.sentido as Sentido] ?? r.sentido}, pista ${(ROTULO_PISTA[r.pista] ?? r.pista).toLowerCase()}, faixa ${r.faixa}`;
 }
 
 export default async function DetalhePagina({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Busca> }) {
   await requireUser();
   const { id } = await params;
   const busca = await searchParams;
+  if (!ehUuid(id)) notFound();
   const dados = await carregar(id, busca);
   if (dados && !dados.campanha) notFound();
 
