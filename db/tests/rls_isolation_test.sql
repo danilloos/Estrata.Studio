@@ -37038,6 +37038,31 @@ begin
 exception when others then perform pg_temp.tp_res('C1680_0272_privilegio_efetivo_nas_colunas_de_valor', false, 'erro: ' || sqlerrm);
 end $$;
 
+-- C1681:o gatilho da produção trava a linha do período contra o fechamento concorrente (0273). Período novo 60, aberto e sem trava nenhuma. Depois de o operador inserir
+-- produção nele, a linha do período está travada com `FOR SHARE` pela transação (lido como dono do banco, por `pgrowlocks`: a chave estrangeira já põe só `FOR KEY SHARE`,
+-- que não basta, e por isso `xmax` não serve de prova); o operador continua inserindo (a trava não pede privilégio de alterar período);
+-- no período fechado 2 a inserção continua recusada com 23514.
+do $$
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; pm uuid := pg_temp.vp_id(60);
+        ins constant text := $q$insert into public.producao_etapa (id, tenant_id, obra_id, periodo_medicao_id, trecho_id, empreiteira_id, etapa_servico, quantidade, unidade)
+          values (%L, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', %L, %L, %L, 'base_pavimentacao', 1, 'm3') returning id::text$q$;
+        antes text; depois text; r_ok text; r_fechado text; ok boolean;
+begin
+  create extension if not exists pgrowlocks;
+  insert into public.periodo_medicao (id, tenant_id, obra_id, empreiteira_id, numero, mes_referencia, status)
+    values (pm, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(31), 2730, '2032-01-01', 'aberto');
+  select coalesce(string_agg(r.modes::text, ';'), 'sem trava') into antes
+    from pgrowlocks('public.periodo_medicao') r where r.locked_row = (select ctid from public.periodo_medicao where id = pm);
+  r_ok := pg_temp.vp_msg(o, format(ins, pg_temp.vp_id(51), pm, pg_temp.vp_id(41), pg_temp.vp_id(31)));
+  select coalesce(string_agg(r.modes::text, ';'), 'sem trava') into depois
+    from pgrowlocks('public.periodo_medicao') r where r.locked_row = (select ctid from public.periodo_medicao where id = pm);
+  r_fechado := pg_temp.vp_msg(o, format(ins, pg_temp.vp_id(52), pg_temp.vp_id(2), pg_temp.vp_id(41), pg_temp.vp_id(31)));
+  ok := antes = 'sem trava' and depois ~ '"For Share"' and pg_temp.pv_ok(r_ok) and r_fechado like 'E:23514:%';
+  perform pg_temp.tp_res('C1681_0273_producao_trava_periodo_contra_fechamento', coalesce(ok, false),
+    format('trava antes=%s depois=%s · inserir no período aberto=%s · inserir no período fechado=%s', antes, depois, left(r_ok, 10), left(r_fechado, 40)));
+exception when others then perform pg_temp.tp_res('C1681_0273_producao_trava_periodo_contra_fechamento', false, 'erro: ' || sqlerrm);
+end $$;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
