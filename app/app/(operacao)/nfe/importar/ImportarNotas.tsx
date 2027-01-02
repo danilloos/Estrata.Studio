@@ -588,9 +588,14 @@ function LinhaNota({
 
       {l.fase === "gravada" && l.notaId && (
         <div className="space-y-1">
-          <Link href={`/nfe/${l.notaId}`} className="inline-flex min-h-[44px] items-center text-app-body font-semibold text-accent-700 hover:underline">
-            Ver a nota
-          </Link>
+          {a?.repetida && !a.repetida.naObraAtiva ? (
+            // O detalhe filtra pela obra ativa: link para nota de outra obra daria página não encontrada.
+            <p className="text-app-body text-forest-ink">Nota completada em outra obra do mesmo cliente.</p>
+          ) : (
+            <Link href={`/nfe/${l.notaId}`} className="inline-flex min-h-[44px] items-center text-app-body font-semibold text-accent-700 hover:underline">
+              Ver a nota
+            </Link>
+          )}
           {l.avisosGravacao.map((t) => (
             <p key={t} className="text-app-label text-status-warn-text">
               {t}

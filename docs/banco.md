@@ -822,6 +822,8 @@ Repetição: a chave de acesso é única no cliente (`uq_nf_tenant_chave`). A re
 
 A função `nota_fiscal_gravar_arquivo(p jsonb) returns uuid` (`security invoker`: valem as políticas de quem chama; sem acesso para `anon` nem `public`) grava em uma transação só. Com `p.acao = 'criar'` cria a nota na obra `p.obra_id` com os itens de `p.itens`. Com `p.acao = 'completar'` preenche só o campo que a nota `p.nota_id` tem vazio (nunca troca valor gravado; a `origem` também fica) e acrescenta os itens. Cliente, obra, autor e identificador nunca vêm do corpo. Erros: `22023` entrada inválida, `23505` nota ou item repetido, `23514` formato, `P0002` nota não encontrada, `42501` sem permissão, `OB001` obra pausada ou encerrada. Casos C1682 a C1690 da suíte de acesso (total 1501).
 
+Uso pelo aplicativo (tela `/nfe/importar`, roteiro `e2e/casos/44-nota-fiscal-arquivo.spec.ts`): o aplicativo novo lê as colunas e a tabela da `0274`, então **aplique a `0274` antes de publicar o aplicativo novo** (o antigo segue funcionando com ela). O arquivo original não tem tabela própria: vai para a pasta `nfe-anexos` do armazenamento e para `anexo` (tipo da entidade `nota_fiscal`), e o resumo `sha256` do arquivo fica na nota. O aplicativo só chama `nota_fiscal_gravar_arquivo` depois de subir o arquivo e remove o arquivo se a função falhar.
+
 ## Suíte de acesso (RLS)
 
 `db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1491 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)

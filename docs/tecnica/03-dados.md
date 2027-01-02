@@ -322,7 +322,7 @@ O dicionário lista as 175 tabelas de `public` que existem no fim da sequência.
 | `ligante_recebimento` | Ligante e notas fiscais | Recebimento de ligante, com peso, nota e tanque. | 0249 |
 | `ligante_saida_direta` | Ligante e notas fiscais | Saída direta de emulsão da usina para a pista, sem virar massa. | 0250 |
 | `local_entrega` | Ligante e notas fiscais | Local de entrega de ligante. | 0001 |
-| `nota_fiscal` | Ligante e notas fiscais | Nota fiscal de ligante, com quantidade e valor. | 0001 |
+| `nota_fiscal` | Ligante e notas fiscais | Nota fiscal de ligante, com quantidade e valor. Desde a 0274 traz também chave de acesso, emitente, valores, transporte, origem (digitada, XML ou PDF) e resumo do arquivo original, que fica em `anexo`. | 0001 |
 | `nota_fiscal_item` | Ligante e notas fiscais | Itens da nota fiscal de ligante lida de arquivo (XML ou PDF). | 0274 |
 | `tanque_ligante` | Ligante e notas fiscais | Tanque de ligante de uma usina, com capacidade. | 0001 |
 | `nc_aviso_prazo` | Não conformidade e tarefas | Reserva de envio do aviso de prazo de não conformidade. | 0238 |

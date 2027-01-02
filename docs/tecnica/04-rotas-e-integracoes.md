@@ -50,7 +50,7 @@ A rota `/api/sync` grava por funções SQL com `security invoker`. Assim as pol�
 
 ## Server Actions
 
-O projeto tem 79 arquivos com `"use server"`. Eles exportam 267 funções assíncronas. Uma delas, `validateUpload` em `app/app/(operacao)/nfe/actions.ts`, é função auxiliar.
+O projeto tem 79 arquivos com `"use server"`. Eles exportam 269 funções assíncronas. Uma delas, `validateUpload` em `app/app/(operacao)/nfe/actions.ts`, é função auxiliar.
 
 As funções de permissão ficam em `app/lib/auth.ts`: `autorizar`, `podeAdministrar`, `podeAdministrarCliente`, `podeEscrever`, `requireUser`, `requireActiveObra` e `resolveUserContext`. As funções `pode...` por assunto saem do mesmo arquivo ou do módulo do assunto. O número entre parênteses é a quantidade de funções exportadas no arquivo.
 
@@ -112,7 +112,7 @@ Login e recuperação de senha são públicos por desenho e têm limite de tenta
 - `app/app/(operacao)/fresagem/actions.ts` (2)
 - `app/app/(operacao)/lotes/[id]/actions_ficha.ts` (1)
 - `app/app/(operacao)/lotes/[id]/actions.ts` (1)
-- `app/app/(operacao)/nfe/actions.ts` (2)
+- `app/app/(operacao)/nfe/actions.ts` (4)
 - `app/app/(operacao)/producao/actions.ts` (1)
 - `app/app/(operacao)/producao/[periodoId]/actions.ts` (2)
 - `app/app/(operacao)/rap/actions.ts` (4)
@@ -137,6 +137,8 @@ Cada arquivo usa uma função própria: `podeGerirUsina`, `podeAbrirLote`, `pode
 - `app/app/(operacao)/ligantes/actions.ts` (13)
 
 Funções `podeGerirLigante`, `podeReceberLigante` e `podeMarcarLigante`, com `requireUser`.
+
+Nota fiscal por arquivo (`app/app/(operacao)/nfe/actions.ts`): `analisarArquivoNfeAction` lê um arquivo XML ou PDF sem gravar nada e devolve a linha de conferência; `gravarArquivoNfeAction` grava a nota (ação `criar`) ou completa a existente (ação `completar`) e guarda o arquivo original. As duas exigem `podeEscrever(obra)`, recebem um arquivo por chamada (até 8 MB; XML até 1 MB) e a obra vem do cookie. A gravação reenvia o mesmo arquivo com o resumo `sha256` da conferência; arquivo diferente é recusado. A leitura do PDF (`pdfjs-dist`) roda numa thread à parte com limite de tempo (`app/lib/nfe/arquivo/leitura_worker.ts`). O banco grava a nota e os itens pela função `nota_fiscal_gravar_arquivo`; o original vai para a pasta `nfe-anexos` do armazenamento S3 e para a tabela `anexo`. A tela é `/nfe/importar`.
 
 ### Fichas, ensaios, laboratório, estudos e plano de controle
 

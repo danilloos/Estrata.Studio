@@ -228,10 +228,13 @@ Leitura e auditoria:
 |---|---|
 | Ver relatórios, fator de pagamento do lote | PA, G, O, V |
 | Nota fiscal com preço e PDF | PA, G, O, V |
+| Enviar arquivo XML ou PDF de nota fiscal, conferir e gravar ou completar a nota (`/nfe/importar`) | PA, G, O |
 | Número da nota sem preço, lista e detalhe do lote | PA, G, O, V, F |
 | Situação do laboratório | F |
 | Trilha de auditoria inteira | AC |
 | Histórico de tarefa, limite ou fresagem que já enxerga | PA, G, O, V, F, Ap |
+
+Nota fiscal por arquivo (`0274`): o arquivo original e os itens têm as mesmas regras de acesso da nota (ver relatórios para ler, `podeEscrever` para gravar). O fiscal da usina não vê preço, item nem arquivo: só a visão `vw_nota_fiscal_usina`, que não mudou. O visualizador vê a nota e o arquivo, mas não tem o botão "Enviar arquivos" e, pelo endereço direto, recebe o aviso de só consulta. O arquivo é lido pelo servidor, sem serviço de terceiros, e guardado na pasta `nfe-anexos` do armazenamento do cliente, com endereço assinado para baixar. A nota traz dado de empresa (CNPJ, razão social) e de transportador, não de pessoa; emitente com CPF (pessoa física) não é lido: o CNPJ fica em branco e a tela pede o dado à mão.
 
 A tela afirma que a matriz é documental. A regra real mora nas funções SQL e em `app/lib/auth.ts`.
 

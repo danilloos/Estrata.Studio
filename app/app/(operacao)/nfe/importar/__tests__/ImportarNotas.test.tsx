@@ -259,6 +259,18 @@ describe("ImportarNotas — nota repetida", () => {
     expect((fd.get("arquivo") as File).name).toBe("nota.xml");
     expect(await within(l).findByRole("link", { name: /Ver a nota/ })).toHaveAttribute("href", "/nfe/nota-9");
   });
+
+  it('"Completar a nota" em nota de outra obra: sem link "Ver a nota" (o detalhe daria página não encontrada), só o texto', async () => {
+    h.analisar.mockResolvedValue(linha({ repetida: { ...repetida, naObraAtiva: false } }));
+    h.gravar.mockResolvedValue({ ok: true, notaId: "nota-9", acao: "completar", avisos: [] });
+    montar();
+    enviar(arq("nota.xml"));
+    const l = await screen.findByTestId("nfe-linha");
+    fireEvent.click(within(l).getByRole("button", { name: "Completar a nota" }));
+    await waitFor(() => expect(l).toHaveAttribute("data-situacao", "gravada"));
+    expect(within(l).queryByRole("link", { name: /Ver a nota/ })).toBeNull();
+    expect(within(l).getByText("Nota completada em outra obra do mesmo cliente.")).toBeInTheDocument();
+  });
 });
 
 describe("ImportarNotas — gravar", () => {
