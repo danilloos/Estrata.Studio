@@ -235,6 +235,12 @@ function ler(t: string): NotaLida {
   if (/^\d{14}$/.test(cnpjBruto ?? "")) emitente_cnpj = cnpjBruto;
   else l.naoLidos.push("emitente_cnpj");
 
+  // Destinatário: grupo ausente = os dois nulos sem aviso; grupo presente sem CNPJ de 14 dígitos (CPF, letras) = aviso.
+  const dest = filho(inf, "dest");
+  const destBruto = texto(dest, "CNPJ");
+  const destinatario_cnpj = /^\d{14}$/.test(destBruto ?? "") ? destBruto : null;
+  if (dest && destinatario_cnpj === null) l.naoLidos.push("destinatario_cnpj");
+
   const partes = partesDaChave(chave);
   if (
     !partes ||
@@ -313,6 +319,7 @@ function ler(t: string): NotaLida {
       homologacao: texto(ide, "tpAmb") === "2",
     },
     emitente: { emitente_cnpj, emitente_nome: texto(emit, "xNome") },
+    destinatario: { destinatario_cnpj, destinatario_nome: texto(dest, "xNome") },
     totais,
     transporte: {
       frete_modalidade,

@@ -61,7 +61,7 @@ function segmentar(texto: string): Seg[] {
 // Nomes de campo e de quadro da tabela 3.8.1 do Anexo II (já normalizados). Serve para saber onde um valor termina.
 const ROTULOS = new Set(
   [
-    "NATUREZA DA OPERAÇÃO", "DATA DA EMISSÃO", "CHAVE DE ACESSO", "DESTINATÁRIO/REMETENTE", "RAZÃO SOCIAL", "CNPJ", "ENDEREÇO",
+    "NATUREZA DA OPERAÇÃO", "DATA DA EMISSÃO", "CHAVE DE ACESSO", "DESTINATÁRIO/REMETENTE", "RAZÃO SOCIAL", "NOME/RAZÃO SOCIAL", "CNPJ", "ENDEREÇO",
     "BAIRRO/DISTRITO", "CEP", "MUNICÍPIO", "FONE/FAX", "UF", "INSCRIÇÃO ESTADUAL", "DATA DA ENTRADA/SAÍDA", "HORA DA ENTRADA/SAÍDA",
     "FATURA/DUPLICATAS", "FATURA", "CÁLCULO DO IMPOSTO", "BASE DE CÁLCULO DO ICMS", "VALOR DO ICMS", "BASE DE CÁLCULO DO ICMS ST",
     "VALOR DO ICMS ST", "VALOR TOTAL DOS PRODUTOS", "VALOR DO FRETE", "VALOR DO SEGURO", "DESCONTO", "OUTRAS DESPESAS ACESSÓRIAS",
@@ -270,6 +270,27 @@ export function lerNfeDanfe(texto: string): NotaLida {
     valor_total: total("valor_total", "VALOR TOTAL DA NOTA"),
   };
 
+  // Destinatário: só dentro do quadro DESTINATÁRIO/REMETENTE, até o próximo título de quadro.
+  const iDest = indice(segs, "DESTINATÁRIO/REMETENTE");
+  const fimDest = [indice(segs, "FATURA/DUPLICATAS"), indice(segs, "FATURA"), iCalc, iTransp, iProd].filter((j) => j > iDest);
+  const destAte = fimDest.length > 0 ? Math.min(...fimDest) : fim;
+  const emDest = (rotulos: string[], conv: (v: string) => string | null): string | null => {
+    if (iDest >= 0) {
+      for (const r of rotulos) {
+        const v = valorDoRotulo(segs, r, iDest, destAte);
+        if (v !== NAO && v !== "") return conv(v);
+      }
+    }
+    return null;
+  };
+  const destinatario_cnpj = emDest(["CNPJ/CPF", "CNPJ"], (v) => {
+    const d = v.replace(/\D/g, "");
+    return d.length === 14 ? d : null;
+  });
+  const destinatario_nome = emDest(["NOME/RAZÃO SOCIAL", "RAZÃO SOCIAL"], (v) => v);
+  if (destinatario_cnpj === null) naoLidos.push("destinatario_cnpj");
+  if (destinatario_nome === null) naoLidos.push("destinatario_nome");
+
   // Transporte: só dentro do quadro do transportador.
   const emTransp = (campo: string, rotulo: string, conv: (v: string) => string | null, de = transpDe) =>
     transpDe < 0 ? (naoLidos.push(campo), null) : quadro(campo, rotulo, de, transpAte, conv);
@@ -315,6 +336,7 @@ export function lerNfeDanfe(texto: string): NotaLida {
       homologacao: /SEM VALOR FISCAL/i.test(texto),
     },
     emitente: { emitente_cnpj, emitente_nome },
+    destinatario: { destinatario_cnpj, destinatario_nome },
     totais,
     transporte,
     itens,

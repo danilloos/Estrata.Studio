@@ -34,7 +34,7 @@ function caixa(rotulo: string, valor: string): string {
   return `${rotulo}\n${valor}`;
 }
 
-function danfePorCaixa(o: { itens?: string[]; extra?: string; semTransporte?: boolean } = {}): string {
+function danfePorCaixa(o: { itens?: string[]; extra?: string; semTransporte?: boolean; semCnpjDestinatario?: boolean } = {}): string {
   return [
     CANHOTO,
     "DANFE",
@@ -42,6 +42,7 @@ function danfePorCaixa(o: { itens?: string[]; extra?: string; semTransporte?: bo
     caixa("NATUREZA DA OPERAÇÃO", "Venda de producao do estabelecimento"),
     "DESTINATÁRIO/REMETENTE",
     caixa("RAZÃO SOCIAL", "Concessionaria Exemplo"),
+    ...(o.semCnpjDestinatario ? [] : [caixa("CNPJ/CPF", "11.444.777/0001-61")]),
     caixa("DATA DA EMISSÃO", "15/12/2026"),
     "CÁLCULO DO IMPOSTO",
     caixa("BASE DE CÁLCULO DO ICMS", "91.500,00"),
@@ -134,6 +135,28 @@ describe("lerNfeDanfe: DANFE completo", () => {
       },
     ]);
     expect(n.camposNaoLidos).toEqual([]);
+  });
+
+  it("lê CNPJ e razão social do quadro do destinatário", () => {
+    const n = lerNfeDanfe(danfePorCaixa());
+    expect(n.destinatario).toEqual({ destinatario_cnpj: "11444777000161", destinatario_nome: "Concessionaria Exemplo" });
+  });
+
+  it("o CNPJ do transportador não vira o do destinatário", () => {
+    const n = lerNfeDanfe(danfePorCaixa({ semCnpjDestinatario: true }));
+    expect(n.transporte.transportador_documento).toBe("11444777000161");
+    expect(n.destinatario.destinatario_cnpj).toBeNull();
+    expect(n.camposNaoLidos).toContain("destinatario_cnpj");
+  });
+
+  it("sem o quadro do destinatário os dois campos entram nos não lidos", () => {
+    const texto = danfePorCaixa()
+      .split("\n")
+      .filter((l) => l !== "DESTINATÁRIO/REMETENTE")
+      .join("\n");
+    const n = lerNfeDanfe(texto);
+    expect(n.destinatario).toEqual({ destinatario_cnpj: null, destinatario_nome: null });
+    expect(n.camposNaoLidos).toEqual(expect.arrayContaining(["destinatario_cnpj", "destinatario_nome"]));
   });
 
   it("transporte sem ocorrência: só a modalidade, o resto fica vazio sem aviso", () => {

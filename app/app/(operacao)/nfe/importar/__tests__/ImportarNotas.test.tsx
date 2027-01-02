@@ -51,6 +51,7 @@ function nota(o: { qtd?: string | null; numero?: string; nao?: string[]; valor?:
       homologacao: false,
     },
     emitente: { emitente_cnpj: "12345678000190", emitente_nome: "Distribuidora Modelo Ltda" },
+    destinatario: { destinatario_cnpj: "11444777000161", destinatario_nome: "Concessionaria Exemplo" },
     totais: {
       valor_produtos: "91500.00",
       valor_frete: null,

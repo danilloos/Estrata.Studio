@@ -48,6 +48,7 @@ export async function pdfDanfe(o: OpcoesPdf = {}): Promise<Buffer> {
     caixa("NATUREZA DA OPERAÇÃO", "Venda de producao do estabelecimento", "nat"),
     h(Text, { key: "dest" }, "DESTINATÁRIO/REMETENTE"),
     caixa("RAZÃO SOCIAL", "Concessionaria Exemplo", "rs"),
+    caixa("CNPJ/CPF", "11.444.777/0001-61", "rscnpj"),
     caixa("DATA DA EMISSÃO", "15/12/2026", "dt"),
     h(Text, { key: "calc" }, "CÁLCULO DO IMPOSTO"),
     caixa("BASE DE CÁLCULO DO ICMS", "91.500,00", "bc"),
