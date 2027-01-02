@@ -1,35 +1,36 @@
--- 0271: valor em reais da produção e da medição só para quem vê preço (DECISÃO-542).
+-- 0271: valor em reais da produção e da medição só para quem vê preço (DECISÃO-542). Parte 1 de 2: só o que se soma.
 --
 -- Regra do contrato: o administrador do cliente e o gestor da obra veem e gravam o valor. Os outros papéis registram quantidade e
--- não veem valor. A nota fiscal de ligante (`nota_fiscal.valor_unitario`) fica fora desta migration.
+-- não veem valor. A nota fiscal de ligante (`nota_fiscal.valor_unitario`) fica fora desta regra.
+--
+-- Ordem de implantação (sem janela de quebra): 1) esta migration 0271; 2) publicar o aplicativo novo; 3) a migration 0272, que tira
+-- o privilégio das colunas de valor. Esta 0271 não tira nada: o aplicativo antigo segue lendo e gravando as colunas de valor.
 --
 -- O que muda:
 --   1. `pode_ver_valor_obra(obra)`: verdadeiro para o administrador do cliente dono da obra e para o gestor da obra.
---   2. Privilégio por coluna: `authenticated` deixa de ler, inserir e atualizar `producao_etapa.valor_unitario` e
---      `periodo_medicao.valor_acumulado`. Ganha de novo `select`, `insert` e `update` em todas as outras colunas que a tabela tem
---      nesta migration. As políticas de linha não mudam. Consequência: `select *` nessas duas tabelas dá 42501 para `authenticated`;
---      a consulta lista as colunas. Coluna nova em uma das duas tabelas, numa migration futura, precisa do seu `grant` por coluna.
---   3. Visões `vw_producao_valor(id, obra_id, periodo_id, valor_unitario)` e `vw_periodo_valor(id, obra_id, valor_acumulado)`:
+--   2. Visões `vw_producao_valor(id, obra_id, periodo_id, valor_unitario)` e `vw_periodo_valor(id, obra_id, valor_acumulado)`:
 --      `security_barrier`, do dono do banco, filtradas pelo cliente atual e por `pode_ver_valor_obra(obra_id)`. Quem não vê valor lê zero linhas.
---   4. `producao_definir_valor(id, valor)`: grava ou limpa o valor de uma produção. Recusa com 42501 quem não vê valor (e o id que
---      não existe ou não é do cliente, para não vazar), com 23514 valor negativo e produção em período que não está aberto.
---   5. `periodo_fechar_valor(periodo)`: soma `quantidade * valor_unitario` das produções não apagadas do período, grava o total arredondado
---      em 2 casas em `periodo_medicao.valor_acumulado` (0 quando não há valor) e devolve o total. Deve rodar ANTES de o status virar
---      'fechado': depois disso o gatilho do período fechado recusa qualquer gravação. Recusa com 42501 quem não é administrador do
---      cliente nem gestor da obra (o mesmo conjunto da política `pm_update`) e com 23514 o período que já está fechado ou cancelado.
---   6. `fn_sync_status_update` (única definição, na 0001): fica `security invoker`; no período, ao fechar chama `periodo_fechar_valor`
---      antes de gravar o status e não escreve mais `valor_acumulado`; o replay lê o valor pela `vw_periodo_valor`; o JSON devolvido traz
---      `valor_acumulado` só quando o status é 'fechado' e `pode_ver_valor_obra` é verdadeiro (senão nulo). O ramo do lote não muda.
+--   3. `producao_definir_valor(id, valor)`: grava ou limpa o valor de uma produção. 42501 para quem não vê valor (e para o id que não
+--      existe, está apagado ou é de outro cliente, para não vazar); 23514 para valor negativo e para produção em período que não está
+--      aberto; 22023 para valor com mais de 2 casas (em vez de arredondar em silêncio). Trava o período (`for share`) contra o fechamento.
+--   4. Gatilho `trg_pm_valor_ao_fechar` (`fn_pm_valor_ao_fechar`, `security definer`, `search_path` fixo), `BEFORE UPDATE OF status` em
+--      `periodo_medicao`: quando o status vira 'fechado' (e não era), grava em `NEW.valor_acumulado` a soma arredondada em 2 casas de
+--      `quantidade * valor_unitario` das produções não apagadas do período (0 se não há); quando vira 'aberto', grava nulo (cobre
+--      `em_fechamento -> aberto`; `fechado -> aberto` o gatilho de imutabilidade já limpa). O banco calcula o valor no mesmo comando do
+--      status, na mesma transação e com a mesma linha de auditoria; o que o chamador escrever em `valor_acumulado` é sobrescrito.
+--      Ordem de disparo (alfabética, todos BEFORE UPDATE em `periodo_medicao`): `trg_pm_aplicacao_aberta` (recusa com PM002 se há
+--      aplicação aberta: o cálculo nem roda), `trg_pm_immutable` (age só com `old.status = 'fechado'`: reabre limpando o valor ou cancela),
+--      `trg_pm_touch`, `trg_pm_valor_ao_fechar` (este, por último). Não há conflito: este só escreve quando `old.status` não é 'fechado'
+--      (fechar) ou quando `new.status` é 'aberto' (nulo, o mesmo que o de imutabilidade grava).
+--   5. `fn_sync_status_update` (única definição, na 0001): fica `security invoker`; no período não escreve mais `valor_acumulado` (o
+--      gatilho calcula) e devolve `valor_acumulado` lendo pela `vw_periodo_valor`, então é nulo para quem não vê valor. O ramo do lote
+--      não muda.
 --
 -- `fn_auditoria` e `restaurar_versao` são `security definer` e seguem lendo e gravando a coluna de valor (o snapshot da auditoria
--- guarda o valor; a leitura da auditoria segue as regras dela).
+-- guarda o valor; a leitura da auditoria segue as regras dela: só o administrador).
 --
--- Aplicar no banco ANTES do aplicativo novo: o aplicativo antigo insere `valor_unitario` e grava `valor_acumulado` pela tabela e passa
--- a receber 42501.
---
--- Desfazer: conceder de volta `select, insert, update` em `producao_etapa` e em `periodo_medicao` para `authenticated`; recriar
--- `fn_sync_status_update` pela definição da 0001; apagar `producao_definir_valor`, `periodo_fechar_valor`, as duas visões e
--- `pode_ver_valor_obra`, nesta ordem (a `fn_sync_status_update` nova depende das duas funções e da visão do período).
+-- Desfazer: recriar `fn_sync_status_update` pela definição da 0001; apagar o gatilho `trg_pm_valor_ao_fechar` e a função
+-- `fn_pm_valor_ao_fechar`, `producao_definir_valor`, as duas visões e `pode_ver_valor_obra`, nesta ordem.
 
 -- ---------------------------------------------------------------------------
 -- 1. Quem vê o valor
@@ -51,27 +52,7 @@ revoke all on function public.pode_ver_valor_obra(uuid) from public, anon;
 grant execute on function public.pode_ver_valor_obra(uuid) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- 2. Privilégio por coluna
--- ---------------------------------------------------------------------------
-do $$
-declare
-  v_tab text; v_col text; v_cols text;
-begin
-  for v_tab, v_col in
-    select * from (values ('producao_etapa', 'valor_unitario'), ('periodo_medicao', 'valor_acumulado')) t(tab, col)
-  loop
-    execute format('revoke select, insert, update on table public.%I from authenticated', v_tab);
-    select string_agg(quote_ident(a.attname), ', ' order by a.attnum) into v_cols
-      from pg_catalog.pg_attribute a
-     where a.attrelid = format('public.%I', v_tab)::regclass
-       and a.attnum > 0 and not a.attisdropped
-       and a.attname <> v_col;
-    execute format('grant select (%1$s), insert (%1$s), update (%1$s) on table public.%2$I to authenticated', v_cols, v_tab);
-  end loop;
-end $$;
-
--- ---------------------------------------------------------------------------
--- 3. Visões do valor (mesmo padrão da 0248: do dono do banco, sem security_invoker, security_barrier)
+-- 2. Visões do valor (mesmo padrão da 0248: do dono do banco, sem security_invoker, security_barrier)
 -- ---------------------------------------------------------------------------
 create or replace view public.vw_producao_valor with (security_barrier = true) as
 select pe.id,
@@ -102,7 +83,7 @@ revoke all on public.vw_periodo_valor from public, anon, authenticated;
 grant select on public.vw_periodo_valor to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- 4. Gravar o valor da produção
+-- 3. Gravar o valor da produção
 -- ---------------------------------------------------------------------------
 create or replace function public.producao_definir_valor(p_id uuid, p_valor numeric) returns void
     language plpgsql security definer
@@ -129,9 +110,14 @@ begin
     raise exception 'O valor unitário não pode ser negativo.' using errcode = '23514';
   end if;
 
+  if p_valor is not null and p_valor <> round(p_valor, 2) then
+    raise exception 'O valor unitário aceita no máximo 2 casas decimais.' using errcode = '22023';
+  end if;
+
   -- O gatilho `fn_producao_periodo_aberto` não barra o dono do banco, e esta função roda como dono: a regra é repetida aqui.
+  -- `for share` espera um fechamento em andamento do mesmo período (o fechamento trava a linha do período para atualizar).
   if v_periodo is not null then
-    select p.status into v_status from public.periodo_medicao p where p.id = v_periodo;
+    select p.status into v_status from public.periodo_medicao p where p.id = v_periodo for share;
     if v_status is distinct from 'aberto' then
       raise exception 'Período de medição % (ou não visível): a produção não pode ser inserida, editada nem apagada. Reabra o período.',
         coalesce(v_status, 'não encontrado') using errcode = '23514';
@@ -141,55 +127,38 @@ begin
   update public.producao_etapa set valor_unitario = p_valor where id = p_id;
 end $$;
 comment on function public.producao_definir_valor(uuid, numeric) is
-  'Grava (ou limpa, com nulo) o valor unitário de uma produção. Só o administrador do cliente e o gestor da obra; período precisa estar aberto. 0271.';
+  'Grava (ou limpa, com nulo) o valor unitário de uma produção. Só o administrador do cliente e o gestor da obra; período precisa estar aberto; até 2 casas. 0271.';
 revoke all on function public.producao_definir_valor(uuid, numeric) from public, anon;
 grant execute on function public.producao_definir_valor(uuid, numeric) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- 5. Valor acumulado do período
+-- 4. Valor acumulado calculado pelo banco quando o período fecha
 -- ---------------------------------------------------------------------------
-create or replace function public.periodo_fechar_valor(p_periodo uuid) returns numeric
+create or replace function public.fn_pm_valor_ao_fechar() returns trigger
     language plpgsql security definer
     set search_path to 'public'
     as $$
-declare
-  v_obra   uuid;
-  v_status text;
-  v_valor  numeric;
 begin
-  select pm.obra_id, pm.status
-    into v_obra, v_status
-    from public.periodo_medicao pm
-   where pm.id = p_periodo
-     and pm.tenant_id = public.current_tenant_id()
-     and pm.excluido_em is null
-   for update;
-
-  -- Mesmo conjunto da política `pm_update` (administrador do cliente e gestor da obra). Período que não existe ou é de outro cliente dá o mesmo 42501.
-  if v_obra is null or not public.pode_ver_valor_obra(v_obra) then
-    raise exception 'Sem permissão para fechar o valor deste período.' using errcode = '42501';
+  if new.status = 'fechado' and old.status is distinct from 'fechado' then
+    select coalesce(round(sum(pe.quantidade * pe.valor_unitario), 2), 0)
+      into new.valor_acumulado
+      from public.producao_etapa pe
+     where pe.periodo_medicao_id = new.id
+       and pe.excluido_em is null;
+  elsif new.status = 'aberto' then
+    new.valor_acumulado := null;
   end if;
-
-  if v_status in ('fechado', 'cancelado') then
-    raise exception 'Período de medição %: o valor acumulado não pode mais ser recalculado.', v_status using errcode = '23514';
-  end if;
-
-  select coalesce(round(sum(pe.quantidade * pe.valor_unitario), 2), 0)
-    into v_valor
-    from public.producao_etapa pe
-   where pe.periodo_medicao_id = p_periodo
-     and pe.excluido_em is null;
-
-  update public.periodo_medicao set valor_acumulado = v_valor where id = p_periodo;
-  return v_valor;
+  return new;
 end $$;
-comment on function public.periodo_fechar_valor(uuid) is
-  'Soma quantidade x valor unitário das produções do período, grava em valor_acumulado e devolve o total. Chamar antes de o status virar fechado. Só o administrador do cliente e o gestor da obra. 0271.';
-revoke all on function public.periodo_fechar_valor(uuid) from public, anon;
-grant execute on function public.periodo_fechar_valor(uuid) to authenticated, service_role;
+comment on function public.fn_pm_valor_ao_fechar() is
+  'Gatilho BEFORE UPDATE OF status em periodo_medicao: ao fechar grava a soma de quantidade x valor unitário das produções do período; ao reabrir limpa. Definer para somar sem depender do privilégio de quem fecha. 0271.';
+revoke all on function public.fn_pm_valor_ao_fechar() from public, anon, authenticated;
+
+create trigger trg_pm_valor_ao_fechar before update of status on public.periodo_medicao
+  for each row execute function public.fn_pm_valor_ao_fechar();
 
 -- ---------------------------------------------------------------------------
--- 6. Fila offline: `fn_sync_status_update` sem tocar a coluna de valor
+-- 5. Fila offline: `fn_sync_status_update` sem tocar a coluna de valor
 --    (definição única da 0001; só o ramo do período muda)
 -- ---------------------------------------------------------------------------
 create or replace function public.fn_sync_status_update(p_entity text, p_id uuid, p_novo_status text, p_justificativa text default null::text, p_client_op_id uuid default null::uuid, p_client_updated_at timestamp with time zone default null::timestamp with time zone, p_from_statuses text[] default null::text[]) returns jsonb
@@ -200,8 +169,6 @@ declare
   v_status_atual text;
   v_op_id        uuid;
   v_cua          timestamptz;
-  v_valor        numeric;
-  v_obra         uuid;
 begin
   -- --------------------------------------------------------------------------
   -- LOTE (enum lote_status: rascunho|valido|bloqueado|liberado)
@@ -254,8 +221,8 @@ begin
   -- PERÍODO (text check: aberto|em_fechamento|fechado|cancelado)
   -- --------------------------------------------------------------------------
   elsif p_entity = 'periodo' then
-    select status, client_op_id, client_updated_at, obra_id
-      into v_status_atual, v_op_id, v_cua, v_obra
+    select status, client_op_id, client_updated_at
+      into v_status_atual, v_op_id, v_cua
       from public.periodo_medicao
      where id = p_id
        for update;
@@ -264,7 +231,7 @@ begin
       return jsonb_build_object('applied', false, 'reason', 'not_found');
     end if;
 
-    -- A coluna `valor_acumulado` não é mais legível pela tabela (0271): o replay lê pela visão, que só devolve linha a quem vê valor.
+    -- O valor acumulado lê-se pela visão (0271): ela só devolve linha a quem vê valor, e o JSON leva nulo a quem não vê.
     if p_client_op_id is not null and v_op_id = p_client_op_id then
       return jsonb_build_object('applied', true, 'current_status', v_status_atual,
                                 'previous_status', v_status_atual, 'replay', true,
@@ -290,13 +257,8 @@ begin
                                 'current_status', v_status_atual);
     end if;
 
-    -- valor_acumulado ao fechar = soma(quantidade × valor_unitario) das produções do período. O cálculo e a gravação ficam em
-    -- `periodo_fechar_valor` (0271), antes do UPDATE de status: depois de 'fechado' o gatilho do período recusa qualquer gravação.
-    -- Esta função é security invoker e não escreve a coluna de valor; ao reabrir, o gatilho do período limpa o valor.
-    if p_novo_status = 'fechado' then
-      v_valor := public.periodo_fechar_valor(p_id);
-    end if;
-
+    -- O valor acumulado ao fechar (e o nulo ao reabrir) é do gatilho `trg_pm_valor_ao_fechar`, no mesmo comando: esta função não
+    -- escreve a coluna de valor.
     update public.periodo_medicao
        set status             = p_novo_status,
            client_op_id       = p_client_op_id,
@@ -310,8 +272,8 @@ begin
                               'previous_status', v_status_atual,
                               'current_status', p_novo_status,
                               'valor_acumulado',
-                                case when p_novo_status = 'fechado' and public.pode_ver_valor_obra(v_obra)
-                                     then coalesce(v_valor, 0)
+                                case when p_novo_status = 'fechado'
+                                     then (select v.valor_acumulado from public.vw_periodo_valor v where v.id = p_id)
                                      else null end);
 
   else

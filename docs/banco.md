@@ -793,9 +793,13 @@ Mudança em `tenant` sai na trilha `auditoria` com o cliente (a própria linha) 
 
 O administrador do cliente lê essas linhas; o Master as lê dentro do cliente, como nas outras tabelas. Aplicar **antes** do aplicativo novo; o antigo segue salvando, sem o autor. Casos C1493 a C1495 da suíte de acesso (total 1303).
 
+## Valor da produção e da medição restrito (`0271` e `0272`)
+
+Só o administrador do cliente e o gestor da obra leem e gravam `producao_etapa.valor_unitario` e `periodo_medicao.valor_acumulado`. A `0271` (aditiva) cria `pode_ver_valor_obra`, as visões `vw_producao_valor` e `vw_periodo_valor`, a função `producao_definir_valor` e o gatilho `trg_pm_valor_ao_fechar`: ao mudar o status do período para `fechado`, o banco soma `quantidade * valor_unitario` da produção não excluída e grava o total (zero sem produção); ao voltar para `aberto`, limpa o valor. A `fn_sync_status_update` devolve o valor só a quem o vê. A `0272` tira de `authenticated` o `select`, `insert` e `update` das duas colunas e confere o privilégio efetivo (`has_column_privilege`), abortando se sobrar algum. Ordem: `0271`, publicar o aplicativo, `0272`. Depois da `0272`, `select *` nessas duas tabelas dá 42501. Casos C1669 a C1680 da suíte de acesso (total 1491).
+
 ## Suíte de acesso (RLS)
 
-`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1490 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
+`db/tests/rls_isolation_test.sql` roda em transação e termina com `ROLLBACK`. Cada caso numerado (`C...`) simula uma identidade pelas variáveis `request.jwt.claims` e confere o que ela lê e escreve. O script termina com erro se houver qualquer falha. Resultado esperado hoje: `Todos os 1491 casos PASSaram.` (o número sobe a cada caso novo; `db/tests/README.md` guarda o atual)
 
 Em Windows e macOS (Docker Desktop):
 
