@@ -23,6 +23,7 @@ vi.mock("@/lib/auth", () => ({
   requireUser: h.requireUser,
   getActiveObraContext: h.contexto,
   podeVerPreco: h.podeVerPreco,
+  podeAdministrarCliente: (ctx: { isTenantAdmin?: boolean } | null) => Boolean(ctx?.isTenantAdmin),
   autorizar: h.autorizar,
   podeAdministrar: (ctx: { isTenantAdmin?: boolean; isPlatformAdmin?: boolean } | null) => Boolean(ctx && (ctx.isTenantAdmin || ctx.isPlatformAdmin)),
 }));
@@ -287,6 +288,14 @@ describe("ligar a pessoa a uma empresa", () => {
 
   it("quem não administra o cliente é recusado antes do banco", async () => {
     h.autorizar.mockResolvedValue({ userId: "u1", tenantId: "t1", isTenantAdmin: false, isPlatformAdmin: false });
+    const r = await ligarEmpresaAction(PESSOA, `usina:${EMPRESA}`);
+    expect(r.ok).toBe(false);
+    expect(h.ligarEmpresa).not.toHaveBeenCalled();
+  });
+
+  // M-7: o banco confere `is_tenant_admin()`; a ação usa a mesma função do botão e recusa o administrador da plataforma antes.
+  it("administrador da plataforma (que não é admin do cliente) é recusado antes do banco", async () => {
+    h.autorizar.mockResolvedValue({ userId: "u1", tenantId: "t1", isTenantAdmin: false, isPlatformAdmin: true });
     const r = await ligarEmpresaAction(PESSOA, `usina:${EMPRESA}`);
     expect(r.ok).toBe(false);
     expect(h.ligarEmpresa).not.toHaveBeenCalled();

@@ -29,11 +29,19 @@ export function situacaoContrato(vigIni: string, vigFim: string, encerradoEm: st
   return faltam <= DIAS_AVISO ? "vence_em_60_dias" : "vigente";
 }
 
-/** Soma quantidade x preço vigente, em centavos; serviço sem preço não soma. */
+/**
+ * Soma quantidade x preço vigente; serviço sem preço não soma. Conta exata em inteiros (quantidade tem até 3 casas, preço
+ * até 4): cada produto vale milésimo x décimo de milésimo, a soma é feita sem perda e o arredondamento para centavos
+ * (meio centavo sobe) acontece UMA vez, no fim, como o `sum(quantidade * preco)` do banco.
+ */
 export function totalContrato(servicos: { quantidade: number; preco: number | null }[]): number {
-  let centavos = 0;
-  for (const s of servicos) if (s.preco != null) centavos += Math.round(s.quantidade * s.preco * 100);
-  return centavos / 100;
+  let soma = 0n; // unidade: 1e-7 real
+  for (const s of servicos) {
+    if (s.preco == null) continue;
+    soma += BigInt(Math.round(s.quantidade * 1000)) * BigInt(Math.round(s.preco * 10000));
+  }
+  const centavos = (soma + 50_000n) / 100_000n; // 1e5 unidades = 1 centavo
+  return Number(centavos) / 100;
 }
 
 /** Preço unitário: de 2 a 4 casas. */

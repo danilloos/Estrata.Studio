@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getAdminContext, getUsuarioById, listProjetos } from "@/lib/admin/queries";
-import { podeAdministrar } from "@/lib/auth";
+import { podeAdministrar, podeAdministrarCliente } from "@/lib/auth";
 import { listarEmpresas, obterVinculoEmpresa } from "@/lib/contratos/queries";
 import type { Empresa } from "@/lib/contratos/schema";
 import { listLaboratorios } from "@/lib/laboratorio/queries";
@@ -48,7 +48,7 @@ export default async function AdminUsuarioDetalhePage(
 
       <div className="mt-6">
         {empresa ? (
-          <EmpresaDoUsuario userId={usuario.id} empresas={empresa.empresas} atual={empresa.atual} podeAdministrar={podeAdministrar(ctx)} />
+          <EmpresaDoUsuario userId={usuario.id} empresas={empresa.empresas} atual={empresa.atual} podeAdministrar={podeAdministrarCliente(ctx)} />
         ) : (
           <p role="alert" className="text-app-body text-status-block-text">
             Não foi possível ler a empresa da pessoa. Recarregue a página; se continuar, avise o suporte.

@@ -1,4 +1,4 @@
-import { getActiveObraContext, getActiveObraId, podeVerContratos, podeVerPreco, requireUser } from "@/lib/auth";
+import { getActiveObraId, listAccessibleObras, podeVerContratos, podeVerPreco, requireUser } from "@/lib/auth";
 import { listarContratos, listarEmpresas, type ContratoComServicos } from "@/lib/contratos/queries";
 import type { Empresa } from "@/lib/contratos/schema";
 import { formatTotal, rotuloValor, situacaoContrato, totalContrato } from "@/lib/domain/contrato";
@@ -30,9 +30,14 @@ export default async function ContratosPagina() {
   await requireUser();
   if (!(await podeVerContratos())) return <SemAcessoContratos />;
 
-  // Sem obra ativa a pessoa da empresa ainda lê os contratos dela (`null` = todas as concessões que a RLS deixa ler).
-  const projetoId = (await getActiveObraId()) ? (await getActiveObraContext()).projetoId : null;
-  const pode = projetoId ? await podeVerPreco(projetoId) : false;
+  // Obra ativa como o layout a valida: o cookie só vale se a obra está entre as acessíveis (cookie velho = sem obra ativa).
+  const cookie = await getActiveObraId();
+  const obraAtiva = cookie ? (await listAccessibleObras())?.find((o) => o.id === cookie) : undefined;
+  const projetoAtivo = obraAtiva?.projeto_id ?? null;
+  const pode = projetoAtivo ? await podeVerPreco(projetoAtivo) : false;
+  // Quem cadastra (administrador e gestor) vê a concessão da obra ativa. A pessoa da empresa, que não vê preço nessa concessão,
+  // lê sempre todos os contratos que a RLS deixa (`null`), com ou sem obra ativa.
+  const projetoId = pode ? projetoAtivo : null;
   const dados = await carregar(projetoId);
 
   const hoje = hojeLocal(new Date(), FUSO_CONTRATO);
@@ -41,7 +46,8 @@ export default async function ContratosPagina() {
     dados?.contratos.map((c) => ({
       id: c.id,
       numero: c.numero,
-      empresa: nomes.get(c.empreiteira_id ?? c.usina_id ?? "") ?? "—",
+      // A lista de empresas não traz as removidas: contrato que aponta para uma empresa sem nome é de empresa removida.
+      empresa: nomes.get(c.empreiteira_id ?? c.usina_id ?? "") ?? (c.empreiteira_id ?? c.usina_id ? "Empresa removida" : "—"),
       vigencia: `${formatDate(c.vig_ini)} a ${formatDate(c.vig_fim)}`,
       situacao: situacaoContrato(c.vig_ini, c.vig_fim, c.encerrado_em, hoje),
       total: rotuloValor(c.servicos.some((s) => s.preco != null) ? totalContrato(c.servicos) : null, true, formatTotal),

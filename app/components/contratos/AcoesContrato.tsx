@@ -44,7 +44,9 @@ function useEnvio(action: (fd: FormData) => Promise<Retorno>, aoConcluir: (r: { 
       }
     })();
   }
-  return { estado, pendente, erroDe, enviar };
+  /** Painel fechado: a mensagem do envio anterior não volta na próxima abertura. */
+  const limpar = () => setEstado(null);
+  return { estado, pendente, erroDe, enviar, limpar };
 }
 
 function Rodape({ estado, pendente, rotulo, pendenteRotulo }: { estado: Retorno | null; pendente: boolean; rotulo: string; pendenteRotulo: string }) {
@@ -110,7 +112,7 @@ export interface ContratoEditavel {
 export function ContratoForm({ empresas, contrato }: { empresas: Empresa[]; contrato?: ContratoEditavel }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
-  const { estado, pendente, erroDe, enviar } = useEnvio(salvarContratoAction, (r) => {
+  const { estado, pendente, erroDe, enviar, limpar } = useEnvio(salvarContratoAction, (r) => {
     setAberto(false);
     if (contrato) router.refresh();
     else if (r.id) router.push(`/contratos/${r.id}`);
@@ -124,7 +126,10 @@ export function ContratoForm({ empresas, contrato }: { empresas: Empresa[]; cont
       ctaLabel={contrato ? "Editar contrato" : "+ Novo contrato"}
       ctaVariant={contrato ? "outline" : "fill"}
       open={aberto}
-      onOpenChange={setAberto}
+      onOpenChange={(v) => {
+        setAberto(v);
+        if (!v) limpar();
+      }}
       somenteEscrita={false}
       testId={contrato ? "contrato-editar" : "contrato-novo"}
     >
@@ -158,7 +163,7 @@ export function ContratoForm({ empresas, contrato }: { empresas: Empresa[]; cont
 export function NovoServico({ contratoId }: { contratoId: string }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
-  const { estado, pendente, erroDe, enviar } = useEnvio(salvarServicoAction, (r) => {
+  const { estado, pendente, erroDe, enviar, limpar } = useEnvio(salvarServicoAction, (r) => {
     // Com aviso (o serviço já existia), o painel fica aberto para a pessoa ler; a lista atrás já é atualizada.
     if (!r.aviso) setAberto(false);
     router.refresh();
@@ -169,7 +174,10 @@ export function NovoServico({ contratoId }: { contratoId: string }) {
       subtitle="O serviço nasce com o primeiro preço, numa data-base. Aditivo de quantidade é outra linha do mesmo código."
       ctaLabel="+ Novo serviço"
       open={aberto}
-      onOpenChange={setAberto}
+      onOpenChange={(v) => {
+        setAberto(v);
+        if (!v) limpar();
+      }}
       somenteEscrita={false}
       testId="contrato-novo-servico"
     >
@@ -219,7 +227,7 @@ export function NovoServico({ contratoId }: { contratoId: string }) {
 export function NovoPreco({ contratoId, servicos }: { contratoId: string; servicos: { id: string; codigo: string; aditivo: string | null; descricao: string }[] }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
-  const { estado, pendente, erroDe, enviar } = useEnvio(novoPrecoAction, () => {
+  const { estado, pendente, erroDe, enviar, limpar } = useEnvio(novoPrecoAction, () => {
     setAberto(false);
     router.refresh();
   });
@@ -230,7 +238,10 @@ export function NovoPreco({ contratoId, servicos }: { contratoId: string; servic
       ctaLabel="+ Novo preço"
       ctaVariant="outline"
       open={aberto}
-      onOpenChange={setAberto}
+      onOpenChange={(v) => {
+        setAberto(v);
+        if (!v) limpar();
+      }}
       somenteEscrita={false}
       testId="contrato-novo-preco"
     >

@@ -59,6 +59,25 @@ describe("totalContrato", () => {
   it("arredonda em centavos, sem erro de ponto flutuante", () => {
     expect(totalContrato([{ quantidade: 3, preco: 0.1 }, { quantidade: 3, preco: 0.2 }])).toBe(0.9);
   });
+
+  // M-2: conta exata em inteiros (quantidade x 1000, preço x 10000), UM arredondamento no fim, meio centavo para cima.
+  it("meio centavo exato sobe, mesmo quando o double do produto cai abaixo dele", () => {
+    // 1,005 x 1 = 1,005: em double 1.005 * 100 = 100.49999999999999.
+    expect(totalContrato([{ quantidade: 1.005, preco: 1 }])).toBe(1.01);
+    expect(totalContrato([{ quantidade: 0.5, preco: 0.01 }])).toBe(0.01);
+  });
+
+  it("arredonda a soma uma vez só, não linha a linha", () => {
+    // Duas linhas de 0,004: por linha dariam 0,00 + 0,00; a soma exata, 0,008, vale 0,01.
+    expect(totalContrato([{ quantidade: 1, preco: 0.004 }, { quantidade: 1, preco: 0.004 }])).toBe(0.01);
+    // Três linhas de 0,0033: por linha 0,00 x3; soma 0,0099 vale 0,01.
+    expect(totalContrato([{ quantidade: 1, preco: 0.0033 }, { quantidade: 1, preco: 0.0033 }, { quantidade: 1, preco: 0.0033 }])).toBe(0.01);
+  });
+
+  it("valores no limite do banco não estouram a conta", () => {
+    const t = totalContrato([{ quantidade: 99_999_999_999.999, preco: 1 }]);
+    expect(t).toBe(100_000_000_000); // 99.999.999.999,999 arredonda para 100.000.000.000,00
+  });
 });
 
 describe("rotuloValor", () => {

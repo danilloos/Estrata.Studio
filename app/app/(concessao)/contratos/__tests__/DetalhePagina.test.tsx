@@ -106,6 +106,12 @@ describe("página /contratos/[id]", () => {
     expect(screen.getByText("01/01/2027 a 31/12/2099")).toBeInTheDocument();
   });
 
+  it("contrato de empresa removida mostra 'Empresa removida', não '—'", async () => {
+    h.detalhe = { ...DETALHE, contrato: { ...DETALHE.contrato, empreiteira_id: "e-apagada" } };
+    await abrir();
+    expect(screen.getByText("Empresa removida")).toBeInTheDocument();
+  });
+
   it("detalhe mostra histórico de preços do serviço, com a data-base de cada um", async () => {
     await abrir();
     const historico = screen.getAllByRole("list", { name: /histórico de preços/i })[0];

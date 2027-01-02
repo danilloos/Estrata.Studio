@@ -54,7 +54,9 @@ export default async function DetalheContratoPagina({ params }: { params: Promis
   const escreve = await podeVerPreco(contrato.projeto_id);
   const encerrado = contrato.encerrado_em !== null;
   const situacao = SITUACAO_CONTRATO_BADGE[situacaoContrato(contrato.vig_ini, contrato.vig_fim, contrato.encerrado_em, hojeLocal(new Date(), FUSO_CONTRATO))];
-  const empresa = dados.empresas.find((e) => e.id === (contrato.empreiteira_id ?? contrato.usina_id))?.nome;
+  const empresaId = contrato.empreiteira_id ?? contrato.usina_id;
+  // A lista de empresas não traz as removidas: contrato com empresa sem nome é de empresa removida.
+  const empresa = dados.empresas.find((e) => e.id === empresaId)?.nome ?? (empresaId ? "Empresa removida" : undefined);
   const total = rotuloValor(servicos.some((s) => s.preco != null) ? totalContrato(servicos) : null, true, formatTotal);
 
   return (

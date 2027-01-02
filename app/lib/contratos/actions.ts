@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { autorizar, getActiveObraContext, podeAdministrar, podeVerPreco, requireUser } from "@/lib/auth";
+import { autorizar, getActiveObraContext, podeAdministrarCliente, podeVerPreco, requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/domain/format";
 import { fieldErrorsOf } from "@/lib/form/field-errors";
 import { parseFormNumber } from "@/lib/form/parse-form-value";
@@ -268,7 +268,8 @@ export async function importarServicosAction(formData: FormData): Promise<Import
 /** `valor` é "empreiteira:<id>", "usina:<id>" ou vazio (sem empresa). Só o administrador do cliente liga. */
 export async function ligarEmpresaAction(userId: string, valor: string): Promise<LigarEmpresaState> {
   await requireUser();
-  if (!podeAdministrar(await autorizar())) return { ok: false, error: "Só o administrador do cliente liga a pessoa a uma empresa." };
+  // O banco confere `is_tenant_admin()`: botão e ação usam a mesma função, e o administrador da plataforma não liga.
+  if (!podeAdministrarCliente(await autorizar())) return { ok: false, error: "Só o administrador do cliente liga a pessoa a uma empresa." };
   if (!ID_SCHEMA.safeParse(userId).success) return { ok: false, error: "Pessoa não encontrada. Atualize a página." };
   const empresa = valor.trim() === "" ? null : lerEmpresa(valor);
   if (valor.trim() !== "" && !empresa) return { ok: false, error: "Escolha a empresa da lista." };

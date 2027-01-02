@@ -7,6 +7,7 @@ import { render, screen, within } from "@testing-library/react";
  */
 const h = vi.hoisted(() => ({
   projetoId: "p1" as string | null,
+  cookie: "o1",
   obraAtiva: true,
   ve: true,
   escreve: true,
@@ -18,8 +19,9 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "u1" }),
-  getActiveObraId: async () => (h.obraAtiva ? "o1" : null),
-  getActiveObraContext: async () => ({ obraId: "o1", projetoId: h.projetoId }),
+  getActiveObraId: async () => (h.obraAtiva ? h.cookie : null),
+  // Mesma fonte do layout: só vale a obra do cookie que está entre as acessíveis.
+  listAccessibleObras: async () => (h.projetoId ? [{ id: "o1", projeto_id: h.projetoId }] : []),
   podeVerContratos: async () => h.ve,
   podeVerPreco: async () => h.escreve,
 }));
@@ -58,6 +60,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2027-03-10T15:00:00Z"));
   h.projetoId = "p1";
+  h.cookie = "o1";
   h.obraAtiva = true;
   h.ve = true;
   h.escreve = true;
@@ -136,5 +139,34 @@ describe("página /contratos", () => {
     await abrir();
     expect(h.listar).toHaveBeenCalledWith(null);
     expect(screen.queryByRole("button", { name: /novo contrato/i })).toBeNull();
+  });
+
+  // M-3: a pessoa da empresa vê todos os contratos que pode ler, com ou sem obra ativa.
+  it("a pessoa da empresa com obra ativa também lê todos os contratos dela (sem filtro de concessão)", async () => {
+    h.escreve = false;
+    await abrir();
+    expect(h.listar).toHaveBeenCalledWith(null);
+  });
+
+  it("administrador ou gestor com obra ativa segue filtrado pela concessão da obra", async () => {
+    await abrir();
+    expect(h.listar).toHaveBeenCalledWith("p1");
+    expect(screen.getByRole("button", { name: /novo contrato/i })).toBeInTheDocument();
+  });
+
+  // M-4: cookie velho (obra que a pessoa não alcança mais) = sem obra ativa.
+  it("cookie de obra fora das acessíveis age como sem obra ativa: sem filtro e sem botão de cadastro", async () => {
+    h.projetoId = null; // o layout não acha a obra do cookie entre as acessíveis
+    h.cookie = "o-velha";
+    await abrir();
+    expect(h.listar).toHaveBeenCalledWith(null);
+    expect(screen.queryByRole("button", { name: /novo contrato/i })).toBeNull();
+  });
+
+  // M-8: empresa removida não aparece na lista de empresas (RLS/filtro), mas o contrato ainda aponta para ela.
+  it("contrato de empresa removida mostra 'Empresa removida', não '—'", async () => {
+    h.contratos = [{ ...CONTRATOS[0], id: "c9", numero: "TESTE-009", empreiteira_id: "e-apagada" }];
+    await abrir();
+    expect(within(screen.getByRole("row", { name: /TESTE-009/ })).getByText("Empresa removida")).toBeInTheDocument();
   });
 });

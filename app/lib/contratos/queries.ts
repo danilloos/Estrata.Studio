@@ -77,6 +77,7 @@ const MSG_IMPORTAR: MensagensErroBanco = {
 };
 const MSG_VINCULO: MensagensErroBanco = {
   rls: "Só o administrador do cliente liga a pessoa a uma empresa.",
+  duplicado: "Esta pessoa já está ligada a uma empresa. Atualize a página e troque a empresa por lá.",
   padrao: "Não foi possível gravar o vínculo. Tente de novo; se continuar, avise o suporte.",
 };
 
