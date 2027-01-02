@@ -27,7 +27,7 @@
 -- `usinas_da_pessoa`, a política `usina_select_empresa` em `usina`, e as quatro tabelas, nesta ordem: preço, serviço, contrato, usuario_empresa.
 --
 -- Além do acima: a pessoa ligada a uma usina lê a linha da própria usina (política `usina_select_empresa`, aditiva); o vínculo
--- pessoa-empresa é único e auditado; código, unidade e aditivo do serviço não mudam depois que ele tem preço; a importação recusa preço
+-- pessoa-empresa é auditado e cada pessoa liga a uma só empresa (chave única em `user_id`); código, unidade e aditivo do serviço não mudam depois que ele tem preço; a importação recusa preço
 -- com mais de 4 casas e quantidade com mais de 3, em vez de arredondar.
 
 -- ---------------------------------------------------------------------------
@@ -40,10 +40,9 @@ create table public.usuario_empresa (
   empreiteira_id uuid references public.empreiteira(id) on delete cascade,
   usina_id uuid references public.usina(id) on delete cascade,
   constraint usuario_empresa_uma_empresa_check check (num_nonnulls(empreiteira_id, usina_id) = 1),
-  constraint usuario_empresa_uk unique nulls not distinct (user_id, empreiteira_id, usina_id)
+  constraint usuario_empresa_uk unique (user_id)  -- cada pessoa liga a UMA empresa (empreiteira ou usina)
 );
 create index ix_usuario_empresa_tenant on public.usuario_empresa (tenant_id);
-create index ix_usuario_empresa_user on public.usuario_empresa (user_id);
 create index ix_usuario_empresa_empreiteira on public.usuario_empresa (empreiteira_id);
 create index ix_usuario_empresa_usina on public.usuario_empresa (usina_id);
 comment on table public.usuario_empresa is

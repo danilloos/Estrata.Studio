@@ -36623,15 +36623,19 @@ begin
 exception when others then perform pg_temp.tp_res('C1664_0270_empresa_e_pessoa_do_mesmo_cliente', false, 'erro: ' || sqlerrm);
 end $$;
 
--- C1665:o vínculo pessoa-empresa deixa rastro na auditoria (quem ligou quem) e a mesma pessoa não liga duas vezes à mesma empresa (23505).
+-- C1665:o vínculo pessoa-empresa deixa rastro na auditoria (quem ligou quem); a pessoa liga a uma só empresa: repetir a mesma ou ligar a outra (empreiteira ou usina) dá 23505.
 do $$
-declare pc text := '00000000-0000-0000-0000-0000000a0272'; dup text; n_aud int; autor text; ok boolean;
+declare pc text := '00000000-0000-0000-0000-0000000a0272'; dup text; outra text; outra_usina text; n_aud int; autor text; ok boolean;
 begin
   dup := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, pc, pg_temp.ct_id(2)));
+  -- Cada pessoa liga a UMA empresa: uma segunda empresa diferente (empreiteira ou usina) também dá 23505.
+  outra := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, pc, pg_temp.ct_id(3)));
+  outra_usina := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, usina_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, pc, '00000000-0000-0000-0000-000000171fa1'));
   select count(*), max(user_id::text) into n_aud, autor from public.auditoria
    where entidade_tipo = 'usuario_empresa' and acao = 'INSERT' and depois ->> 'user_id' = pc and tenant_id = '00000000-0000-0000-0000-0000000000a1';
-  ok := dup like 'E:23505:%' and n_aud = 1 and autor = pg_temp.ct_u('A');
-  perform pg_temp.tp_res('C1665_0270_vinculo_auditado_e_unico', coalesce(ok, false), format('repetido=%s · linhas na auditoria=%s · autor=%s', left(dup, 40), n_aud, autor));
+  ok := dup like 'E:23505:%' and outra like 'E:23505:%' and outra_usina like 'E:23505:%' and n_aud = 1 and autor = pg_temp.ct_u('A');
+  perform pg_temp.tp_res('C1665_0270_vinculo_auditado_e_unico', coalesce(ok, false),
+    format('repetido=%s · outra empreiteira=%s · outra usina=%s · linhas na auditoria=%s · autor=%s', left(dup, 40), left(outra, 40), left(outra_usina, 40), n_aud, autor));
 exception when others then perform pg_temp.tp_res('C1665_0270_vinculo_auditado_e_unico', false, 'erro: ' || sqlerrm);
 end $$;
 
