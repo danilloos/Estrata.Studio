@@ -57,11 +57,17 @@ begin
   if new.homologado_ligante is distinct from old.homologado_ligante then
     raise exception 'Só o administrador da empresa muda a homologação do fornecedor de ligante.' using errcode = '42501';
   end if;
+  -- Trocar o CNPJ (só os dígitos contam) ou reativar o cadastro não "homologa" outro emitente: a marca cai, sem recusar a edição.
+  if old.homologado_ligante and (
+       regexp_replace(coalesce(new.cnpj, ''), '[^0-9]', '', 'g') is distinct from regexp_replace(coalesce(old.cnpj, ''), '[^0-9]', '', 'g')
+       or (new.ativo and not old.ativo)) then
+    new.homologado_ligante := false;
+  end if;
   return new;
 end $$;
 revoke all on function public.fn_fornecedor_homologacao_guarda() from public, anon, authenticated;
 
-create trigger trg_fornecedor_homologacao_guarda before insert or update of homologado_ligante on public.fornecedor
+create trigger trg_fornecedor_homologacao_guarda before insert or update of homologado_ligante, cnpj, ativo on public.fornecedor
     for each row execute function public.fn_fornecedor_homologacao_guarda();
 
 -- ---------------------------------------------------------------------------
@@ -72,7 +78,7 @@ create table public.tenant_cnpj_aceito (
   tenant_id uuid not null references public.tenant(id) on delete cascade,
   cnpj text not null constraint tenant_cnpj_aceito_cnpj_check check (cnpj ~ '^[0-9]{14}$'),
   razao_social text not null constraint tenant_cnpj_aceito_razao_check check (btrim(razao_social) <> '' and char_length(razao_social) <= 300),
-  criado_por uuid references public.app_user(id) on delete set null,
+  criado_por uuid default auth.uid() references public.app_user(id) on delete set null,
   criado_em timestamptz not null default now(),
   constraint tenant_cnpj_aceito_uk unique (tenant_id, cnpj)
 );
@@ -92,7 +98,7 @@ grant all on table public.tenant_cnpj_aceito to service_role;
 create policy tca_select on public.tenant_cnpj_aceito for select
   using (tenant_id = (select public.current_tenant_id()));
 create policy tca_insert on public.tenant_cnpj_aceito for insert
-  with check (tenant_id = (select public.current_tenant_id()) and (select public.is_tenant_admin()));
+  with check (tenant_id = (select public.current_tenant_id()) and (select public.is_tenant_admin()) and (criado_por is null or criado_por = (select auth.uid())));
 create policy tca_delete on public.tenant_cnpj_aceito for delete
   using (tenant_id = (select public.current_tenant_id()) and (select public.is_tenant_admin()));
 -- Exigidas pela trava C260 (leitor não grava), como no cadastro de fornecedor; só o administrador grava de fato (tca_insert, tca_delete).
@@ -285,7 +291,8 @@ begin
   if not found or not f.ativo or not f.homologado_ligante then
     raise exception 'O fornecedor deste pedido não está homologado para ligante. Fale com o administrador da empresa.' using errcode = '23514';
   end if;
-  select * into n from public.nota_fiscal where id = p_nota and tenant_id = v_tenant and public.pode_escrever_obra(obra_id);
+  -- A nota tem de ter nascido nesta transação (criado_em = now()): só nota_fiscal_gravar_com_pedido passa por aqui, depois de conferir emitente e destinatário.
+  select * into n from public.nota_fiscal where id = p_nota and tenant_id = v_tenant and public.pode_escrever_obra(obra_id) and criado_em = now();
   if not found then
     raise exception 'Nota não encontrada.' using errcode = 'P0002';
   end if;
@@ -525,6 +532,10 @@ begin
     v_peso := 0; v_num := ult.nota_numero; v_chegou := ult.chegou_em; v_tanque := ult.tanque_id; v_nota := e.nota_fiscal_id; v_densidade := ult.densidade_20_kgm3; v_serie := ult.nota_serie;
   else
     v_nota := coalesce(p_nota_id, e.nota_fiscal_id);
+    -- Entrega que já tem nota não troca de nota na chegada (a nota ligada passou pelas conferências de emitente e destinatário). Entrega sem nota segue aceitando p_nota_id (0255).
+    if e.nota_fiscal_id is not null and v_nota <> e.nota_fiscal_id then
+      raise exception 'A nota precisa ser da mesma usina, do mesmo ligante e do mesmo fornecedor da entrega.' using errcode = '23503';
+    end if;
     if v_peso is null or v_peso <= 0 then
       raise exception 'O peso recebido deve ser maior que zero.' using errcode = '23514';
     end if;
@@ -551,6 +562,7 @@ begin
         raise exception 'A série digitada não é a da nota ligada a esta entrega.' using errcode = '23514';
       end if;
       v_num := btrim(n.numero);
+      v_serie := coalesce(v_serie, n.serie);
       if exists (select 1 from public.ligante_entrega x where x.nota_fiscal_id = v_nota and x.id <> e.id and x.cancelada_em is null) then
         raise exception 'Esta nota já está ligada a outra entrega.' using errcode = '23505';
       end if;
