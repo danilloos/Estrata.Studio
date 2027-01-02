@@ -51,6 +51,18 @@ describe("lerXml (leitor compartilhado)", () => {
     expect(() => lerXml(`<a b="x`)).toThrow(/malformado/);
   });
 
+  it("atributos: nome de 1 MB sem valor entre aspas não trava (tempo linear)", () => {
+    const hostil = `<NFe ${"b".repeat(1_000_000)}=x></NFe>`;
+    const t0 = Date.now();
+    lerXml(hostil);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
+  it("atributos: palavra solta e espaço em volta do '=' não atrapalham", () => {
+    const raiz = lerXml(`<r solto outro = 'a&amp;b' x:y="2"  />`);
+    expect(raiz.attrs).toEqual({ outro: "a&b", y: "2" });
+  });
+
   it("não trava com 1 MB de aspas abertas (tempo linear)", () => {
     const lixo = `<a "`.repeat(250_000);
     const t0 = Date.now();

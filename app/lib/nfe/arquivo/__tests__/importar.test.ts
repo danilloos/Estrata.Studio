@@ -7,6 +7,8 @@ const h = vi.hoisted(() => ({
   tabelas: {} as Record<string, Record<string, unknown>[]>,
   erros: {} as Record<string, { code?: string; message: string }>,
   inseridos: [] as { tabela: string; row: Record<string, unknown> }[],
+  filtros: [] as { c: string; op: string; v: string }[],
+  ordens: [] as unknown[][],
   seq: 0,
   rpc: vi.fn(),
   upload: vi.fn(),
@@ -43,9 +45,15 @@ function tabela(nome: string) {
     select: () => b,
     eq: (c: string, v: unknown) => (filtros.push((r) => r[c] === v), b),
     is: (c: string, v: unknown) => (filtros.push((r) => (r[c] ?? null) === v), b),
+    // Só o operador `match` (expressão regular do PostgREST) é imitado.
+    filter: (c: string, op: string, v: string) => (
+      h.filtros.push({ c, op, v }),
+      filtros.push((r) => op === "match" && new RegExp(v).test(String(r[c] ?? ""))),
+      b
+    ),
     in: (c: string, vs: unknown[]) => (filtros.push((r) => vs.includes(r[c])), b),
     limit: () => b,
-    order: () => b,
+    order: (...a: unknown[]) => (h.ordens.push(a), b),
     insert: (row: Record<string, unknown>) => ((insercao = row), b),
     maybeSingle: async () => resolver("uma"),
     single: async () => resolver("uma"),
@@ -65,6 +73,7 @@ const LIG = "00000000-0000-0000-0000-0000000000a1";
 const USINA = "00000000-0000-0000-0000-0000000000a2";
 const TANQUE = "00000000-0000-0000-0000-0000000000a3";
 const FORN = "00000000-0000-0000-0000-0000000000a4";
+const LOCAL = "00000000-0000-0000-0000-0000000000a5";
 const N1 = "00000000-0000-0000-0000-0000000000b1";
 const N2 = "00000000-0000-0000-0000-0000000000b2";
 const CHAVE = montarChave();
@@ -93,8 +102,9 @@ function base() {
     app_user: [{ id: "u1", tenant_id: "t1" }],
     ligante: [{ id: LIG }],
     usina: [{ id: USINA }],
-    tanque_ligante: [{ id: TANQUE }],
-    local_entrega: [],
+    usina_obra: [{ usina_id: USINA, obra_id: OBRA }],
+    tanque_ligante: [{ id: TANQUE, obra_id: OBRA }],
+    local_entrega: [{ id: LOCAL, obra_id: OBRA }],
     fornecedor: [],
     nota_fiscal: [],
     anexo: [],
@@ -105,6 +115,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.erros = {};
   h.inseridos = [];
+  h.filtros = [];
+  h.ordens = [];
   h.seq = 0;
   base();
   h.rpc.mockResolvedValue({ data: "nota-nova", error: null });
@@ -167,6 +179,76 @@ describe("analisarArquivoNfe", () => {
     const r = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
     if (!r.ok) throw new Error(r.error);
     expect(r.repetida).toMatchObject({ id: N1, criterio: "numero_sem_cnpj", diferencas: [] });
+  });
+
+  it("A1: nota digitada com zeros à esquerda ('001234') é a mesma nota do arquivo (1234), por CNPJ e sem CNPJ", async () => {
+    h.tabelas.nota_fiscal = [gravada({ chave_acesso: null, numero: "001234" })];
+    const com = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
+    if (!com.ok) throw new Error(com.error);
+    expect(com.repetida).toMatchObject({ id: N1, criterio: "numero_cnpj" });
+
+    h.tabelas.nota_fiscal = [gravada({ chave_acesso: null, numero: "000001234", emitente_cnpj: null })];
+    const sem = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
+    if (!sem.ok) throw new Error(sem.error);
+    expect(sem.repetida).toMatchObject({ id: N1, criterio: "numero_sem_cnpj" });
+  });
+
+  it("A1: a expressão leva só dígitos e não casa número diferente (12340, 01235, 234)", async () => {
+    h.tabelas.nota_fiscal = [
+      gravada({ id: "x1", chave_acesso: null, numero: "12340" }),
+      gravada({ id: "x2", chave_acesso: null, numero: "01235" }),
+      gravada({ id: "x3", chave_acesso: null, numero: "234" }),
+    ];
+    const r = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.repetida).toBeNull();
+    expect(h.filtros).toContainEqual({ c: "numero", op: "match", v: "^0*1234$" });
+    for (const f of h.filtros) expect(f.v).toMatch(/^\^0\*\d+\$$/);
+  });
+
+  it("A1: mais de uma nota casa: fica a mais antiga (ordem por criado_em crescente) e não quebra", async () => {
+    h.tabelas.nota_fiscal = [
+      gravada({ id: N1, chave_acesso: null, numero: "1234" }),
+      gravada({ id: N2, chave_acesso: null, numero: "01234" }),
+    ];
+    const r = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.repetida).toMatchObject({ id: N1 });
+    expect(h.ordens).toContainEqual(["criado_em", { ascending: true }]);
+  });
+
+  it("M1: nota digitada sem CNPJ de OUTRO fornecedor não é a repetida (e criar segue)", async () => {
+    h.tabelas.fornecedor = [{ id: FORN, nome: "Outro Fornecedor", cnpj: "99.999.999/0001-99", ativo: true }];
+    h.tabelas.nota_fiscal = [gravada({ chave_acesso: null, emitente_cnpj: null, fornecedor_id: FORN })];
+    const r = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.repetida).toBeNull();
+    const g = await gravar();
+    expect(g).toMatchObject({ ok: true, acao: "criar" });
+  });
+
+  it("M1: fornecedor sem CNPJ cadastrado, com o mesmo CNPJ (com máscara) ou sem fornecedor segue repetida", async () => {
+    for (const forn of [
+      { id: FORN, nome: "Sem CNPJ", cnpj: null, ativo: true },
+      { id: FORN, nome: "Mesmo", cnpj: "11.222.333/0001-81", ativo: true },
+    ]) {
+      h.tabelas.fornecedor = [forn];
+      h.tabelas.nota_fiscal = [gravada({ chave_acesso: null, emitente_cnpj: null, fornecedor_id: FORN })];
+      const r = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
+      if (!r.ok) throw new Error(r.error);
+      expect(r.repetida).toMatchObject({ id: N1, criterio: "numero_sem_cnpj" });
+    }
+  });
+
+  it("M1: com duas digitadas, a primeira de outro fornecedor, vale a outra", async () => {
+    h.tabelas.fornecedor = [{ id: FORN, nome: "Outro", cnpj: "99999999000199", ativo: true }];
+    h.tabelas.nota_fiscal = [
+      gravada({ id: N1, chave_acesso: null, emitente_cnpj: null, fornecedor_id: FORN }),
+      gravada({ id: N2, chave_acesso: null, emitente_cnpj: null, fornecedor_id: null }),
+    ];
+    const r = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.repetida).toMatchObject({ id: N2 });
   });
 
   it("mesmo número em outra obra e sem chave igual não é repetida", async () => {
@@ -359,6 +441,28 @@ describe("gravarArquivoNfe", () => {
     expect(r.error.toLowerCase()).toContain(palavra);
     expect(h.upload).not.toHaveBeenCalled();
     expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it("B10: usina, tanque e local de outra obra do mesmo cliente são recusados com a frase de 'não encontrado'", async () => {
+    const OUTRO = "00000000-0000-0000-0000-0000000000c1";
+    h.tabelas.usina.push({ id: OUTRO });
+    h.tabelas.usina_obra.push({ usina_id: OUTRO, obra_id: OUTRA_OBRA });
+    h.tabelas.tanque_ligante.push({ id: OUTRO, obra_id: OUTRA_OBRA });
+    h.tabelas.local_entrega.push({ id: OUTRO, obra_id: OUTRA_OBRA });
+    for (const [extra, palavra] of [
+      [{ usina_id: OUTRO }, "usina"],
+      [{ tanque_id: OUTRO }, "tanque"],
+      [{ local_entrega_id: OUTRO }, "local"],
+    ] as const) {
+      const r = await gravar(extra);
+      if (r.ok) throw new Error("devia recusar");
+      expect(r.error.toLowerCase()).toContain(palavra);
+      expect(r.error).toContain("não encontrad");
+    }
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalled();
+    const certo = await gravar({ usina_id: USINA, tanque_id: TANQUE, local_entrega_id: LOCAL });
+    expect(certo.ok).toBe(true);
   });
 
   it("emitente sem cadastro cria o fornecedor (nome e CNPJ do arquivo) e usa o id novo", async () => {

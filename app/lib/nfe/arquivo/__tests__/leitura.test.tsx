@@ -152,6 +152,21 @@ describe("lerArquivoNfe: XML", () => {
     expect(r.ok).toBe(false);
   });
 
+  it("XML em Latin-1 sem declaração de codificação é recusado, em vez de gravar acento quebrado", async () => {
+    const xml = nfeXml({ cStat: false }).replace(/^<\?xml[^>]*\?>/, "").replace("Venda de producao", "Venda de produção");
+    const r = await lerArquivoNfe(Buffer.from(xml, "latin1"), "nota.xml");
+    expect(r).toEqual({
+      ok: false,
+      erro: "O XML não está em UTF-8. Envie o arquivo original baixado do emissor ou do portal.",
+    });
+  });
+
+  it("XML em UTF-8 com acento segue valendo", async () => {
+    const xml = nfeXml().replace("Venda de producao", "Venda de produção");
+    const r = await lerArquivoNfe(enc(xml), "nota.xml");
+    expect(r.ok && r.nota.cabecalho.natureza_operacao).toBe("Venda de produção do estabelecimento");
+  });
+
   it("XML acima de 1 MB é recusado antes de ler", async () => {
     const r = await lerArquivoNfe(enc(`<?xml version="1.0"?><a>${"x".repeat(XML_MAX_BYTES)}</a>`), "grande.xml");
     expect(r).toEqual({ ok: false, erro: expect.stringMatching(/1 MB/) });

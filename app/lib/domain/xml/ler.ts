@@ -36,20 +36,42 @@ export function decodificarEntidades(s: string): string {
 }
 
 const NOME_TAG = /^(\/?)([A-Za-z_][\w:.-]*)/;
-const ATRIBUTO = /([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-
 function nomeLocal(n: string): string {
   const i = n.indexOf(":");
   return i < 0 ? n : n.slice(i + 1);
 }
 
+const INICIO_NOME = /[A-Za-z_]/;
+const CORPO_NOME = /[\w:.-]/;
+const ESPACO = /\s/;
+
+/** Atributos `nome="valor"` ou `nome='valor'`, numa única passada (cada posição é olhada uma vez). */
 function lerAtributos(trecho: string): Record<string, string> {
   const attrs: Record<string, string> = {};
-  if (trecho.indexOf("=") < 0) return attrs;
-  ATRIBUTO.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = ATRIBUTO.exec(trecho)) !== null) {
-    attrs[nomeLocal(m[1])] = decodificarEntidades(m[2] ?? m[3] ?? "");
+  const n = trecho.length;
+  let i = 0;
+  while (i < n) {
+    if (!INICIO_NOME.test(trecho[i])) {
+      i++;
+      continue;
+    }
+    const ini = i;
+    while (i < n && CORPO_NOME.test(trecho[i])) i++;
+    const nome = trecho.slice(ini, i);
+    let j = i;
+    while (j < n && ESPACO.test(trecho[j])) j++;
+    if (trecho[j] !== "=") continue; // palavra solta: segue depois dela
+    j++;
+    while (j < n && ESPACO.test(trecho[j])) j++;
+    const aspa = trecho[j];
+    if (aspa !== '"' && aspa !== "'") {
+      i = j;
+      continue;
+    }
+    const f = trecho.indexOf(aspa, j + 1);
+    if (f < 0) break; // aspa sem fechamento: nada mais a ler
+    attrs[nomeLocal(nome)] = decodificarEntidades(trecho.slice(j + 1, f));
+    i = f + 1;
   }
   return attrs;
 }

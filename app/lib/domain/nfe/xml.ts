@@ -22,6 +22,10 @@ export type { NotaLida, ResultadoNfe } from "./tipos";
 const TAMANHO_MAXIMO_BYTES = 1_048_576; // 1 MB
 const PROFUNDIDADE_MAXIMA = 50;
 
+const ORIENTACAO_UTF8 = "Envie o arquivo original baixado do emissor ou do portal.";
+/** Frase do XML que não é UTF-8 válido (quem decodifica os bytes usa a mesma). */
+export const MSG_XML_NAO_UTF8 = `O XML não está em UTF-8. ${ORIENTACAO_UTF8}`;
+
 class Recusa extends Error {}
 
 // --- números em texto decimal --------------------------------------------------------------------
@@ -149,7 +153,7 @@ function recusarOutroDocumento(raiz: NoXml): never {
 function verificarCodificacao(t: string): void {
   const m = /^﻿?\s*<\?xml[^>]*?encoding\s*=\s*["']([^"']+)["']/i.exec(t.slice(0, 300));
   if (m && m[1].toUpperCase().replace("_", "-") !== "UTF-8") {
-    throw new Recusa(`O XML está em ${m[1]}; só aceitamos UTF-8. Gere o arquivo de novo em UTF-8.`);
+    throw new Recusa(`O XML declara ${m[1]} e não está em UTF-8. ${ORIENTACAO_UTF8}`);
   }
 }
 
@@ -250,6 +254,9 @@ function ler(t: string): NotaLida {
   const dets = filhos(inf, "det");
   if (dets.length === 0) throw new Recusa("A nota não tem nenhum item (det).");
   const itens = dets.map((d, i) => lerItem(d, i, l));
+  if (new Set(itens.map((it) => it.numero_item)).size !== itens.length) {
+    throw new Recusa("O XML traz dois itens com o mesmo número. Confira o arquivo.");
+  }
   const quantidade_t = somarToneladas(itens);
   if (quantidade_t === null) l.naoLidos.push("quantidade_t");
 

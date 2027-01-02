@@ -700,21 +700,41 @@ export async function buscarNotaRepetida(
   q: { chave: string | null; numero: string | null; cnpj: string | null }
 ): Promise<{ nota: NotaRepetida; criterio: CriterioRepetida } | null> {
   const supabase = await createServerClient();
-  const ler = async (criterio: CriterioRepetida, filtrar: (b: any) => any) => {
-    const { data, error } = await filtrar(supabase.from("nota_fiscal").select(COLUNAS_NOTA_GRAVADA)).maybeSingle();
+  // Mais de uma linha pode casar (zeros à esquerda): vêm da mais antiga para a mais nova, nunca `maybeSingle`.
+  const ler = async (filtrar: (b: any) => any): Promise<NotaRepetida[]> => {
+    const { data, error } = await filtrar(supabase.from("nota_fiscal").select(COLUNAS_NOTA_GRAVADA))
+      .order("criado_em", { ascending: true })
+      .limit(50);
     if (error) throw error;
-    return data ? { nota: data as NotaRepetida, criterio } : null;
+    return (data ?? []) as NotaRepetida[];
   };
+  // Número só de dígitos casa com a nota gravada mesmo com zeros à esquerda ("000123" = "123"); senão, igualdade exata.
+  // A expressão só é montada com dígitos, nunca com texto livre.
+  const comNumero = (b: any) => {
+    const n = q.numero as string;
+    return /^\d+$/.test(n) ? b.filter("numero", "match", `^0*${n.replace(/^0+(?=\d)/, "")}$`) : b.eq("numero", n);
+  };
+
   if (q.chave) {
-    const r = await ler("chave", (b) => b.eq("chave_acesso", q.chave));
-    if (r) return r;
+    const [nota] = await ler((b) => b.eq("chave_acesso", q.chave));
+    if (nota) return { nota, criterio: "chave" };
   }
   if (q.numero && q.cnpj) {
-    const r = await ler("numero_cnpj", (b) => b.eq("obra_id", obraId).eq("numero", q.numero).eq("emitente_cnpj", q.cnpj));
-    if (r) return r;
+    const [nota] = await ler((b) => comNumero(b.eq("obra_id", obraId)).eq("emitente_cnpj", q.cnpj));
+    if (nota) return { nota, criterio: "numero_cnpj" };
   }
   if (q.numero) {
-    return ler("numero_sem_cnpj", (b) => b.eq("obra_id", obraId).eq("numero", q.numero).is("emitente_cnpj", null));
+    const candidatas = await ler((b) => comNumero(b.eq("obra_id", obraId)).is("emitente_cnpj", null));
+    for (const nota of candidatas) {
+      // Nota digitada de OUTRO fornecedor (CNPJ cadastrado diferente do emitente do arquivo) não é a mesma nota.
+      if (q.cnpj && nota.fornecedor_id) {
+        const { data, error } = await supabase.from("fornecedor").select("cnpj").eq("id", nota.fornecedor_id).maybeSingle();
+        if (error) throw error;
+        const cnpjDele = soDigitos((data as { cnpj: string | null } | null)?.cnpj);
+        if (cnpjDele && cnpjDele !== q.cnpj) continue;
+      }
+      return { nota, criterio: "numero_sem_cnpj" };
+    }
   }
   return null;
 }
@@ -748,6 +768,24 @@ export async function idsLegiveis(tabela: TabelaReferencia, ids: string[]): Prom
   if (ids.length === 0) return new Set();
   const supabase = await createServerClient();
   const { data, error } = await supabase.from(tabela).select("id").in("id", ids);
+  if (error) throw error;
+  return new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+}
+
+/**
+ * Dos `ids`, os que pertencem à obra. Tanque e local de entrega têm `obra_id`; a usina atende a obra pelo vínculo `usina_obra`
+ * (0127; o `usina.obra_id` da 0001 é legado e pode ser nulo). Ligante e fornecedor são do cliente, sem obra: não passam aqui.
+ * Erro de leitura lança.
+ */
+export async function idsDaObra(tabela: "usina" | "tanque_ligante" | "local_entrega", ids: string[], obraId: string): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const supabase = await createServerClient();
+  if (tabela === "usina") {
+    const { data, error } = await supabase.from("usina_obra").select("usina_id").eq("obra_id", obraId).in("usina_id", ids);
+    if (error) throw error;
+    return new Set(((data ?? []) as { usina_id: string }[]).map((r) => r.usina_id));
+  }
+  const { data, error } = await supabase.from(tabela).select("id").eq("obra_id", obraId).in("id", ids);
   if (error) throw error;
   return new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
 }

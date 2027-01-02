@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { detectarMimeArquivo, MIME_XML } from "@/lib/anexo/tipo";
 import { lerNfeDanfe } from "@/lib/domain/nfe/danfe";
 import type { NotaLida } from "@/lib/domain/nfe/tipos";
-import { lerNfeXml } from "@/lib/domain/nfe/xml";
+import { lerNfeXml, MSG_XML_NAO_UTF8 } from "@/lib/domain/nfe/xml";
 import { extrairTextoPdf, PDF_MAX_PAGINAS } from "./pdf_texto";
 
 export { PDF_MAX_PAGINAS };
@@ -38,7 +38,13 @@ export async function lerArquivoNfe(bytes: Buffer | Uint8Array, nome: string): P
   const hash = createHash("sha256").update(bytes).digest("hex");
 
   if (tipo === "xml") {
-    const r = lerNfeXml(new TextDecoder("utf-8").decode(bytes));
+    let xml: string;
+    try {
+      xml = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      return { ok: false, erro: MSG_XML_NAO_UTF8 };
+    }
+    const r = lerNfeXml(xml);
     return r.ok ? { ok: true, tipo, nota: r.nota, hash, soImagem: false } : { ok: false, erro: r.erro };
   }
 

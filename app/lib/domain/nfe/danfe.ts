@@ -150,7 +150,11 @@ const LINHA_ITEM = /^(\S+)\s+(.+?)\s+(\d{8})\s+(\d{2,3})\s+(\d{4})\s+(\S+)\s+(\d
 function lerItens(segs: Seg[], de: number, naoLidos: string[]): ItemLido[] {
   const itens: ItemLido[] = [];
   const linhas = new Map<number, string[]>();
-  for (let j = de; j < segs.length; j++) linhas.set(segs[j].linha, [...(linhas.get(segs[j].linha) ?? []), segs[j].raw]);
+  for (let j = de; j < segs.length; j++) {
+    const cels = linhas.get(segs[j].linha);
+    if (cels) cels.push(segs[j].raw);
+    else linhas.set(segs[j].linha, [segs[j].raw]);
+  }
   for (const cels of linhas.values()) {
     const m = LINHA_ITEM.exec(cels.join(" "));
     if (!m) continue;

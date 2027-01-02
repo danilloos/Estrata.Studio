@@ -322,6 +322,13 @@ describe("lerNfeDanfe: o que falta vai para camposNaoLidos", () => {
     expect(n.camposNaoLidos).toContain("emitente_nome");
   });
 
+  it("trechos demais na mesma linha (60 mil, acima dos 20 mil pedidos): leitura em menos de 1 segundo (tempo linear)", () => {
+    const hostil = `CHAVE DE ACESSO\n${CHAVE}\n${CABECALHO_ITENS}\n${"x\t".repeat(60_000)}`;
+    const t0 = Date.now();
+    lerNfeDanfe(hostil);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
   it("frase SEM VALOR FISCAL marca homologação", () => {
     const n = lerNfeDanfe(`CHAVE DE ACESSO\n${CHAVE}\nNF-E EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL`);
     expect(n.cabecalho.homologacao).toBe(true);

@@ -11,7 +11,7 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: avisos.warn, error: vi.fn(), in
 
 import { nfeXml } from "@/lib/domain/nfe/__tests__/exemplo";
 import { lerArquivoNfe } from "../leitura";
-import { lerNoWorker } from "../leitura_worker";
+import { LIMITES_WORKER, lerNoWorker } from "../leitura_worker";
 import { pdfDanfe, pdfSoImagem } from "./pdf_exemplo";
 
 /**
@@ -105,4 +105,55 @@ describe("lerNoWorker: falha do worker vira erro e nunca pendura", () => {
     expect(Date.now() - t0).toBeLessThan(5000);
     expect(r.ok).toBe(false);
   });
+});
+
+describe("lerNoWorker: teto de leituras ao mesmo tempo", () => {
+  it("no máximo 2 ao mesmo tempo; a terceira espera e o tempo dela conta do início da leitura", async () => {
+    let vivos = 0;
+    let maximo = 0;
+    const criar = () => {
+      const w = new Worker("setInterval(() => {}, 1000)", { eval: true });
+      vivos++;
+      maximo = Math.max(maximo, vivos);
+      w.once("exit", () => vivos--);
+      return w;
+    };
+    const t0 = Date.now();
+    const lote = await Promise.all(
+      [1, 2, 3].map(() => lerNoWorker(Buffer.from("x"), "a.pdf", { criar, timeoutMs: 400, esperaFilaMs: 5000 })),
+    );
+    // Cada uma estoura o próprio limite de 400 ms; a terceira só começa depois da primeira: >= ~800 ms no total.
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(750);
+    expect(maximo).toBeLessThanOrEqual(2);
+    for (const r of lote) expect(r).toEqual({ ok: false, erro: expect.stringMatching(/Não foi possível ler o arquivo/) });
+  });
+
+  it("espera na fila acima do teto: volta a frase de falha sem criar worker", async () => {
+    let criados = 0;
+    const criar = () => {
+      criados++;
+      return new Worker("setInterval(() => {}, 1000)", { eval: true });
+    };
+    const longas = [1, 2].map(() => lerNoWorker(Buffer.from("x"), "a.pdf", { criar, timeoutMs: 1500 }));
+    await new Promise((r) => setTimeout(r, 50));
+    const t0 = Date.now();
+    const r = await lerNoWorker(Buffer.from("x"), "a.pdf", { criar, timeoutMs: 1500, esperaFilaMs: 200 });
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(r).toEqual({ ok: false, erro: expect.stringMatching(/Não foi possível ler o arquivo/) });
+    expect(criados).toBe(2);
+    await Promise.all(longas);
+  });
+});
+
+describe("lerNoWorker: teto de memória", () => {
+  it("LIMITES_WORKER: 256 MB de heap antigo", () => {
+    expect(LIMITES_WORKER.maxOldGenerationSizeMb).toBe(256);
+  });
+
+  it("estouro de memória na thread vira a frase de falha e o processo segue vivo", async () => {
+    const guloso = "const a = []; while (true) a.push(new Array(1e6).fill(1));";
+    const criar = () => new Worker(guloso, { eval: true, resourceLimits: { ...LIMITES_WORKER } });
+    const r = await lerNoWorker(Buffer.from("x"), "a.pdf", { criar, timeoutMs: 20_000 });
+    expect(r).toEqual({ ok: false, erro: expect.stringMatching(/Não foi possível ler o arquivo/) });
+  }, 30_000);
 });

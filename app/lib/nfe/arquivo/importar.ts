@@ -11,6 +11,7 @@ import {
   criarFornecedorDoEmitente,
   enviarOriginalNfe,
   gravarNotaArquivo,
+  idsDaObra,
   idsLegiveis,
   registrarAnexoOriginal,
   removerOriginalNfe,
@@ -166,6 +167,16 @@ export async function gravarArquivoNfe(e: EntradaGravacao): Promise<GravarArquiv
       return { ok: false, error: MSG_JA_LANCADA_POR_ARQUIVO };
     }
     const obraDaNota = achada && v.acao === "completar" ? achada.nota.obra_id : e.obraId;
+
+    // Usina, tanque e local têm de ser da obra da nota (a RLS só garante o cliente).
+    const daObra: ["usina" | "tanque_ligante" | "local_entrega", string | undefined][] = [
+      ["usina", v.usina_id],
+      ["tanque_ligante", v.tanque_id],
+      ["local_entrega", v.local_entrega_id],
+    ];
+    for (const [tabela, id] of daObra) {
+      if (id && !(await idsDaObra(tabela, [id], obraDaNota)).has(id)) return { ok: false, error: NAO_ACHADO[tabela] };
+    }
 
     const supabase = await createServerClient();
     const tenantId = await resolveTenantId(supabase, e.userId);

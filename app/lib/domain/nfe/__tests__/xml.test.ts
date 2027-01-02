@@ -169,8 +169,14 @@ describe("lerNfeXml: arquivo hostil ou quebrado (nunca trava)", () => {
     expect(erro(fundo)).toMatch(/profundidade/i);
   });
 
+  it("recusa item repetido no mesmo XML, com frase própria", () => {
+    const xml = nfeXml({ itens: [{}, {}] }).replace('<det nItem="2">', '<det nItem="1">');
+    expect(erro(xml)).toBe("O XML traz dois itens com o mesmo número. Confira o arquivo.");
+  });
+
   it("recusa codificação diferente de UTF-8, dizendo qual", () => {
     expect(erro(nfeXml({ encoding: "ISO-8859-1" }))).toMatch(/ISO-8859-1.*UTF-8/);
+    expect(erro(nfeXml({ encoding: "ISO-8859-1" }))).toMatch(/Envie o arquivo original baixado do emissor ou do portal\.$/);
     expect(ler(nfeXml({ encoding: "utf-8" })).cabecalho.numero).toBe("1234");
   });
 
