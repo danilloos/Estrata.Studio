@@ -5,7 +5,7 @@ import { lerPaginado } from "@/lib/db/paginar";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
-import type { DadosContrato, DadosServico, Empresa, LinhaImportacao, TipoEmpresa, UnidadeServico } from "./schema";
+import type { DadosContrato, Empresa, LinhaImportacao, TipoEmpresa, UnidadeServico } from "./schema";
 
 /**
  * Consultas e escritas de contrato, serviço e preço (migration 0270). Erro de leitura lança: a tela não mostra lista vazia no lugar dele.
@@ -228,40 +228,6 @@ export async function gravarContrato(projetoId: string, dados: DadosContrato, id
     return { ok: false, error: mensagemErroBanco(error, MSG_CONTRATO) };
   }
   return { ok: true, id: (data as { id: string }).id };
-}
-
-/** Serviço novo com o primeiro preço. São dois inserts; se o preço falhar, o serviço recém-criado é apagado. */
-export async function gravarServico(projetoId: string, contratoId: string, dados: DadosServico): Promise<ResultadoId> {
-  const supabase = await createServerClient();
-  const sessao = await tenantDaSessao(supabase);
-  if (!sessao) return { ok: false, error: SEM_SESSAO };
-  const { data, error } = await supabase
-    .from("contrato_servico")
-    .insert({
-      tenant_id: sessao.tenantId,
-      projeto_id: projetoId,
-      contrato_id: contratoId,
-      criado_por: sessao.user.id,
-      codigo: dados.codigo,
-      descricao: dados.descricao,
-      unidade: dados.unidade,
-      quantidade: dados.quantidade,
-      aditivo: dados.aditivo,
-    })
-    .select("id")
-    .single();
-  if (error || !data) {
-    logger.warn({ err: error, contratoId }, "[contratos.gravarServico] servico");
-    return { ok: false, error: mensagemErroBanco(error, MSG_SERVICO) };
-  }
-  const servicoId = (data as { id: string }).id;
-  const preco = await gravarPreco(projetoId, contratoId, servicoId, dados.data_base, dados.preco);
-  if (!preco.ok) {
-    const { error: desfazer } = await supabase.from("contrato_servico").delete().eq("id", servicoId);
-    if (desfazer) logger.warn({ err: desfazer, servicoId }, "[contratos.gravarServico] desfazer");
-    return preco;
-  }
-  return { ok: true, id: servicoId };
 }
 
 /** Preço novo numa data-base. O histórico só cresce: preço gravado não muda. */

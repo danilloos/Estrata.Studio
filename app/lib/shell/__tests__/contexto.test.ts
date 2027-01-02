@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  * obra fica coberto por `app/(operacao)/__tests__/layout.paralelo.test.tsx` (intacto); aqui, o
  * caso novo: sem obra ativa.
  */
-const h = vi.hoisted(() => ({ podeEscrever: vi.fn(), membership: vi.fn(), faixas: vi.fn(), cor: null as string | null, lidas: [] as string[] }));
+const h = vi.hoisted(() => ({ podeEscrever: vi.fn(), temEmpresa: vi.fn(), membership: vi.fn(), faixas: vi.fn(), cor: null as string | null, lidas: [] as string[] }));
 
 const OBRAS = [
   { id: "o1", projeto_id: "p1", projeto_nome: "Concessão", nome: "Obra 1", codigo: "O1", role: "gestor", situacao: "pausado" },
@@ -13,6 +13,7 @@ const OBRAS = [
 
 vi.mock("@/lib/auth", () => ({
   podeEscrever: (...a: unknown[]) => h.podeEscrever(...a),
+  temEmpresa: (...a: unknown[]) => h.temEmpresa(...a),
   listAccessibleObras: async () => OBRAS,
 }));
 vi.mock("@/lib/tarefa/queries", () => ({ countTarefasAtivasUsuario: async () => 0 }));
@@ -50,6 +51,7 @@ const USER = { id: "u1", email: "u@x.com" };
 
 beforeEach(() => {
   h.podeEscrever.mockReset().mockResolvedValue(true);
+  h.temEmpresa.mockReset().mockResolvedValue(false);
   h.membership.mockReset().mockResolvedValue({ data: [{ projeto_id: "p1", role: "gestor" }], error: null });
   h.faixas.mockReset().mockResolvedValue({ data: [], error: null });
   h.lidas.length = 0;
@@ -61,6 +63,25 @@ describe("montarContextoShell — cliente", () => {
     expect(h.lidas).toEqual(["id, nome, logo_url, logo_branca_url, cor_acento"]);
     expect(ctx.corAcento).toBe("#064B63");
     expect(ctx.sidebar.cliente).toEqual({ nome: "N", logoUrl: "https://x.test/l.png", logoBrancaUrl: "https://x.test/b.png" });
+  });
+});
+
+describe("montarContextoShell — acesso a Contratos (0270)", () => {
+  it("pessoa ligada a uma empresa: o menu recebe contratos = true", async () => {
+    h.temEmpresa.mockResolvedValue(true);
+    const ctx = await montarContextoShell(USER, "o1");
+    expect(ctx.sidebar.contratos).toBe(true);
+  });
+
+  it("pessoa sem empresa: contratos = false", async () => {
+    const ctx = await montarContextoShell(USER, "o1");
+    expect(ctx.sidebar.contratos).toBe(false);
+  });
+
+  it("leitura falhou: o menu monta e contratos = false", async () => {
+    h.temEmpresa.mockRejectedValue(new Error("falhou"));
+    const ctx = await montarContextoShell(USER, "o1");
+    expect(ctx.sidebar.contratos).toBe(false);
   });
 });
 

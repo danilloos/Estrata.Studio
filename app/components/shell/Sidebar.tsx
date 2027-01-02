@@ -61,6 +61,8 @@ export interface SidebarContext {
   administra?: boolean;
   /** T-275 M3: mostra o grupo Plataforma (só Master). Padrão: não. */
   plataforma?: boolean;
+  /** 0270: pessoa ligada a uma empresa vê "Contratos" mesmo sem papel de gestão. Padrão: não. */
+  contratos?: boolean;
   /** 0204: cadastros manuais de aplicação esperando decisão na obra aberta (0 ou ausente = sem selo). */
   aplicacoesPendentes?: number;
 }
@@ -118,6 +120,7 @@ export function Sidebar({
   const groups = menuDoPapel(context.papel, {
     administra: Boolean(context.administra),
     plataforma: Boolean(context.plataforma),
+    contratos: Boolean(context.contratos),
   });
   const loading = useRouteProgress();
   const { cliente } = context;

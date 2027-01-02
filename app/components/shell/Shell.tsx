@@ -71,6 +71,7 @@ export function Shell({ sidebar, topbar, children }: ShellProps) {
   const grupos = menuDoPapel(sidebar.papel, {
     administra: Boolean(sidebar.administra),
     plataforma: Boolean(sidebar.plataforma),
+    contratos: Boolean(sidebar.contratos),
   });
   // T-275 M4: menu curto (apontador, fiscal da usina) = barra inferior no celular, sem gaveta.
   const barra = usaBarraInferior(grupos);

@@ -390,6 +390,15 @@ describe("Sidebar", () => {
       expect(container.querySelector('[data-nav-item="/admin/clientes"]')).toBeNull();
     });
 
+    it("Contratos (0270): operador só vê o item quando está ligado a uma empresa", () => {
+      mockPathname.mockReturnValue("/home");
+      const sem = render(<Sidebar context={{ ...CTX, papel: "operador" }} />);
+      expect(sem.container.querySelector('[data-nav-item="/contratos"]')).toBeNull();
+      sem.unmount();
+      const com = render(<Sidebar context={{ ...CTX, papel: "operador", contratos: true }} />);
+      expect(com.container.querySelector('[data-nav-item="/contratos"]')).not.toBeNull();
+    });
+
     it("Master Admin: Plataforma é o primeiro grupo", () => {
       mockPathname.mockReturnValue("/home");
       const { container } = render(

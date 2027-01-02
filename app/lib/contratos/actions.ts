@@ -23,7 +23,6 @@ import {
   getContrato,
   gravarContrato,
   gravarPreco,
-  gravarServico,
   importarServicos,
   ligarEmpresa,
   obterContrato,
@@ -135,8 +134,13 @@ export async function salvarServicoAction(formData: FormData): Promise<SimplesSt
   });
   if (!parsed.success) return { ok: false, error: "Verifique os campos.", fieldErrors: fieldErrorsOf(parsed.error) };
   const { contrato } = achado;
-  const r = await gravarServico(contrato.projeto_id, contrato.id, { ...parsed.data, aditivo: parsed.data.aditivo ?? null });
+  const { codigo, descricao, unidade, quantidade, preco, aditivo } = parsed.data;
+  // Serviço e primeiro preço saem na mesma transação do banco (mesma função da importação, com uma linha só).
+  const r = await importarServicos(contrato.id, parsed.data.data_base, [{ codigo, descricao, unidade, quantidade, preco, aditivo: aditivo ?? null }]);
   if (!r.ok) return { ok: false, error: r.error };
+  if (r.criados === 0) {
+    return { ok: false, error: "Já existe serviço com este código e aditivo neste contrato. Para outro preço, use Novo preço." };
+  }
   revalidar(contrato.id);
   return { ok: true };
 }

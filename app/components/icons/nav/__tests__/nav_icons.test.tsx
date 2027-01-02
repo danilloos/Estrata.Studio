@@ -22,6 +22,12 @@ describe("ícones do menu", () => {
     expect(Object.keys(nav.NAV_ICON_BY_HREF).sort()).toEqual([...ROTAS].sort());
   });
 
+  it("/contratos tem ícone próprio (DECISÃO-342/344), não o de notas fiscais", () => {
+    expect(nav.ContratosIcon).toBeTypeOf("function");
+    expect(nav.NAV_ICON_BY_HREF["/contratos"]).toBe(nav.ContratosIcon);
+    expect(nav.ContratosIcon).not.toBe(nav.NotasFiscaisIcon);
+  });
+
   it.each(ROTAS)("%s renderiza svg no padrão da família", (rota) => {
     const Icon = nav.NAV_ICON_BY_HREF[rota];
     const { container } = render(<Icon />);

@@ -9,7 +9,6 @@ const h = vi.hoisted(() => ({
   getContrato: vi.fn(),
   obterContrato: vi.fn(),
   gravarContrato: vi.fn(),
-  gravarServico: vi.fn(),
   gravarPreco: vi.fn(),
   encerrar: vi.fn(),
   importarServicos: vi.fn(),
@@ -31,7 +30,6 @@ vi.mock("../queries", () => ({
   getContrato: h.getContrato,
   obterContrato: h.obterContrato,
   gravarContrato: h.gravarContrato,
-  gravarServico: h.gravarServico,
   gravarPreco: h.gravarPreco,
   encerrarContrato: h.encerrar,
   importarServicos: h.importarServicos,
@@ -78,7 +76,6 @@ beforeEach(() => {
   h.getContrato.mockResolvedValue({ id: CONTRATO, projeto_id: PROJETO, encerrado_em: null });
   h.obterContrato.mockResolvedValue({ contrato: { id: CONTRATO, projeto_id: PROJETO, encerrado_em: null }, servicos: [] });
   h.gravarContrato.mockResolvedValue({ ok: true, id: CONTRATO });
-  h.gravarServico.mockResolvedValue({ ok: true, id: SERVICO });
   h.gravarPreco.mockResolvedValue({ ok: true });
   h.encerrar.mockResolvedValue({ ok: true });
   h.importarServicos.mockResolvedValue({ ok: true, criados: 1, precos: 1 });
@@ -106,7 +103,7 @@ describe("ações de contrato: permissão antes do banco", () => {
       await analisarServicosAction(form({ contratoId: CONTRATO, dataBase: "2027-01-01", arquivo })),
     ];
     for (const r of resultados) expect(r).toEqual({ ok: false, error: SEM_PERMISSAO });
-    for (const f of [h.gravarContrato, h.gravarServico, h.gravarPreco, h.encerrar, h.importarServicos]) expect(f).not.toHaveBeenCalled();
+    for (const f of [h.gravarContrato, h.gravarPreco, h.encerrar, h.importarServicos]) expect(f).not.toHaveBeenCalled();
   });
 
   it("a concessão do contrato vem do banco, nunca do formulário", async () => {
@@ -114,7 +111,24 @@ describe("ações de contrato: permissão antes do banco", () => {
     f.set("projetoId", "00000000-0000-0000-0000-0000000000ff");
     await salvarServicoAction(f);
     expect(h.podeVerPreco).toHaveBeenCalledWith(PROJETO);
-    expect(h.gravarServico).toHaveBeenCalledWith(PROJETO, CONTRATO, expect.objectContaining({ codigo: "S-01", unidade: "m2", quantidade: 10.5, preco: 7.25 }));
+    // Serviço novo e primeiro preço saem numa chamada só (função do banco, uma transação), com uma linha.
+    expect(h.importarServicos).toHaveBeenCalledTimes(1);
+    expect(h.importarServicos).toHaveBeenCalledWith(CONTRATO, "2027-01-01", [
+      { codigo: "S-01", descricao: "Serviço de teste", unidade: "m2", quantidade: 10.5, preco: 7.25, aditivo: null },
+    ]);
+  });
+
+  it("serviço que já existe (nada criado) é recusado com frase, sem somar preço em silêncio", async () => {
+    h.importarServicos.mockResolvedValue({ ok: true, criados: 0, precos: 1 });
+    const r = await salvarServicoAction(SERVICO_FORM());
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/já existe serviço com este código/i);
+  });
+
+  it("erro do banco ao cadastrar serviço volta como frase", async () => {
+    h.importarServicos.mockResolvedValue({ ok: false, error: "Já existe preço com esta data-base para o serviço S-01." });
+    const r = await salvarServicoAction(SERVICO_FORM());
+    expect(r).toEqual({ ok: false, error: "Já existe preço com esta data-base para o serviço S-01." });
   });
 
   it("contrato novo usa a concessão da obra ativa", async () => {
@@ -132,7 +146,7 @@ describe("ações de contrato: permissão antes do banco", () => {
     h.getContrato.mockResolvedValue({ id: CONTRATO, projeto_id: PROJETO, encerrado_em: "2027-02-01T10:00:00Z" });
     expect((await salvarServicoAction(SERVICO_FORM())).ok).toBe(false);
     expect((await novoPrecoAction(PRECO_FORM())).ok).toBe(false);
-    expect(h.gravarServico).not.toHaveBeenCalled();
+    expect(h.importarServicos).not.toHaveBeenCalled();
     expect(h.gravarPreco).not.toHaveBeenCalled();
   });
 
@@ -143,7 +157,7 @@ describe("ações de contrato: permissão antes do banco", () => {
     const r = await salvarServicoAction(f);
     expect(r.ok).toBe(false);
     expect(!r.ok && r.fieldErrors).toEqual(expect.objectContaining({ unidade: expect.any(String), preco: expect.any(String) }));
-    expect(h.gravarServico).not.toHaveBeenCalled();
+    expect(h.importarServicos).not.toHaveBeenCalled();
   });
 
   it("falha ao ler o contrato vira frase, sem gravar", async () => {

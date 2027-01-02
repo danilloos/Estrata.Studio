@@ -1,5 +1,5 @@
 import "server-only";
-import { listAccessibleObras, podeEscrever, type ObraSummary } from "@/lib/auth";
+import { listAccessibleObras, podeEscrever, temEmpresa, type ObraSummary } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
 import { countTarefasAtivasUsuario } from "@/lib/tarefa/queries";
 import { contarPendentesDoMenu } from "@/lib/descarga/pendentes_menu";
@@ -56,7 +56,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
 
   // T-219 #17: 1ª onda — leituras que não dependem uma da outra saem juntas (eram 7 idas ao
   // banco em série em toda tela interna).
-  const [escreve, obrasAcessiveis, tenantRow, appUserRow, pc, tarefasCount, aceitou, aplicacoesPendentes, vinculos, faixas] = await Promise.all([
+  const [escreve, obrasAcessiveis, tenantRow, appUserRow, pc, tarefasCount, aceitou, aplicacoesPendentes, vinculos, faixas, contratos] = await Promise.all([
     // T-214 D2: o leitor so le; o contexto esconde os controles de escrita.
     // Sem obra não chama o banco (`podeEscrever(null)` cairia no cookie, que aqui pode estar velho).
     obraId ? podeEscrever(obraId) : Promise.resolve(false),
@@ -79,6 +79,8 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     // Km da 1ª faixa de cada obra: a RLS já limita as faixas às concessões do usuário (as mesmas das obras acessíveis);
     // casa com as obras acessíveis em memória, abaixo.
     lerFaixas(supabase),
+    // 0270: quem está ligado a uma empresa vê "Contratos" no menu mesmo sem papel de gestão. Falha = sem o item.
+    lerTemEmpresa(),
   ]);
   const precisaAceitar = !aceitou && !pc?.isPlatformAdmin;
 
@@ -162,7 +164,7 @@ export async function montarContextoShell(user: UsuarioShell, obraId: string | n
     situacaoObra: obraAtiva?.situacao ?? null,
     clienteId: (tenantRow.data?.id as string | undefined) ?? null,
     corAcento: (tenantRow.data?.cor_acento as string | null) ?? null,
-    sidebar: { tarefasCount, aplicacoesPendentes, papel: papelMenu, cliente: { nome: tenantNome, logoUrl, logoBrancaUrl }, ...acessoAdmin },
+    sidebar: { tarefasCount, aplicacoesPendentes, papel: papelMenu, cliente: { nome: tenantNome, logoUrl, logoBrancaUrl }, ...acessoAdmin, contratos },
     topbar: {
       concessoes,
       ...(trecho ? { trecho } : {}),
@@ -251,6 +253,16 @@ function montarTrecho(
 }
 
 type FaixaKmRow = { obra_id: string; ordem: number; rodovia: string; km_inicial: number; km_final: number };
+
+/** 0270: a leitura que liga a pessoa a uma empresa não pode derrubar o menu: falhou, trata como sem empresa. */
+async function lerTemEmpresa(): Promise<boolean> {
+  try {
+    return (await temEmpresa()) === true;
+  } catch (err) {
+    logger.warn({ err }, "[shell.contexto] vínculo com empresa indisponível; menu sem Contratos");
+    return false;
+  }
+}
 
 /**
  * T-208: faixas lidas pela RLS do usuário (`obra_faixa_select`: concessões dele, as mesmas das obras acessíveis), sem
