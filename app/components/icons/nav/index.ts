@@ -146,6 +146,8 @@ export const NAV_ICON_BY_HREF: Record<string, ComponentType<SVGProps<SVGSVGEleme
   "/fornecedores": FornecedoresIcon,
   "/laboratorios": LaboratoriosIcon,
   "/equipamentos": EquipamentosIcon,
+  // Provisório: reaproveita o ícone de documento fiscal até haver um desenhado para contratos.
+  "/contratos": NotasFiscaisIcon,
   "/admin": AdminHomeIcon,
   "/admin/minha-empresa": MinhaEmpresaIcon,
   "/admin/implantacao": ImplantacaoIcon,

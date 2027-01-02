@@ -476,6 +476,15 @@ describe("/admin/permissoes: administrador do cliente", () => {
     expect(marcas(/limite de monitoração do pavimento/i)).toEqual(["✓", ...USER_ROLES.map(() => "—")]);
   });
 
+  it("contratos (0270): ver e cadastrar contrato, serviço e preço = projetos_ve_preco (administrador e gestor); ligar a pessoa a uma empresa é só do administrador do cliente", () => {
+    render(<AdminPermissoesPage />);
+    const cab = cabecalho();
+    const ve = marcas(/ver e cadastrar contratos, serviços e preços/i);
+    for (const p of [CLIENTE, ROLE_LABEL.admin, "Gestor"]) expect(ve[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Visualizador", "Fiscal da usina", "Apontador", "Laboratório"]) expect(ve[cab.indexOf(p)]).toBe("—");
+    expect(marcas(/ligar a pessoa a uma empresa/i)).toEqual(["✓", ...USER_ROLES.map(() => "—")]);
+  });
+
   it("equipamento, laboratório, tanque e ajuste de RAP: gestor e administrador; operador não", () => {
     render(<AdminPermissoesPage />);
     const cab = cabecalho();

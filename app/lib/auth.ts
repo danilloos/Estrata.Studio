@@ -538,6 +538,48 @@ export async function podeEscreverConcessao(projetoId: string): Promise<boolean>
   return Boolean(data);
 }
 
+/** Concessões em que a pessoa vê e cadastra preço (0270, `projetos_ve_preco()`). Erro na RPC nega tudo. */
+async function projetosQueVePreco(supabase: Awaited<ReturnType<typeof createServerClient>>): Promise<string[]> {
+  const { data, error } = await supabase.rpc("projetos_ve_preco");
+  if (error) {
+    logger.warn({ err: error }, "[auth.projetosQueVePreco]");
+    return [];
+  }
+  return Array.isArray(data) ? data.map(String) : [];
+}
+
+/**
+ * Ver e cadastrar contrato, serviço e preço numa concessão. Espelha `projetos_ve_preco()` (migration 0270).
+ * Botão, tela e action usam esta função (SEC-5 item 4). Sem concessão ou com erro, nega.
+ */
+export async function podeVerPreco(projetoId: string): Promise<boolean> {
+  if (!projetoId) return false;
+  const supabase = await createServerClient();
+  return (await projetosQueVePreco(supabase)).includes(projetoId);
+}
+
+/** A pessoa está ligada a uma empresa (linha dela em `usuario_empresa`): lê os contratos da empresa, sem escrever. */
+export async function temEmpresa(): Promise<boolean> {
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+  const { data, error } = await supabase.from("usuario_empresa").select("id").eq("user_id", user.id).limit(1);
+  if (error) {
+    logger.warn({ err: error }, "[auth.temEmpresa]");
+    return false;
+  }
+  return Array.isArray(data) && data.length > 0;
+}
+
+/** Abre a tela de contratos: vê preço em alguma concessão ou tem empresa ligada. */
+export async function podeVerContratos(): Promise<boolean> {
+  const supabase = await createServerClient();
+  if ((await projetosQueVePreco(supabase)).length > 0) return true;
+  return temEmpresa();
+}
+
 /**
  * T-281 J2 (DECISÃO-128): escrever num furo vale pela concessão DO FURO (lida pela sessão do
  * usuário, então a RLS esconde furo alheio), nunca pela obra ativa. Sem linha ou com erro, nega.
