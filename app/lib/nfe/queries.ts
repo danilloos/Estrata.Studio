@@ -97,8 +97,7 @@ export async function listNfes(
 
 /**
  * Nota digitada à mão, ligada a um pedido em aberto: chama `nota_fiscal_gravar_com_pedido` (0275, origem `manual`, sem itens).
- * Usina, ligante e fornecedor vêm do pedido, no banco; o tenant vem da sessão. A função do banco não guarda `ensaios`:
- * o campo vai numa escrita logo depois (a nota já existe; se essa escrita falha, a nota fica e o aviso vai ao registro).
+ * Usina, ligante e fornecedor vêm do pedido, no banco; o tenant vem da sessão. `ensaios` (texto opcional) vai dentro de `nota`.
  *
  * Retorna `{ id }` em sucesso ou `{ error }` em falha.
  */
@@ -126,6 +125,7 @@ export async function createNfe(
     tanque_id: payload.tanque_id,
     data_chegada: payload.data_chegada,
     valor_unitario: payload.valor_unitario,
+    ensaios: payload.ensaios,
     observacao: payload.observacao,
     origem: "manual",
   });
@@ -136,11 +136,6 @@ export async function createNfe(
   if (error || typeof data !== "string") {
     logger.warn({ err: error }, "[nfe.createNfe]");
     return { error: erroNotaPedido(error ?? { message: "resposta sem id" }, "criar", "Já existe uma NF-e com este número nesta obra.") };
-  }
-
-  if (payload.ensaios) {
-    const { error: ensaiosErr } = await supabase.from("nota_fiscal").update({ ensaios: payload.ensaios }).eq("id", data);
-    if (ensaiosErr) logger.warn({ err: ensaiosErr }, "[nfe.createNfe] ensaios");
   }
   return { id: data };
 }

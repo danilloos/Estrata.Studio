@@ -184,7 +184,7 @@ begin
         chave_acesso, serie, modelo, emitente_cnpj, emitente_nome, data_emissao, natureza_operacao,
         valor_produtos, valor_frete, valor_seguro, valor_desconto, valor_outros, valor_icms, valor_icms_st, valor_ipi, valor_pis, valor_cofins, valor_total,
         frete_modalidade, transportador_nome, transportador_documento, veiculo_placa, veiculo_uf, peso_liquido_kg, peso_bruto_kg, volumes, origem, arquivo_sha256,
-        destinatario_cnpj, destinatario_nome)
+        destinatario_cnpj, destinatario_nome, ensaios)
       values (
         v_tenant, v_obra, r.ligante_id, r.fornecedor_id, r.usina_id, r.tanque_id, r.local_entrega_id, r.numero, r.data_nf, r.data_chegada, r.quantidade_t, r.valor_unitario, r.observacao,
         coalesce(r.status, 'rascunho'), auth.uid(),
@@ -192,7 +192,7 @@ begin
         r.valor_produtos, r.valor_frete, r.valor_seguro, r.valor_desconto, r.valor_outros, r.valor_icms, r.valor_icms_st, r.valor_ipi, r.valor_pis, r.valor_cofins, r.valor_total,
         r.frete_modalidade, r.transportador_nome, r.transportador_documento, r.veiculo_placa, r.veiculo_uf, r.peso_liquido_kg, r.peso_bruto_kg, r.volumes,
         coalesce(r.origem, 'manual'), r.arquivo_sha256,
-        r.destinatario_cnpj, r.destinatario_nome)
+        r.destinatario_cnpj, r.destinatario_nome, r.ensaios)
       returning id into v_id;
     else
       v_id := nullif(p ->> 'nota_id', '')::uuid;
@@ -219,7 +219,8 @@ begin
         transportador_documento = coalesce(x.transportador_documento, r.transportador_documento), veiculo_placa = coalesce(x.veiculo_placa, r.veiculo_placa),
         veiculo_uf = coalesce(x.veiculo_uf, r.veiculo_uf), peso_liquido_kg = coalesce(x.peso_liquido_kg, r.peso_liquido_kg), peso_bruto_kg = coalesce(x.peso_bruto_kg, r.peso_bruto_kg),
         volumes = coalesce(x.volumes, r.volumes), arquivo_sha256 = coalesce(x.arquivo_sha256, r.arquivo_sha256),
-        destinatario_cnpj = coalesce(x.destinatario_cnpj, r.destinatario_cnpj), destinatario_nome = coalesce(x.destinatario_nome, r.destinatario_nome)
+        destinatario_cnpj = coalesce(x.destinatario_cnpj, r.destinatario_cnpj), destinatario_nome = coalesce(x.destinatario_nome, r.destinatario_nome),
+        ensaios = coalesce(x.ensaios, r.ensaios)
        where x.id = v_id;
     end if;
 

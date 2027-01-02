@@ -37447,13 +37447,13 @@ declare a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant t
   f1 constant text := '00000000-0000-0000-0000-0000002751f1'; f2 constant text := '00000000-0000-0000-0000-0000002751f2'; p1 text := pg_temp.lg_k('n_p1');
   s0 text := pg_temp.nfp_saldo(); s1 text; id text; n public.nota_fiscal%rowtype; qt int; prev numeric; ped uuid; forn uuid; viva int; ok boolean;
 begin
-  id := pg_temp.nfp_g(op, a, pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-01', jsonb_build_object('usina_id', ub, 'fornecedor_id', f2, 'ligante_id', '00000000-0000-0000-0000-0000001710aa'))));
+  id := pg_temp.nfp_g(op, a, pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-01', jsonb_build_object('usina_id', ub, 'fornecedor_id', f2, 'ligante_id', '00000000-0000-0000-0000-0000001710aa', 'ensaios', 'Penetração 55'))));
   select * into n from public.nota_fiscal where numero = 'NF-275-01' and tenant_id = a::uuid;
   select count(*), max(prevista_t), max(pedido_id::text)::uuid, max(fornecedor_id::text)::uuid, count(*) filter (where cancelada_em is null)
     into qt, prev, ped, forn, viva from public.ligante_entrega where nota_fiscal_id = n.id;
   s1 := pg_temp.nfp_saldo();
   ok := pg_temp.pv_ok(id) and id = n.id::text and n.usina_id = ua::uuid and n.ligante_id = lx::uuid and n.fornecedor_id = f1::uuid and n.origem = 'xml'
-    and n.destinatario_cnpj = '11444777000161' and n.destinatario_nome = 'Empresa Destinataria Exemplo Ltda'
+    and n.destinatario_cnpj = '11444777000161' and n.destinatario_nome = 'Empresa Destinataria Exemplo Ltda' and n.ensaios = 'Penetração 55'
     and qt = 1 and viva = 1 and prev = n.quantidade_t and prev = 30 and ped = p1::uuid and forn = f1::uuid and s0 = s1 and s0 <> 'nada';
   perform pg_temp.tp_res('C1694_0275_nota_com_pedido_cria_entrega_a_caminho', coalesce(ok, false),
     format('nota=%s · usina=%s ligante=%s fornecedor=%s · entregas vivas=%s prevista=%s · saldo antes=%s depois=%s', left(id, 10), right(n.usina_id::text, 4), right(n.ligante_id::text, 4), right(n.fornecedor_id::text, 4), viva, prev, s0, s1));

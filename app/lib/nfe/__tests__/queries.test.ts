@@ -189,7 +189,7 @@ describe("createNfe", () => {
     const p = (args as { p: { acao: string; obra_id: string; pedido_id: string; nota: Record<string, unknown>; itens: unknown[] } }).p;
     expect(p).toMatchObject({ acao: "criar", obra_id: OBRA_ID, pedido_id: PEDIDO, itens: [] });
     expect(p.nota).toMatchObject({ numero: "NF-1", data_nf: "2026-07-14", quantidade_t: 19.2, valor_unitario: 750.5, observacao: "obs", origem: "manual" });
-    for (const c of ["ligante_id", "usina_id", "fornecedor_id", "tanque_id", "local_entrega_id", "data_chegada", "ensaios"]) expect(p.nota).not.toHaveProperty(c);
+    for (const c of ["ligante_id", "usina_id", "fornecedor_id", "tanque_id", "local_entrega_id", "data_chegada"]) expect(p.nota).not.toHaveProperty(c);
     expect(updates).toHaveLength(0);
   });
 
@@ -200,11 +200,13 @@ describe("createNfe", () => {
     expect(p.nota).toMatchObject({ tanque_id: "t-1", local_entrega_id: "l-1", data_chegada: "2026-07-15" });
   });
 
-  it("a função do banco não guarda 'ensaios': grava o campo na nota logo depois", async () => {
+  it("createNfe manda ensaios dentro da nota e não faz update depois", async () => {
     rpcMock.mockResolvedValue({ data: "nf-1", error: null });
     const r = await createNfe(OBRA_ID, { ...entrada, ensaios: "Laudo cap" });
     expect(r).toEqual({ id: "nf-1" });
-    expect(updates).toEqual([{ row: { ensaios: "Laudo cap" }, col: "id", val: "nf-1" }]);
+    const p = (rpcMock.mock.calls[0][1] as { p: { nota: Record<string, unknown> } }).p;
+    expect(p.nota).toMatchObject({ ensaios: "Laudo cap" });
+    expect(updates).toHaveLength(0);
   });
 
   it("23505 vira a frase do número repetido", async () => {
