@@ -100,7 +100,7 @@ O administrador da plataforma fica fora da matriz. Ele age como administrador do
 
 ### Matriz por assunto
 
-A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 99 ações, os 7 papéis e a coluna Administrador do cliente. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Até a migration 0262 havia também o papel Proprietário, com as mesmas permissões do Administrador da concessão; os dois viraram um.
+A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 101 ações, os 7 papéis e a coluna Administrador do cliente. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Até a migration 0262 havia também o papel Proprietário, com as mesmas permissões do Administrador da concessão; os dois viraram um.
 
 O administrador do cliente (`app_user.is_tenant_admin`) é uma marca da pessoa, não um papel da concessão. Ele faz tudo o que PA faz. Algumas ações são só dele: nelas, o papel Administrador da concessão não basta.
 
@@ -200,6 +200,16 @@ Cadastros e administração:
 | Ver superfícies topográficas | AC |
 | Mudar cadastro da empresa, gerir usuários | AC |
 | Cadastrar política de privacidade | AC |
+
+Monitoração do pavimento:
+
+| Ação | Papéis |
+|---|---|
+| Criar campanha, importar leituras, cancelar carga (com motivo) | PA, G, O |
+| Cadastrar e editar limite | AC |
+| Ver campanhas, resumo, segmentos, cargas e limites | PA, G, O, V |
+
+O menu mostra a tela a esses quatro papéis. No banco, quem vê a concessão e não é só laboratório também lê as tabelas. A importação só grava pela função `gravar_carga_pavimento`, que repete a conferência de papel. A tela e a ação usam `podeEscreverConcessao` para escrever e `podeAdministrarCliente` para o limite (`app/lib/auth.ts`). Campanha, carga e limite entram na trilha `auditoria` (`fn_auditoria_pavimento`); a leitura não entra.
 
 Leitura e auditoria:
 

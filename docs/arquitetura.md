@@ -64,6 +64,8 @@ O produto tem três camadas. Esta é a regra para todo código novo.
 | Núcleo | Cliente, usuário, permissão, concessão, malha por km, cadastro rodoviário (`docs/cadastro-rodoviario.md`), fontes de material, materiais | existe, misturado com Execução; a separar; cadastro rodoviário a implementar |
 | Módulos de produto | Execução; Planejamento | Execução existe; Planejamento a implementar |
 
+A monitoração do pavimento (campanhas, cargas de leitura, limites e referência de km; `docs/banco.md`) segue a regra: código em `app/lib/pavimento/monitoracao/` e telas em `app/app/(concessao)/pavimento/`; liga-se ao resto por id no banco (concessão, cliente) e pela função `pavimento_converter`, sem importar outro módulo de produto.
+
 Contrato:
 
 1. Um módulo de produto importa da plataforma e do núcleo. Nunca importa de outro módulo de produto.

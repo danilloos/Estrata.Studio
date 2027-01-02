@@ -183,6 +183,9 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Recalcular trechos homogêneos, dividir obra por trecho, corrigir a obra principal de um acesso e confirmar a localização de um acesso", permitido: {}, soAdminCliente: true },
   // Superfícies topográficas (0215 a 0221): a tela é só de leitura e usa podeAdministrar; o banco só mostra o arquivo em carga ao admin do cliente.
   { acao: "Ver as superfícies topográficas, os arquivos carregados e o uso do teto de pontos", permitido: {}, soAdminCliente: true },
+  // 0268: monitoração do pavimento. Campanha, carga e cancelamento = `pode_escrever_projeto` (`podeEscreverConcessao`); limite = `is_tenant_admin()` (`podeAdministrarCliente`).
+  { acao: "Criar campanha de monitoração do pavimento, importar leituras e cancelar carga (com motivo)", permitido: { admin: true, gestor: true, operador: true } },
+  { acao: "Cadastrar e editar limite de monitoração do pavimento (só o admin do cliente)", permitido: {}, soAdminCliente: true },
   // DECISÃO-414: /admin/minha-empresa. salvarTenantAction e uploadLogoAction só aceitam o cliente de quem entrou.
   { acao: "Mudar o cadastro, as logos, a cor e o prazo automático das NC da empresa", permitido: {}, soAdminCliente: true },
   { acao: "Gerir usuários", permitido: {}, soAdminCliente: true },

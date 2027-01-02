@@ -165,6 +165,8 @@ export const NAV_ITEMS: NavItem[] = [
   // Acervo.
   { href: "/jazidas", label: "Jazidas e pedreiras", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/sondagens", label: "Sondagens", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
+  // Campanhas de leitura do pavimento (IRI, ATR, deflexão...) frente aos limites da concessão: todos consultam; quem escreve na concessão importa; o limite é do administrador do cliente.
+  { href: "/pavimento", label: "Monitoração do pavimento", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
   { href: "/cadastro", label: "Cadastro rodoviário", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },
   // Mesma tela da aba "Perfil da rodovia" do Cadastro Rodoviário: todos veem, só o administrador edita (na tela e no banco).
   { href: "/cadastro/perfil", label: "Perfil da rodovia", group: "acervo", papeis: [...GESTAO, "operador", "leitor"] },

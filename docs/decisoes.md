@@ -73,6 +73,21 @@ Compose pronto em `deploy/servidor-proprio/`; o caminho hospedado (banco, login 
 - **Serviço de login fora do ar:** a falha em buscar as chaves de assinatura, como a falha em renovar o token, é indisponibilidade e não derruba a sessão: os cookies ficam, a rota protegida responde a página 503 (com a marca e o botão "Tentar de novo") e nada protegido é servido sem token conferido. Token inválido de verdade (assinatura, validade, emissor, algoritmo) segue recusado. Depois de uma renovação que falhou por indisponibilidade, o processo não tenta de novo por 10 segundos (memória do processo; com várias instâncias, cada uma faz a sua tentativa). No login, a queda aparece como mensagem ("O serviço de login está indisponível por instantes. Tente de novo em alguns segundos.") e não conta como senha errada. Server Action durante a queda mostra o aviso "Serviço indisponível por instantes. Seus dados não foram enviados; tente de novo." (o servidor deixa o cookie `estrata_login_indisponivel`, de 30 segundos, que distingue a queda de uma sessão expirada).
 - **Banco:** o dono do banco do compose é `postgres` (superusuário). Quem exigir dono sem superusuário precisa instalar o PostGIS antes e rodar o shim; o shim agora explica o que falta em vez de errar por permissão.
 
+## Monitoração do pavimento
+
+Telas em `/pavimento`; banco nas migrations `0267` e `0268` (`docs/banco.md`).
+
+- **A campanha é da concessão.** Reúne as cargas de uma medição. Quem escreve na concessão (administrador da concessão, gestor, operador) cria campanha, importa e cancela carga. O leitor só consulta.
+- **Limite é do administrador do cliente.** O gestor e o operador veem os limites e não os editam. A tela e o banco usam a mesma regra (`podeAdministrarCliente` e `is_tenant_admin()`).
+- **Limite contratual decide; limite de alerta só informa.** A situação vem do limite contratual vigente na data da medição. O alerta aparece à parte e não muda a situação.
+- **Regra da situação.** Limite máximo: acima do limite não atende; acima de 90% dele, em risco. Limite mínimo: abaixo do limite não atende; até 110% dele, em risco. Valor vazio é "sem leitura". Sem limite vigente é "sem limite". Nunca arredonda antes de comparar.
+- **Base do segmento.** Leitura de até 0,5 km de extensão usa o limite de base 200 m; acima disso, o de 1000 m. Leitura pontual (deflexão) não tem base e fica sem limite.
+- **A carga entra inteira ou não entra.** A importação tem duas etapas: conferir (nada é gravado) e gravar (o arquivo é lido de novo e só vale se o hash for o da conferência). Com problema em qualquer linha, não grava.
+- **Carga errada se cancela, não se apaga.** O cancelamento exige motivo. A carga cancelada fica guardada, sai dos resumos e libera o mesmo arquivo para entrar de novo. Enquanto está em vigor, o mesmo arquivo não entra duas vezes na campanha.
+- **Km: coordenada primeiro, km escrito depois.** Com coordenada a até 100 m do traçado da referência, o sistema calcula o km sozinho. Sem ela, vale o km escrito, na referência (SNV ou PER) que a pessoa escolhe ao importar. A leitura guarda o método, e a tela marca "km escrito na planilha".
+- **A referência de km é cópia própria.** `km_referencia` copia o eixo da concessão, para a conversão não mudar quando o eixo muda. Enquanto não houver cópia de uma rodovia e UF, a importação recusa o arquivo e diz que a referência de km dessa rodovia ainda não foi carregada e que a pessoa deve pedir ao administrador da plataforma. Não há tela para copiar a referência; a função `km_referencia_copiar` é chamada por fora do aplicativo. O nome da rodovia segue uma regra só no banco e na planilha: maiúsculas, sem espaço nas pontas e com os espaços repetidos reduzidos a um.
+- **Planilha padrão e três formatos de terceiros.** O modelo padrão (`public/modelos`) cobre os oito parâmetros. O leitor também reconhece as planilhas de IRI, ATR e FWD. Só `.xlsx`, até 10 MB, sem misturar formatos no mesmo arquivo.
+
 ## Cadastro Rodoviário
 
 Especificação: `docs/cadastro-rodoviario.md`.
