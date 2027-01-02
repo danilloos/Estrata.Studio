@@ -1,14 +1,13 @@
 import { getActiveObraId, podeEscrever } from "@/lib/auth";
 import {
   listNfes,
-  listLigantes,
   listFornecedores,
   listLocaisEntrega,
   countAnexosByNf,
 } from "@/lib/nfe/queries";
 import { isNfeFilterValue } from "@/lib/nfe/schema";
 import { parsePageParam } from "@/lib/domain/pagination";
-import { listUsinas } from "@/lib/usina/queries";
+import { lerPedidosEmAberto } from "@/lib/ligante_conta/queries";
 import { listTanquesForSelect } from "@/lib/tanque_ligante/queries";
 import { NfeListagem } from "./NfeListagem";
 import { NfeFormPanel } from "./NfeFormPanel";
@@ -36,13 +35,13 @@ export default async function NfePage(
 
   // Busca paralela (cada query usa seu próprio supabase client; sem ganho
   // real com Promise.all, mas fica legível).
-  const [{ rows: nfes, total }, ligantes, fornecedores, locais, usinas, tanques] = await Promise.all([
+  // Fornecedores só os homologados para ligante; pedidos só os em aberto desta obra (a nota se liga a um deles).
+  const [{ rows: nfes, total }, fornecedores, locais, tanques, pedidos] = await Promise.all([
     listNfes(obraId!, { page, status }),
-    listLigantes(),
     listFornecedores(),
     listLocaisEntrega(obraId!),
-    listUsinas(obraId!),
     listTanquesForSelect(obraId!),
+    lerPedidosEmAberto(obraId!),
   ]);
 
   const anexoCount = await countAnexosByNf(nfes.map((n) => n.id));
@@ -61,10 +60,10 @@ export default async function NfePage(
           </p>
         </div>
         <NfeFormPanel
-          ligantes={ligantes}
           fornecedores={fornecedores}
+          pedidos={pedidos.ok ? pedidos.pedidos : []}
+          pedidosErro={pedidos.ok ? undefined : pedidos.error}
           locais={locais}
-          usinas={usinas}
           tanques={tanques}
         />
       </header>

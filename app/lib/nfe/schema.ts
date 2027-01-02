@@ -5,6 +5,9 @@ import type { StatusBadgeStatus } from "@/lib/domain/types";
 import { validarChave } from "@/lib/domain/nfe/chave";
 import type { Diferenca } from "@/lib/domain/nfe/comparar";
 import type { NotaLida } from "@/lib/domain/nfe/tipos";
+import type { ConferenciaDestinatario } from "@/lib/domain/nfe/destinatario";
+import { formatNumeroPtBr } from "@/lib/form/parse-form-value";
+import type { PedidoEmAberto } from "@/lib/ligante_conta/schema";
 
 /**
  * Schema Zod da NF-e (T-11 / T-O0).
@@ -30,6 +33,8 @@ import type { NotaLida } from "@/lib/domain/nfe/tipos";
  * são fluxo separado (T-12 detalhe), não no cadastro.
  */
 
+export const MSG_ESCOLHA_PEDIDO = "Escolha o pedido de ligante desta nota.";
+
 export const NFE_FORM_SCHEMA = z.object({
   numero: z
     .string()
@@ -41,31 +46,17 @@ export const NFE_FORM_SCHEMA = z.object({
     .trim()
     .min(1, "Data da NF-e é obrigatória")
     .refine(isIsoDate, "Use o formato AAAA-MM-DD"),
-  ligante_id: z
-    .string()
-    .trim()
-    .min(1, "Selecione o ligante")
-    .guid("Ligante inválido"),
+  // Ligante e usina vêm do pedido (no banco): o formulário só escolhe fornecedor e pedido.
+  pedido_id: z.string().trim().min(1, MSG_ESCOLHA_PEDIDO).guid("Pedido inválido"),
   quantidade_t: z
     .number({ error: msgTipo("Informe um número") })
     .positive("Quantidade deve ser maior que zero")
     .max(999_999_999, "Quantidade acima do limite da coluna"),
-  fornecedor_id: z
-    .string()
-    .trim()
-    .guid("Fornecedor inválido")
-    .optional()
-    .or(z.literal("").transform(() => undefined)),
+  fornecedor_id: z.string().trim().min(1, "Escolha o fornecedor.").guid("Fornecedor inválido"),
   local_entrega_id: z
     .string()
     .trim()
     .guid("Local de entrega inválido")
-    .optional()
-    .or(z.literal("").transform(() => undefined)),
-  usina_id: z
-    .string()
-    .trim()
-    .guid("Usina inválida")
     .optional()
     .or(z.literal("").transform(() => undefined)),
   tanque_id: z
@@ -107,13 +98,12 @@ export type NfeFormValues = z.infer<typeof NFE_FORM_SCHEMA>;
 export interface NfeInsertPayload {
   numero: string;
   data_nf: string; // ISO yyyy-MM-dd
-  ligante_id: string;
+  /** Pedido de ligante: usina, ligante e fornecedor da nota saem dele, no banco. */
+  pedido_id: string;
   quantidade_t: number;
   obra_id: string;
   fornecedor_id?: string | null;
   local_entrega_id?: string | null;
-  /** T-Fase1: usina de destino. */
-  usina_id?: string | null;
   /** T-104: tanque de destino. */
   tanque_id?: string | null;
   data_chegada?: string | null;
@@ -144,12 +134,11 @@ export function buildInsertPayload(
   return {
     numero: values.numero,
     data_nf: values.data_nf,
-    ligante_id: values.ligante_id,
+    pedido_id: values.pedido_id,
     quantidade_t: values.quantidade_t,
     obra_id: obraId,
     fornecedor_id: values.fornecedor_id ?? null,
     local_entrega_id: values.local_entrega_id ?? null,
-    usina_id: values.usina_id ?? null,
     tanque_id: values.tanque_id ?? null,
     data_chegada: values.data_chegada ?? null,
     valor_unitario: values.valor_unitario ?? null,
@@ -265,22 +254,72 @@ const dataOpcional = z.preprocess(
   z.string().trim().refine(isIsoDate, "Use o formato AAAA-MM-DD").optional()
 );
 
+// Frases da nota ligada ao pedido (migration 0275). A tela mostra as do app; as do banco passam só se estão em FRASES_NOTA_PEDIDO.
+
+export const MSG_LISTA_CNPJ_VAZIA = "A empresa ainda não tem CNPJ aceito como destinatário. Peça ao administrador para cadastrar em Minha empresa.";
+export const MSG_DESTINATARIO_SEM_CNPJ = "A nota não traz o CNPJ do destinatário. Confira se é uma nota para a empresa.";
+export const MSG_CONFIRMAR_DESTINATARIO = "Confirme o destinatário: a razão social da nota é diferente da cadastrada.";
+export const AVISO_CAMINHAO_SEM_NOTA = "Este pedido já tem caminhão marcado a caminho sem nota. Se for este caminhão, peça ao gestor para cancelar aquela marcação.";
+
+export const msgEmitenteSemCadastro = (cnpj: string) =>
+  `O emitente desta nota (CNPJ ${cnpj}) não está no cadastro de fornecedores. Peça ao administrador da empresa para cadastrar e homologar o fornecedor; depois envie a nota de novo.`;
+export const msgFornecedorNaoHomologado = (nome: string) =>
+  `O fornecedor ${nome} não está homologado para ligante. Só o administrador da empresa homologa fornecedor.`;
+export const msgSemPedidoEmAberto = (nome: string) =>
+  `Não há pedido de ligante em aberto para ${nome} nesta obra. Peça ao gestor para fazer o pedido; depois envie a nota de novo.`;
+export const msgDestinatarioFora = (cnpj: string) =>
+  `O CNPJ do destinatário (${cnpj}) não está na lista de CNPJ aceitos da empresa. A nota não pode ser gravada.`;
+export const avisoQuantidadeAcima = (notaT: string, faltaT: string) =>
+  `A quantidade da nota (${notaT}) passa do que falta entregar no pedido (${faltaT}). Pode gravar; confira com o gestor.`;
+
+/** Uma linha do seletor de pedido, igual nas duas telas de nota. */
+export const rotuloPedidoNota = (p: Pick<PedidoEmAberto, "numero" | "liganteNome" | "usinaNome" | "faltaT">) =>
+  `Pedido ${p.numero} · ${p.liganteNome} · ${p.usinaNome} · falta ${formatNumeroPtBr(p.faltaT)} t`;
+
+/**
+ * Frases que o banco escreve em `ligante_entrega_da_nota` e `nota_fiscal_gravar_com_pedido` (0275) e que o app mostra como estão.
+ * Teste de paridade lê a migration: frase nova no SQL sem entrar aqui falha lá.
+ */
+export const FRASES_NOTA_PEDIDO: readonly string[] = [
+  "Pedido não encontrado.",
+  "Só o gestor ou o operador liga a nota ao pedido.",
+  "Este pedido está encerrado. Escolha outro pedido ou fale com o gestor.",
+  "Este pedido já foi recebido por completo. Escolha outro pedido ou peça ao gestor um pedido novo.",
+  "O fornecedor deste pedido não está homologado para ligante. Fale com o administrador da empresa.",
+  "Nota não encontrada.",
+  "A nota precisa ser da mesma obra, usina, ligante e fornecedor do pedido.",
+  "Esta nota já está ligada a outra entrega.",
+  "Corpo inválido: esperado um objeto.",
+  "Ação inválida: use criar ou completar.",
+  "Faltam os dados da nota.",
+  "Os itens devem ser uma lista.",
+  "Sem permissão.",
+  MSG_ESCOLHA_PEDIDO,
+  "Falta a obra.",
+  "O pedido escolhido é de outra obra.",
+  "O CNPJ do emitente não é o do fornecedor do pedido.",
+  "O tanque precisa ser da usina e do ligante do pedido.",
+  "Falta o CNPJ do destinatário da nota.",
+  MSG_LISTA_CNPJ_VAZIA,
+  "O CNPJ do destinatário não está na lista de CNPJ aceitos da empresa.",
+];
+
 /**
  * O que a pessoa manda na gravação (além do arquivo): a ação, o `hash` da conferência, o que escolheu na lista
- * (ligante, usina, tanque, local, fornecedor, quantidade) e os campos que digitou. O valor digitado só vale onde o
- * arquivo não trouxe o campo (PDF só de imagem, CNPJ de pessoa física); `quantidade_t`, valor unitário, chegada e
- * observação nunca vêm do arquivo.
+ * (pedido, tanque, local, quantidade) e os campos que digitou. Usina, ligante e fornecedor da nota vêm do pedido, no banco.
+ * O valor digitado só vale onde o arquivo não trouxe o campo (PDF só de imagem, CNPJ de pessoa física); `quantidade_t`,
+ * valor unitário, chegada e observação nunca vêm do arquivo.
  */
 export const GRAVAR_ARQUIVO_NFE_SCHEMA = z
   .object({
     acao: z.enum(ACOES_ARQUIVO_NFE, "Escolha criar ou completar."),
     hash: z.string().regex(/^[0-9a-f]{64}$/, "Confira o arquivo antes de gravar."),
     nota_id: guidOpcional("Nota inválida"),
-    ligante_id: guidOpcional("Ligante inválido"),
-    usina_id: guidOpcional("Usina inválida"),
+    pedido_id: guidOpcional("Pedido inválido"),
     tanque_id: guidOpcional("Tanque inválido"),
     local_entrega_id: guidOpcional("Local de entrega inválido"),
-    fornecedor_id: guidOpcional("Fornecedor inválido"),
+    /** Marcada quando a razão social da nota difere da cadastrada e a pessoa confirmou. */
+    destinatario_confirmado: z.boolean().optional(),
     quantidade_t: z
       .number({ error: msgTipo("Informe um número") })
       .positive("Quantidade deve ser maior que zero")
@@ -312,7 +351,7 @@ export const GRAVAR_ARQUIVO_NFE_SCHEMA = z
   .superRefine((d, ctx) => {
     if (d.acao === "completar" && !d.nota_id) ctx.addIssue({ code: "custom", path: ["nota_id"], message: MSG_COMPLETAR_RECUSADO });
     if (d.acao === "criar") {
-      if (!d.ligante_id) ctx.addIssue({ code: "custom", path: ["ligante_id"], message: "Selecione o ligante." });
+      if (!d.pedido_id) ctx.addIssue({ code: "custom", path: ["pedido_id"], message: MSG_ESCOLHA_PEDIDO });
       if (d.quantidade_t === undefined) ctx.addIssue({ code: "custom", path: ["quantidade_t"], message: "Confirme a quantidade em toneladas." });
     }
   });
@@ -335,8 +374,14 @@ export interface LinhaArquivoNfe {
   camposNaoLidos: string[];
   /** Um aviso por caso (homologação, sem protocolo de autorização, PDF sem texto). Não recusam. */
   avisos: string[];
-  /** Fornecedor achado pelo CNPJ (ou, na falta, pelo nome) do emitente; `null` = será criado na gravação. */
-  fornecedor: { id: string; nome: string } | null;
+  /** Fornecedor achado pelo CNPJ do emitente (o homologado, se há mais de um); `null` = emitente fora do cadastro. Nunca é criado. */
+  fornecedor: { id: string; nome: string; homologado: boolean } | null;
+  /** Pedidos em aberto do fornecedor homologado nesta obra. PDF só de imagem e nota repetida: vazio. */
+  pedidos: PedidoEmAberto[];
+  /** Conferência do destinatário contra a lista de CNPJ aceitos; `null` no PDF só de imagem (a nota não foi lida). */
+  destinatario: ConferenciaDestinatario | null;
+  /** Frase que impede gravar esta nota (destinatário, emitente, homologação ou pedido); `null` = nada impede. */
+  bloqueio: string | null;
   repetida: {
     id: string;
     numero: string;

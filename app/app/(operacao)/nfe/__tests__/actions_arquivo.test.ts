@@ -15,6 +15,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/supabase-server", () => ({ createServerClient: vi.fn() }));
 vi.mock("@/lib/nfe/queries", () => ({ createNfe: vi.fn(), attachNfePdf: vi.fn() }));
+vi.mock("@/lib/ligante_conta/queries", () => ({ lerPedidosEmAberto: vi.fn() }));
 vi.mock("@/lib/nfe/arquivo/importar", () => ({
   analisarArquivoNfe: (...a: unknown[]) => h.analisar(...a),
   gravarArquivoNfe: (...a: unknown[]) => h.gravar(...a),
@@ -24,7 +25,7 @@ vi.mock("next/cache", () => ({ revalidatePath: (p: string) => h.revalidate(p) })
 import { analisarArquivoNfeAction, gravarArquivoNfeAction } from "../actions";
 
 const HASH = "a".repeat(64);
-const LIG = "00000000-0000-0000-0000-0000000000a1";
+const PED = "00000000-0000-0000-0000-0000000000d1";
 
 function form(campos: Record<string, string> = {}, arquivo: File | null = new File(["<xml/>"], "nota.xml")): FormData {
   const fd = new FormData();
@@ -72,13 +73,13 @@ describe("analisarArquivoNfeAction", () => {
 describe("gravarArquivoNfeAction", () => {
   it("sem permissão de escrever: recusa", async () => {
     h.podeEscrever.mockResolvedValue(false);
-    const r = await gravarArquivoNfeAction(form({ acao: "criar", hash: HASH, ligante_id: LIG, quantidade_t: "30,5" }));
+    const r = await gravarArquivoNfeAction(form({ acao: "criar", hash: HASH, pedido_id: PED, quantidade_t: "30,5" }));
     expect(r).toEqual({ ok: false, error: "so consulta" });
     expect(h.gravar).not.toHaveBeenCalled();
   });
 
   it("hash ausente ou malformado: pede a conferência", async () => {
-    const r = await gravarArquivoNfeAction(form({ acao: "criar", hash: "xyz", ligante_id: LIG, quantidade_t: "30" }));
+    const r = await gravarArquivoNfeAction(form({ acao: "criar", hash: "xyz", pedido_id: PED, quantidade_t: "30" }));
     expect(r).toEqual({ ok: false, error: expect.stringContaining("Confira") });
     expect(h.gravar).not.toHaveBeenCalled();
   });
@@ -89,19 +90,36 @@ describe("gravarArquivoNfeAction", () => {
     expect(h.gravar).not.toHaveBeenCalled();
   });
 
+  it("criar sem pedido: recusa com a frase e não chama a importação", async () => {
+    const r = await gravarArquivoNfeAction(form({ acao: "criar", hash: HASH, quantidade_t: "30" }));
+    expect(r).toEqual({ ok: false, error: "Escolha o pedido de ligante desta nota." });
+    expect(h.gravar).not.toHaveBeenCalled();
+  });
+
   it("lê a quantidade com vírgula e repassa os valores validados; revalida a lista", async () => {
-    const r = await gravarArquivoNfeAction(form({ acao: "criar", hash: HASH, ligante_id: LIG, quantidade_t: "30,5", usina_id: "", observacao: " ok " }));
+    const r = await gravarArquivoNfeAction(form({ acao: "criar", hash: HASH, pedido_id: PED, quantidade_t: "30,5", tanque_id: "", observacao: " ok ", destinatario_confirmado: "true" }));
     expect(r).toMatchObject({ ok: true, notaId: "n1" });
     const e = h.gravar.mock.calls[0][0];
     expect(e).toMatchObject({ obraId: "obra-1", userId: "u1", nome: "nota.xml" });
-    expect(e.valores).toMatchObject({ acao: "criar", hash: HASH, ligante_id: LIG, quantidade_t: 30.5, observacao: "ok" });
-    expect(e.valores.usina_id).toBeUndefined();
+    expect(e.valores).toMatchObject({ acao: "criar", hash: HASH, pedido_id: PED, quantidade_t: 30.5, observacao: "ok", destinatario_confirmado: true });
+    expect(e.valores.tanque_id).toBeUndefined();
     expect(h.revalidate).toHaveBeenCalledWith("/nfe");
+  });
+
+  it("ligante, usina e fornecedor enviados no formulário não chegam à importação", async () => {
+    await gravarArquivoNfeAction(form({ acao: "criar", hash: HASH, pedido_id: PED, quantidade_t: "30", ligante_id: "x", usina_id: "y", fornecedor_id: "z" }));
+    const e = h.gravar.mock.calls[0][0];
+    for (const c of ["ligante_id", "usina_id", "fornecedor_id"]) expect(e.valores).not.toHaveProperty(c);
+  });
+
+  it("sem a confirmação do destinatário, o valor não vem marcado", async () => {
+    await gravarArquivoNfeAction(form({ acao: "criar", hash: HASH, pedido_id: PED, quantidade_t: "30" }));
+    expect(h.gravar.mock.calls[0][0].valores.destinatario_confirmado).not.toBe(true);
   });
 
   it("falha da importação não revalida", async () => {
     h.gravar.mockResolvedValue({ ok: false, error: "x" });
-    const r = await gravarArquivoNfeAction(form({ acao: "criar", hash: HASH, ligante_id: LIG, quantidade_t: "30" }));
+    const r = await gravarArquivoNfeAction(form({ acao: "criar", hash: HASH, pedido_id: PED, quantidade_t: "30" }));
     expect(r).toEqual({ ok: false, error: "x" });
     expect(h.revalidate).not.toHaveBeenCalled();
   });
