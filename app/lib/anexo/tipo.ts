@@ -36,10 +36,27 @@ export async function fotoComMimeReal(
   return { ok: true, file: new File([file], file.name, { type: mime }) };
 }
 
-export function detectarMimeArquivo(header: Uint8Array, nomeArquivo: string): string | null {
+export const MIME_XML = "application/xml";
+
+const ASCII = (s: string) => Array.from(s, (c) => c.charCodeAt(0));
+/** Começos aceitos de XML (depois de BOM e espaços): prólogo ou raiz de NF-e. HTML e SVG sem prólogo não passam. */
+const COMECOS_XML = ["<?xml", "<nfeProc", "<NFe"].map(ASCII);
+
+function ehXml(header: Uint8Array): boolean {
+  let i = comeca(header, [0xef, 0xbb, 0xbf]) ? 3 : 0;
+  while (i < header.length && (header[i] === 0x20 || header[i] === 0x09 || header[i] === 0x0a || header[i] === 0x0d)) i++;
+  return COMECOS_XML.some((c) => comeca(header, c, i));
+}
+
+/**
+ * `aceitarXml` (padrão falso): quem lê nota fiscal pede o reconhecimento de XML. Os outros usos (anexo de tarefa,
+ * sondagem, planilhas) seguem recusando XML, como antes.
+ */
+export function detectarMimeArquivo(header: Uint8Array, nomeArquivo: string, aceitarXml = false): string | null {
   for (const a of ASSINATURAS) {
     if (comeca(header, a.bytes)) return a.mime;
   }
+  if (aceitarXml && ehXml(header)) return MIME_XML;
   if (comeca(header, [0x52, 0x49, 0x46, 0x46]) && comeca(header, [0x57, 0x45, 0x42, 0x50], 8)) {
     return "image/webp";
   }
