@@ -2,6 +2,9 @@ import { z, msgTipo } from "@/lib/zod";
 import { isIsoDate } from "@/lib/domain/format";
 import { NFE_STATUSES, isNFeStatus, type NFeStatus } from "./status";
 import type { StatusBadgeStatus } from "@/lib/domain/types";
+import { validarChave } from "@/lib/domain/nfe/chave";
+import type { Diferenca } from "@/lib/domain/nfe/comparar";
+import type { NotaLida } from "@/lib/domain/nfe/tipos";
 
 /**
  * Schema Zod da NF-e (T-11 / T-O0).
@@ -236,6 +239,122 @@ export interface NfeAnexo {
   criado_em: string;
 }
 
+// ----------------------------------------------------------------------------
+// Nota por arquivo (XML ou PDF) — migration 0274
+// ----------------------------------------------------------------------------
+
+export const ACOES_ARQUIVO_NFE = ["criar", "completar"] as const;
+export type AcaoArquivoNfe = (typeof ACOES_ARQUIVO_NFE)[number];
+
+/** Frase única para "completar" recusado: não diz se a nota existe nem se a pessoa a vê. */
+export const MSG_COMPLETAR_RECUSADO = "Não foi possível completar esta nota. Confira se você tem permissão nela e se o arquivo é dela.";
+
+/** Nota repetida que nasceu de arquivo (`origem` xml ou pdf): completar falharia sempre (itens repetidos). */
+export const MSG_JA_LANCADA_POR_ARQUIVO = "Esta nota já foi lançada por arquivo. Não há o que completar.";
+
+/** Frase da nota repetida: o aviso antes de gravar e o 23505 do banco (envio simultâneo) dizem o mesmo. */
+export const MSG_NOTA_JA_LANCADA =
+  'Esta nota já foi lançada (mesma chave de acesso, ou mesmo número e CNPJ do emitente). Confira a lista e use "completar" na nota existente.';
+
+const guidOpcional =(msg: string) =>
+  z.string().trim().guid(msg).optional().or(z.literal("").transform(() => undefined));
+const textoOpcional = (max: number) =>
+  z.string().trim().max(max, `Máximo ${max} caracteres`).optional().or(z.literal("").transform(() => undefined));
+const dataOpcional = z.preprocess(
+  (v) => (v === "" || v === null ? undefined : v),
+  z.string().trim().refine(isIsoDate, "Use o formato AAAA-MM-DD").optional()
+);
+
+/**
+ * O que a pessoa manda na gravação (além do arquivo): a ação, o `hash` da conferência, o que escolheu na lista
+ * (ligante, usina, tanque, local, fornecedor, quantidade) e os campos que digitou. O valor digitado só vale onde o
+ * arquivo não trouxe o campo (PDF só de imagem, CNPJ de pessoa física); `quantidade_t`, valor unitário, chegada e
+ * observação nunca vêm do arquivo.
+ */
+export const GRAVAR_ARQUIVO_NFE_SCHEMA = z
+  .object({
+    acao: z.enum(ACOES_ARQUIVO_NFE, "Escolha criar ou completar."),
+    hash: z.string().regex(/^[0-9a-f]{64}$/, "Confira o arquivo antes de gravar."),
+    nota_id: guidOpcional("Nota inválida"),
+    ligante_id: guidOpcional("Ligante inválido"),
+    usina_id: guidOpcional("Usina inválida"),
+    tanque_id: guidOpcional("Tanque inválido"),
+    local_entrega_id: guidOpcional("Local de entrega inválido"),
+    fornecedor_id: guidOpcional("Fornecedor inválido"),
+    quantidade_t: z
+      .number({ error: msgTipo("Informe um número") })
+      .positive("Quantidade deve ser maior que zero")
+      .max(999_999_999, "Quantidade acima do limite da coluna")
+      .optional(),
+    valor_unitario: z
+      .number({ error: msgTipo("Informe um número") })
+      .positive("Valor deve ser maior que zero")
+      .max(999_999_999, "Valor acima do limite")
+      .optional(),
+    data_chegada: dataOpcional,
+    observacao: textoOpcional(2000),
+    numero: textoOpcional(50),
+    data_nf: dataOpcional,
+    serie: textoOpcional(20),
+    chave_acesso: z
+      .string()
+      .trim()
+      .refine((v) => validarChave(v), "Chave de acesso inválida: confira os 44 dígitos.")
+      .optional()
+      .or(z.literal("").transform(() => undefined)),
+    emitente_cnpj: z
+      .preprocess(
+        (v) => (typeof v === "string" ? v.replace(/\D/g, "") : v),
+        z.string().regex(/^\d{14}$/, "CNPJ deve ter 14 dígitos").optional().or(z.literal("").transform(() => undefined))
+      ),
+    emitente_nome: textoOpcional(300),
+  })
+  .superRefine((d, ctx) => {
+    if (d.acao === "completar" && !d.nota_id) ctx.addIssue({ code: "custom", path: ["nota_id"], message: MSG_COMPLETAR_RECUSADO });
+    if (d.acao === "criar") {
+      if (!d.ligante_id) ctx.addIssue({ code: "custom", path: ["ligante_id"], message: "Selecione o ligante." });
+      if (d.quantidade_t === undefined) ctx.addIssue({ code: "custom", path: ["quantidade_t"], message: "Confirme a quantidade em toneladas." });
+    }
+  });
+
+export type GravarArquivoNfeValues = z.infer<typeof GRAVAR_ARQUIVO_NFE_SCHEMA>;
+
+export type CriterioRepetida = "chave" | "numero_cnpj" | "numero_sem_cnpj";
+
+/** Linha da lista de conferência: o que o arquivo trouxe, o que falta e a nota já gravada que ele repete. */
+export interface LinhaArquivoNfe {
+  ok: true;
+  arquivo: string;
+  tipo: "xml" | "pdf";
+  /** sha256 do arquivo; a gravação exige o mesmo. */
+  hash: string;
+  /** PDF sem texto legível: a nota vem vazia e a pessoa preenche tudo. */
+  soImagem: boolean;
+  nota: NotaLida;
+  /** Cópia de `nota.camposNaoLidos`, para a tela. */
+  camposNaoLidos: string[];
+  /** Um aviso por caso (homologação, sem protocolo de autorização, PDF sem texto). Não recusam. */
+  avisos: string[];
+  /** Fornecedor achado pelo CNPJ (ou, na falta, pelo nome) do emitente; `null` = será criado na gravação. */
+  fornecedor: { id: string; nome: string } | null;
+  repetida: {
+    id: string;
+    numero: string;
+    criterio: CriterioRepetida;
+    /** `false` quando a nota achada é de outra obra do mesmo cliente (só a chave de acesso vale entre obras). */
+    naObraAtiva: boolean;
+    /** Como a nota gravada nasceu: `manual` (digitada), `xml` ou `pdf`. */
+    origem: string;
+    diferencas: Diferenca[];
+  } | null;
+}
+
+export type AnaliseArquivoNfe = LinhaArquivoNfe | { ok: false; error: string };
+
+export type GravarArquivoNfeResultado =
+  | { ok: true; notaId: string; acao: AcaoArquivoNfe; avisos: string[] }
+  | { ok: false; error: string };
+
 /** Filtro de status para a listagem (SegmentedControl). */
 export const NFE_FILTER_VALUES = ["todos", ...NFE_STATUSES] as const;
 export type NfeFilterValue = (typeof NFE_FILTER_VALUES)[number];
@@ -250,5 +369,59 @@ export const NFE_FILTER_OPTIONS: { value: NfeFilterValue; label: string }[] = [
 
 export function isNfeFilterValue(v: string): v is NfeFilterValue {
   return v === "todos" || isNFeStatus(v);
+}
+
+// ----------------------------------------------------------------------------
+// Detalhe da nota lida de arquivo — migration 0274 (tela, tarefa 5)
+// ----------------------------------------------------------------------------
+
+/** Campos da nota que só o arquivo traz: documento, impostos e transporte. `null` = não veio. */
+export interface NfeArquivoDados {
+  /** `manual` (digitada), `xml` ou `pdf`. */
+  origem: string;
+  chave_acesso: string | null;
+  serie: string | null;
+  modelo: string | null;
+  emitente_cnpj: string | null;
+  emitente_nome: string | null;
+  data_emissao: string | null;
+  natureza_operacao: string | null;
+  valor_produtos: number | null;
+  valor_frete: number | null;
+  valor_seguro: number | null;
+  valor_desconto: number | null;
+  valor_outros: number | null;
+  valor_icms: number | null;
+  valor_icms_st: number | null;
+  valor_ipi: number | null;
+  valor_pis: number | null;
+  valor_cofins: number | null;
+  valor_total: number | null;
+  frete_modalidade: string | null;
+  transportador_nome: string | null;
+  transportador_documento: string | null;
+  veiculo_placa: string | null;
+  veiculo_uf: string | null;
+  peso_liquido_kg: number | null;
+  peso_bruto_kg: number | null;
+  volumes: number | null;
+}
+
+/** Item da nota (tabela `nota_fiscal_item`). */
+export interface NfeItemNota {
+  id: string;
+  numero_item: number;
+  codigo: string | null;
+  descricao: string | null;
+  ncm: string | null;
+  cfop: string | null;
+  unidade: string | null;
+  quantidade: number | null;
+  valor_unitario: number | null;
+  valor_total: number | null;
+  valor_icms: number | null;
+  valor_ipi: number | null;
+  valor_pis: number | null;
+  valor_cofins: number | null;
 }
 

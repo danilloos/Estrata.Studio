@@ -1,4 +1,4 @@
-import { getActiveObraId } from "@/lib/auth";
+import { getActiveObraId, podeEscrever } from "@/lib/auth";
 import {
   listNfes,
   listLigantes,
@@ -46,6 +46,7 @@ export default async function NfePage(
   ]);
 
   const anexoCount = await countAnexosByNf(nfes.map((n) => n.id));
+  const pode = await podeEscrever(obraId);
 
   return (
     <div className="space-y-4 p-4 lg:p-6 max-w-[1400px] mx-auto">
@@ -68,7 +69,7 @@ export default async function NfePage(
         />
       </header>
 
-      <NfeListagem rows={nfes} anexoCount={anexoCount} page={page} total={total} filtro={filtro} />
+      <NfeListagem rows={nfes} anexoCount={anexoCount} podeEscrever={pode} page={page} total={total} filtro={filtro} />
     </div>
   );
 }

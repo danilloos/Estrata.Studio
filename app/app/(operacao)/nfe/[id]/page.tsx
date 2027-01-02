@@ -6,6 +6,8 @@ import {
   listAnexosByNf,
   getAnexoSignedUrl,
   getFichaResumoByNfe,
+  getNfeArquivoDados,
+  listItensByNf,
 } from "@/lib/nfe/queries";
 import { NfeDetalhe } from "./NfeDetalhe";
 
@@ -32,11 +34,13 @@ export default async function NfeDetalhePage(
   const obraId = await requireActiveObra();
   const { id } = params;
 
-  const [nf, lotes, anexos, analiseMaterial] = await Promise.all([
+  const [nf, lotes, anexos, analiseMaterial, arquivo, itens] = await Promise.all([
     getNfeById(id, obraId),
     listLotesByNf(id),
     listAnexosByNf(id),
     getFichaResumoByNfe(id),
+    getNfeArquivoDados(id, obraId),
+    listItensByNf(id),
   ]);
 
   // 404 real — RLS já filtrou; null significa "não existe OU não acessível".
@@ -63,6 +67,8 @@ export default async function NfeDetalhePage(
       anexos={anexos}
       anexoUrls={anexoUrls}
       analiseMaterial={analiseMaterial}
+      arquivo={arquivo}
+      itens={itens}
     />
   );
 }

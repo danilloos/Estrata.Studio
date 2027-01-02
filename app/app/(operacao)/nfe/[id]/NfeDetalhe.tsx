@@ -3,12 +3,14 @@ import Link from "next/link";
 import clsx from "clsx";
 import { BackLink } from "@/components/ui/BackLink";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { formatBytes, formatCnpj, formatDate, formatDecimalVariavel, formatTimestamp } from "@/lib/domain/format";
+import { formatBytes, formatCnpj, formatDate, formatDecimalAte, formatDecimalVariavel, formatTimestamp } from "@/lib/domain/format";
 import { fichaToBadgeStatus, isFichaStatus } from "@/lib/ficha/status";
 import type {
   NfeDetalhe as NfeDetalheData,
   NfeLoteVinculado,
   NfeAnexo,
+  NfeArquivoDados,
+  NfeItemNota,
 } from "@/lib/nfe/schema";
 import type { FichaResumoNfe } from "@/lib/nfe/queries";
 
@@ -42,9 +44,13 @@ export interface NfeDetalheProps {
   anexoUrls?: Map<string, string>;
   /** Ficha de recebimento vinculada (funil control-usina) — null/ausente = análise ainda não iniciada. */
   analiseMaterial?: FichaResumoNfe | null;
+  /** Campos que só o arquivo traz (origem, chave, impostos, transporte). Ausente = tela como era antes do envio por arquivo. */
+  arquivo?: NfeArquivoDados | null;
+  /** Itens da nota lida de arquivo; vazio esconde o bloco. */
+  itens?: NfeItemNota[];
 }
 
-export function NfeDetalhe({ nf, lotes, anexos, anexoUrls, analiseMaterial = null }: NfeDetalheProps) {
+export function NfeDetalhe({ nf, lotes, anexos, anexoUrls, analiseMaterial = null, arquivo = null, itens = [] }: NfeDetalheProps) {
   return (
     <div
       className="p-6 max-w-[1400px] mx-auto space-y-5"
@@ -74,6 +80,11 @@ export function NfeDetalhe({ nf, lotes, anexos, anexoUrls, analiseMaterial = nul
         <DadosDaNota nf={nf} />
         <Rastreabilidade lotes={lotes} />
       </div>
+
+      {arquivo && <DadosDoDocumento a={arquivo} />}
+      <ItensDaNota itens={itens} />
+      {arquivo && <Impostos a={arquivo} />}
+      {arquivo && <Transporte a={arquivo} />}
 
       {/* Anexos */}
       <Anexos anexos={anexos} anexoUrls={anexoUrls} />
@@ -317,6 +328,152 @@ function Rastreabilidade({ lotes }: RastreabilidadeProps) {
   );
 }
 
+// ----------------------------------------------------------------------------
+// Nota lida de arquivo: documento, itens, impostos e transporte (só aparecem com dado)
+// ----------------------------------------------------------------------------
+
+const ORIGEM_ROTULO: Record<string, string> = { manual: "Digitada", xml: "XML", pdf: "PDF" };
+
+/** Chave de acesso em grupos de 4 dígitos, para ler e conferir com o documento. */
+function chaveEmGrupos(chave: string): string {
+  return chave.replace(/\D/g, "").replace(/(\d{4})(?=\d)/g, "$1 ");
+}
+
+const moeda = (v: number | null): string | null => (v === null ? null : formatValorUnitario(v));
+const kg = (v: number | null): string | null => (v === null ? null : `${formatDecimalAte(v, 3)} kg`);
+
+function DadosDoDocumento({ a }: { a: NfeArquivoDados }) {
+  return (
+    <section
+      className="bg-paper border border-subtle rounded-lg p-5"
+      data-testid="nfe-detalhe-documento"
+      aria-label="Dados do documento"
+    >
+      <h2 className="font-sans font-bold text-forest-ink text-sm mb-4">Dados do documento</h2>
+      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
+        <Field label="Origem da nota" value={ORIGEM_ROTULO[a.origem] ?? a.origem} data-testid="nfe-field-origem" />
+        {a.chave_acesso && <Field label="Chave de acesso" value={chaveEmGrupos(a.chave_acesso)} data-testid="nfe-field-chave" />}
+        {a.serie && <Field label="Série" value={a.serie} data-testid="nfe-field-serie" />}
+        {(a.emitente_nome || a.emitente_cnpj) && (
+          <Field
+            label="Emitente"
+            value={a.emitente_nome}
+            sub={a.emitente_cnpj ? formatCnpj(a.emitente_cnpj) : null}
+            data-testid="nfe-field-emitente"
+          />
+        )}
+        {a.natureza_operacao && <Field label="Natureza da operação" value={a.natureza_operacao} data-testid="nfe-field-natureza" />}
+        {a.data_emissao && <Field label="Emissão (data e hora)" value={formatTimestamp(a.data_emissao)} data-testid="nfe-field-data-emissao" />}
+        {a.valor_total !== null && <Field label="Valor total da nota" value={moeda(a.valor_total)} data-testid="nfe-field-valor-total" />}
+      </dl>
+    </section>
+  );
+}
+
+function ItensDaNota({ itens }: { itens: NfeItemNota[] }) {
+  if (itens.length === 0) return null;
+  const cabecalhos = ["Item", "Descrição", "Unidade", "Quantidade", "Valor unitário", "Valor total"];
+  return (
+    <section className="bg-paper border border-subtle rounded-lg p-5" data-testid="nfe-detalhe-itens" aria-label="Itens">
+      <h2 className="font-sans font-bold text-forest-ink text-sm mb-4">Itens</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-body-sm">
+          <thead>
+            <tr className="text-left text-lichen">
+              {cabecalhos.map((c, i) => (
+                <th key={c} scope="col" className={clsx("px-2 py-2 font-semibold", i >= 3 && "text-right")}>
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {itens.map((it) => (
+              <tr key={it.id} className="border-t border-subtle align-top text-forest-ink">
+                <td className="px-2 py-2 tnum">{it.numero_item}</td>
+                <td className="px-2 py-2">
+                  {it.descricao ?? "—"}
+                  {(it.codigo || it.ncm) && (
+                    <span className="block text-caption text-lichen">
+                      {[it.codigo && `Código ${it.codigo}`, it.ncm && `NCM ${it.ncm}`].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
+                </td>
+                <td className="px-2 py-2">{it.unidade ?? "—"}</td>
+                <td className="px-2 py-2 text-right tnum">{it.quantidade === null ? "—" : formatDecimalAte(it.quantidade, 3)}</td>
+                <td className="px-2 py-2 text-right tnum">{moeda(it.valor_unitario) ?? "—"}</td>
+                <td className="px-2 py-2 text-right tnum">{moeda(it.valor_total) ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** Bloco de rótulo e valor que esconde o campo sem dado e some por inteiro se nenhum campo tem dado. */
+function BlocoComDado({
+  titulo,
+  testId,
+  campos,
+}: {
+  titulo: string;
+  testId: string;
+  campos: { label: string; value: string | null; sub?: string | null }[];
+}) {
+  const com = campos.filter((c) => c.value !== null && c.value !== "");
+  if (com.length === 0) return null;
+  return (
+    <section className="bg-paper border border-subtle rounded-lg p-5" data-testid={testId} aria-label={titulo}>
+      <h2 className="font-sans font-bold text-forest-ink text-sm mb-4">{titulo}</h2>
+      <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-4">
+        {com.map((c) => (
+          <Field key={c.label} label={c.label} value={c.value} sub={c.sub} />
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function Impostos({ a }: { a: NfeArquivoDados }) {
+  return (
+    <BlocoComDado
+      titulo="Impostos"
+      testId="nfe-detalhe-impostos"
+      campos={[
+        { label: "ICMS", value: moeda(a.valor_icms) },
+        { label: "ICMS ST", value: moeda(a.valor_icms_st) },
+        { label: "IPI", value: moeda(a.valor_ipi) },
+        { label: "PIS", value: moeda(a.valor_pis) },
+        { label: "COFINS", value: moeda(a.valor_cofins) },
+      ]}
+    />
+  );
+}
+
+function Transporte({ a }: { a: NfeArquivoDados }) {
+  const placa = [a.veiculo_placa, a.veiculo_uf].filter(Boolean).join(" · ");
+  return (
+    <BlocoComDado
+      titulo="Transporte"
+      testId="nfe-detalhe-transporte"
+      campos={[
+        { label: "Modalidade do frete", value: a.frete_modalidade },
+        {
+          label: "Transportador",
+          value: a.transportador_nome,
+          sub: a.transportador_documento ? formatCnpj(a.transportador_documento) : null,
+        },
+        { label: "Veículo", value: placa || null },
+        { label: "Peso líquido", value: kg(a.peso_liquido_kg) },
+        { label: "Peso bruto", value: kg(a.peso_bruto_kg) },
+        { label: "Volumes", value: a.volumes === null ? null : formatDecimalAte(a.volumes, 3) },
+      ]}
+    />
+  );
+}
+
 interface AnexosProps {
   anexos: NfeAnexo[];
   anexoUrls?: Map<string, string>;
@@ -378,7 +535,7 @@ function Anexos({ anexos, anexoUrls }: AnexosProps) {
                       "flex-none"
                     )}
                   >
-                    {a.mime?.includes("pdf") || !a.mime ? "PDF" : "FILE"}
+                    {a.mime?.includes("xml") ? "XML" : a.mime?.includes("pdf") || !a.mime ? "PDF" : "FILE"}
                   </span>
                   <span className="flex-1 min-w-0">
                     <span className="block font-sans font-semibold text-forest-ink text-body-sm truncate">

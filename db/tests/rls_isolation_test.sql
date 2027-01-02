@@ -37064,6 +37064,221 @@ exception when others then perform pg_temp.tp_res('C1681_0273_producao_trava_per
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0274: nota fiscal por arquivo. Casos C1682 a C1690. Tudo inventado: empresas, CNPJ e chaves não existem.
+-- Atores (cliente A): administrador a0100 · gestor a0401 · operador a0300 (só na A1) · leitor a0503 · fiscal da usina a0501 · apontador a0502 · laboratório a0226;
+-- cliente B: administrador b0200. Obras: a100 (A1), a200 (A2, o operador não é membro), b200 (cliente B).
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+create function pg_temp.nfa_chave(p_n int) returns text language sql as $$ select lpad(p_n::text, 44, '0') $$;
+create function pg_temp.nfa_cnpj(p_n int) returns text language sql as $$ select lpad(p_n::text, 14, '0') $$;
+create function pg_temp.nfa_nota(p_numero text, p_extra jsonb default '{}') returns jsonb language sql as $$
+  select jsonb_build_object('ligante_id', '00000000-0000-0000-0000-0000001710aa', 'numero', p_numero, 'data_nf', '2027-01-05', 'quantidade_t', 30) || p_extra $$;
+create function pg_temp.nfa_item(p_n int) returns jsonb language sql as $$
+  select jsonb_build_object('numero_item', p_n, 'codigo', 'P' || p_n, 'descricao', 'Produto de teste ' || p_n, 'ncm', '12345678', 'cfop', '5101', 'unidade', 'KG',
+    'quantidade', 15000, 'valor_unitario', 4.5, 'valor_total', 67500, 'valor_icms', 100, 'valor_ipi', 0, 'valor_pis', 10, 'valor_cofins', 20) $$;
+create function pg_temp.nfa_p(p_acao text, p_obra text, p_nota jsonb, p_itens jsonb default '[]', p_nota_id text default null) returns text language sql as $$
+  select jsonb_build_object('acao', p_acao, 'obra_id', p_obra, 'nota_id', p_nota_id, 'nota', p_nota, 'itens', p_itens)::text $$;
+create function pg_temp.nfa_call(p_user text, p_tenant text, p_payload text) returns text language sql as $$
+  select pg_temp.rs_val(p_user, p_tenant, format('select public.nota_fiscal_gravar_arquivo(%L::jsonb)::text', p_payload)) $$;
+create function pg_temp.nfa_nid(p_numero text) returns text language sql as $$ select id::text from public.nota_fiscal where numero = p_numero limit 1 $$;
+create function pg_temp.nfa_itens(p_user text, p_tenant text, p_numero text) returns text language sql as $$
+  select coalesce(pg_temp.rs_val(p_user, p_tenant, format('select count(*)::text from public.nota_fiscal_item i join public.nota_fiscal n on n.id = i.nota_fiscal_id where n.numero = %L having count(*) > 0', p_numero)), 'nada') $$;
+
+-- C1682 — criar grava a nota e os itens num passo só; se um item falha, a nota inteira não fica (tudo ou nada).
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300'; obra constant text := '00000000-0000-0000-0000-00000000a100';
+  id1 text; itens int; chave text; orig text; ten text; emit text; dup text; restou int; ok boolean;
+begin
+  id1 := pg_temp.nfa_call(op, a, pg_temp.nfa_p('criar', obra, pg_temp.nfa_nota('NF-274-01', jsonb_build_object('chave_acesso', pg_temp.nfa_chave(1), 'serie', '1', 'modelo', '55',
+    'emitente_cnpj', pg_temp.nfa_cnpj(1), 'emitente_nome', 'Distribuidora Exemplo Ltda', 'data_emissao', '2027-01-05T10:30:00-03:00', 'valor_total', 135000.5, 'origem', 'xml',
+    'arquivo_sha256', repeat('a', 64), 'peso_liquido_kg', 30000)), jsonb_build_array(pg_temp.nfa_item(1), pg_temp.nfa_item(2))));
+  select count(*) into itens from public.nota_fiscal_item i join public.nota_fiscal n on n.id = i.nota_fiscal_id where n.numero = 'NF-274-01' and i.tenant_id = n.tenant_id and i.obra_id = n.obra_id;
+  select chave_acesso, origem, tenant_id::text, emitente_cnpj into chave, orig, ten, emit from public.nota_fiscal where numero = 'NF-274-01';
+  dup := pg_temp.nfa_call(op, a, pg_temp.nfa_p('criar', obra, pg_temp.nfa_nota('NF-274-02', jsonb_build_object('chave_acesso', pg_temp.nfa_chave(2))), jsonb_build_array(pg_temp.nfa_item(1), pg_temp.nfa_item(1))));
+  select count(*) into restou from public.nota_fiscal where numero = 'NF-274-02';
+  ok := pg_temp.pv_ok(id1) and id1 = pg_temp.nfa_nid('NF-274-01') and itens = 2 and chave = pg_temp.nfa_chave(1) and orig = 'xml' and ten = a and emit = pg_temp.nfa_cnpj(1) and dup = 'E:23505' and restou = 0;
+  perform pg_temp.tp_res('C1682_0274_criar_grava_nota_e_itens_tudo_ou_nada', coalesce(ok, false), format('criar=%s · itens=%s · chave=%s · origem=%s · item repetido=%s · nota que sobrou=%s', left(id1, 10), itens, left(chave, 6), orig, dup, restou));
+exception when others then perform pg_temp.tp_res('C1682_0274_criar_grava_nota_e_itens_tudo_ou_nada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1683 — leitor, laboratório, apontador e fiscal da usina não gravam: nem criam nota nem completam a que existe; nada fica.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; obra constant text := '00000000-0000-0000-0000-00000000a100'; r record; campo text := ''; ok boolean := true;
+  n int; itens int; c text; nid text := pg_temp.nfa_nid('NF-274-01'); res text;
+begin
+  for r in select * from (values ('leitor', '00000000-0000-0000-0000-0000000a0503'), ('laboratório', '00000000-0000-0000-0000-0000000a0226'),
+                                 ('apontador', '00000000-0000-0000-0000-0000000a0502'), ('fiscal', '00000000-0000-0000-0000-0000000a0501')) t(papel, u) loop
+    res := pg_temp.nfa_call(r.u, a, pg_temp.nfa_p('criar', obra, pg_temp.nfa_nota('NF-274-03', jsonb_build_object('chave_acesso', pg_temp.nfa_chave(3))), jsonb_build_array(pg_temp.nfa_item(1))));
+    c := pg_temp.nfa_call(r.u, a, pg_temp.nfa_p('completar', obra, pg_temp.nfa_nota('x', jsonb_build_object('serie', '9')), jsonb_build_array(pg_temp.nfa_item(7)), nid));
+    ok := ok and res = 'E:42501' and c in ('E:42501', 'E:P0002');
+    campo := campo || format('%s=%s/%s ', r.papel, res, c);
+  end loop;
+  select count(*) into n from public.nota_fiscal where numero = 'NF-274-03';
+  select count(*) into itens from public.nota_fiscal_item where nota_fiscal_id = nid::uuid;
+  ok := ok and n = 0 and itens = 2 and (select serie from public.nota_fiscal where id = nid::uuid) = '1';
+  perform pg_temp.tp_res('C1683_0274_quem_nao_escreve_nao_grava_nota_por_arquivo', ok, campo || format('· notas criadas=%s · itens da nota=%s', n, itens));
+exception when others then perform pg_temp.tp_res('C1683_0274_quem_nao_escreve_nao_grava_nota_por_arquivo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1684 — itens e colunas novas da nota seguem a regra da nota: administrador, gestor, operador e leitor leem; fiscal da usina, apontador e laboratório leem zero;
+-- a visão do fiscal não ganha coluna.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; r record; campo text := ''; ok boolean := true; n text; k text; c text;
+begin
+  for r in select * from (values ('administrador', '00000000-0000-0000-0000-0000000a0100', true), ('gestor', '00000000-0000-0000-0000-0000000a0401', true),
+                                 ('operador', '00000000-0000-0000-0000-0000000a0300', true), ('leitor', '00000000-0000-0000-0000-0000000a0503', true),
+                                 ('fiscal', '00000000-0000-0000-0000-0000000a0501', false), ('apontador', '00000000-0000-0000-0000-0000000a0502', false),
+                                 ('laboratório', '00000000-0000-0000-0000-0000000a0226', false)) t(papel, u, le) loop
+    n := pg_temp.nfa_itens(r.u, a, 'NF-274-01');
+    k := coalesce(pg_temp.rs_val(r.u, a, $q$select chave_acesso from public.nota_fiscal where numero = 'NF-274-01'$q$), 'nada');
+    ok := ok and case when r.le then n = '2' and k = pg_temp.nfa_chave(1) else n = 'nada' and k = 'nada' end;
+    campo := campo || format('%s=%s/%s ', r.papel, n, left(k, 6));
+  end loop;
+  select string_agg(column_name, ',' order by ordinal_position) into c from information_schema.columns where table_schema = 'public' and table_name = 'vw_nota_fiscal_usina';
+  ok := ok and c = 'id,usina_id,ligante_id,fornecedor_id,fornecedor_nome,numero,data_nf,data_chegada,quantidade_t,status';
+  perform pg_temp.tp_res('C1684_0274_itens_e_colunas_novas_seguem_a_regra_da_nota', ok, campo || format('· colunas da visão=%s', c));
+exception when others then perform pg_temp.tp_res('C1684_0274_itens_e_colunas_novas_seguem_a_regra_da_nota', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1685 — isolamento: outro cliente não lê os itens nem grava na obra do cliente A; o operador não grava em obra onde não é membro e não lê os itens dela;
+-- a mesma chave de acesso vale em clientes diferentes.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2'; adm constant text := '00000000-0000-0000-0000-0000000a0100';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; bu constant text := '00000000-0000-0000-0000-0000000b0200';
+  o1 constant text := '00000000-0000-0000-0000-00000000a100'; o2 constant text := '00000000-0000-0000-0000-00000000a200'; ob constant text := '00000000-0000-0000-0000-00000000b200';
+  b_le text; b_grava text; b_compl text; op_grava text; adm_a200 text; op_le text; adm_le text; b_chave text; a_le_b text; ok boolean;
+begin
+  b_le := pg_temp.nfa_itens(bu, b, 'NF-274-01');
+  b_grava := pg_temp.nfa_call(bu, b, pg_temp.nfa_p('criar', o1, pg_temp.nfa_nota('NF-274-04'), jsonb_build_array(pg_temp.nfa_item(1))));
+  b_compl := pg_temp.nfa_call(bu, b, pg_temp.nfa_p('completar', o1, pg_temp.nfa_nota('x', jsonb_build_object('serie', '9')), '[]', pg_temp.nfa_nid('NF-274-01')));
+  op_grava := pg_temp.nfa_call(op, a, pg_temp.nfa_p('criar', o2, pg_temp.nfa_nota('NF-274-05'), jsonb_build_array(pg_temp.nfa_item(1))));
+  adm_a200 := pg_temp.nfa_call(adm, a, pg_temp.nfa_p('criar', o2, pg_temp.nfa_nota('NF-274-06'), jsonb_build_array(pg_temp.nfa_item(1))));
+  op_le := pg_temp.nfa_itens(op, a, 'NF-274-06'); adm_le := pg_temp.nfa_itens(adm, a, 'NF-274-06');
+  b_chave := pg_temp.nfa_call(bu, b, pg_temp.nfa_p('criar', ob, pg_temp.nfa_nota('NF-274-0B', jsonb_build_object('chave_acesso', pg_temp.nfa_chave(1))), jsonb_build_array(pg_temp.nfa_item(1))));
+  a_le_b := pg_temp.nfa_itens(adm, a, 'NF-274-0B');
+  ok := b_le = 'nada' and b_grava = 'E:42501' and b_compl = 'E:P0002' and op_grava = 'E:42501' and pg_temp.pv_ok(adm_a200) and op_le = 'nada' and adm_le = '1'
+    and pg_temp.pv_ok(b_chave) and a_le_b = 'nada' and not exists (select 1 from public.nota_fiscal where numero in ('NF-274-04', 'NF-274-05'));
+  perform pg_temp.tp_res('C1685_0274_itens_isolados_entre_clientes_e_obras', coalesce(ok, false),
+    format('B lê itens de A=%s · B grava na obra de A=%s · B completa nota de A=%s · operador grava na A2=%s · operador lê itens da A2=%s · administrador lê=%s · mesma chave no cliente B=%s · A lê itens de B=%s',
+      b_le, b_grava, b_compl, op_grava, op_le, adm_le, left(b_chave, 10), a_le_b));
+exception when others then perform pg_temp.tp_res('C1685_0274_itens_isolados_entre_clientes_e_obras', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1686 — nota repetida: mesma chave de acesso no cliente (em outra obra também), ou mesmo número e mesmo CNPJ do emitente na obra, é recusada com 23505.
+-- Mesmo número com outro CNPJ convive; sem CNPJ a regra é a de antes (obra e número). A chave repetida é recusada também na gravação direta.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; adm constant text := '00000000-0000-0000-0000-0000000a0100'; o1 constant text := '00000000-0000-0000-0000-00000000a100'; o2 constant text := '00000000-0000-0000-0000-00000000a200';
+  mesma_chave text; mesmo_cnpj text; outro_cnpj text; manual1 text; manual2 text; direto text; ok boolean;
+begin
+  mesma_chave := pg_temp.nfa_call(adm, a, pg_temp.nfa_p('criar', o2, pg_temp.nfa_nota('NF-274-07', jsonb_build_object('chave_acesso', pg_temp.nfa_chave(1)))));
+  mesmo_cnpj := pg_temp.nfa_call(adm, a, pg_temp.nfa_p('criar', o1, pg_temp.nfa_nota('NF-274-01', jsonb_build_object('chave_acesso', pg_temp.nfa_chave(8), 'emitente_cnpj', pg_temp.nfa_cnpj(1)))));
+  outro_cnpj := pg_temp.nfa_call(adm, a, pg_temp.nfa_p('criar', o1, pg_temp.nfa_nota('NF-274-01', jsonb_build_object('chave_acesso', pg_temp.nfa_chave(9), 'emitente_cnpj', pg_temp.nfa_cnpj(2)))));
+  manual1 := pg_temp.nfa_call(adm, a, pg_temp.nfa_p('criar', o1, pg_temp.nfa_nota('NF-274-08')));
+  manual2 := pg_temp.nfa_call(adm, a, pg_temp.nfa_p('criar', o1, pg_temp.nfa_nota('NF-274-08')));
+  direto := pg_temp.rs_try(adm, a, format($q$insert into public.nota_fiscal (tenant_id, obra_id, ligante_id, numero, data_nf, quantidade_t, chave_acesso)
+    values (%L, %L, '00000000-0000-0000-0000-0000001710aa', 'NF-274-09', '2027-01-05', 1, %L)$q$, a, o1, pg_temp.nfa_chave(1)));
+  ok := mesma_chave = 'E:23505' and mesmo_cnpj = 'E:23505' and pg_temp.pv_ok(outro_cnpj) and pg_temp.pv_ok(manual1) and manual2 = 'E:23505' and direto = '23505'
+    and (select count(*) from public.nota_fiscal where numero = 'NF-274-01') = 2;
+  perform pg_temp.tp_res('C1686_0274_nota_repetida_recusada', coalesce(ok, false),
+    format('mesma chave=%s · mesmo número e CNPJ=%s · mesmo número, outro CNPJ=%s · manual sem CNPJ 1ª=%s 2ª=%s · gravação direta com a chave=%s', mesma_chave, mesmo_cnpj, left(outro_cnpj, 10), left(manual1, 10), manual2, direto));
+exception when others then perform pg_temp.tp_res('C1686_0274_nota_repetida_recusada', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1687 — completar preenche só o campo vazio: valor já gravado (número, data, quantidade, preço, observação, fornecedor) nunca é trocado; campo vazio é preenchido;
+-- acrescenta itens e o resumo do arquivo; a origem da nota fica como estava. Se a chamada falha, nada do que ela fez fica (tudo ou nada).
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  f1 constant uuid := '00000000-0000-0000-0000-000002740001'; f2 constant uuid := '00000000-0000-0000-0000-000002740002'; nid uuid := '00000000-0000-0000-0000-000002740010';
+  c1 text; c2 text; c3 text; n public.nota_fiscal%rowtype; itens int; itens2 int; serie2 text; ok boolean;
+begin
+  insert into public.fornecedor (id, tenant_id, nome) values (f1, a::uuid, 'Fornecedor Exemplo 1'), (f2, a::uuid, 'Fornecedor Exemplo 2');
+  insert into public.nota_fiscal (id, tenant_id, obra_id, ligante_id, fornecedor_id, numero, data_nf, quantidade_t, valor_unitario, observacao)
+    values (nid, a::uuid, o1::uuid, '00000000-0000-0000-0000-0000001710aa', null, 'NF-274-C', '2027-01-06', 30, 4321.09, 'digitada');
+  c1 := pg_temp.nfa_call(op, a, pg_temp.nfa_p('completar', o1, pg_temp.nfa_nota('NF-274-X', jsonb_build_object('data_nf', '2027-02-01', 'quantidade_t', 99, 'valor_unitario', 1, 'observacao', 'outra',
+    'fornecedor_id', f1, 'chave_acesso', pg_temp.nfa_chave(20), 'emitente_cnpj', pg_temp.nfa_cnpj(20), 'valor_total', 1300, 'origem', 'pdf', 'arquivo_sha256', repeat('b', 64))),
+    jsonb_build_array(pg_temp.nfa_item(1)), nid::text));
+  select * into n from public.nota_fiscal where id = nid;
+  select count(*) into itens from public.nota_fiscal_item where nota_fiscal_id = nid;
+  ok := pg_temp.pv_ok(c1) and c1 = nid::text and n.numero = 'NF-274-C' and n.data_nf = '2027-01-06' and n.quantidade_t = 30 and n.valor_unitario = 4321.09 and n.observacao = 'digitada'
+    and n.fornecedor_id = f1 and n.chave_acesso = pg_temp.nfa_chave(20) and n.emitente_cnpj = pg_temp.nfa_cnpj(20) and n.valor_total = 1300 and n.origem = 'manual' and n.arquivo_sha256 = repeat('b', 64) and itens = 1;
+  -- segunda chamada com o item 1 de novo: recusada por inteiro; a série que ela traria não fica
+  c2 := pg_temp.nfa_call(op, a, pg_temp.nfa_p('completar', o1, pg_temp.nfa_nota('x', jsonb_build_object('serie', '7', 'fornecedor_id', f2, 'arquivo_sha256', repeat('c', 64))), jsonb_build_array(pg_temp.nfa_item(1)), nid::text));
+  select * into n from public.nota_fiscal where id = nid;
+  ok := ok and c2 = 'E:23505' and n.serie is null and n.fornecedor_id = f1 and n.arquivo_sha256 = repeat('b', 64);
+  -- terceira chamada com o item 2: acrescenta o item e preenche o que ainda está vazio (série); o que já estava gravado fica
+  c3 := pg_temp.nfa_call(op, a, pg_temp.nfa_p('completar', o1, pg_temp.nfa_nota('x', jsonb_build_object('serie', '7', 'fornecedor_id', f2, 'arquivo_sha256', repeat('c', 64), 'chave_acesso', pg_temp.nfa_chave(21))),
+    jsonb_build_array(pg_temp.nfa_item(2)), nid::text));
+  select * into n from public.nota_fiscal where id = nid;
+  select count(*) into itens2 from public.nota_fiscal_item where nota_fiscal_id = nid;
+  ok := ok and c3 = nid::text and n.serie = '7' and n.fornecedor_id = f1 and n.arquivo_sha256 = repeat('b', 64) and n.chave_acesso = pg_temp.nfa_chave(20) and itens2 = 2;
+  perform pg_temp.tp_res('C1687_0274_completar_preenche_so_campo_vazio', coalesce(ok, false),
+    format('1ª=%s itens=%s · 2ª=%s · 3ª=%s série=%s itens=%s · fornecedor=%s · chave=%s', left(c1, 10), itens, c2, left(c3, 10), n.serie, itens2, right(n.fornecedor_id::text, 4), left(n.chave_acesso, 6)));
+exception when others then perform pg_temp.tp_res('C1687_0274_completar_preenche_so_campo_vazio', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1688 — obra pausada recusa a nota nova e os itens acrescentados (OB001), sem deixar meia gravação; com a obra ativa de novo, grava.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  f1 constant uuid := '00000000-0000-0000-0000-000002740001'; nid uuid := '00000000-0000-0000-0000-000002740011';
+  c text; k text; forn uuid; itens int; depois text; ok boolean;
+begin
+  insert into public.nota_fiscal (id, tenant_id, obra_id, ligante_id, numero, data_nf, quantidade_t) values (nid, a::uuid, o1::uuid, '00000000-0000-0000-0000-0000001710aa', 'NF-274-P', '2027-01-06', 30);
+  update public.obra set status = 'pausado' where id = o1::uuid;
+  c := pg_temp.nfa_call(op, a, pg_temp.nfa_p('criar', o1, pg_temp.nfa_nota('NF-274-10', jsonb_build_object('chave_acesso', pg_temp.nfa_chave(30))), jsonb_build_array(pg_temp.nfa_item(1))));
+  k := pg_temp.nfa_call(op, a, pg_temp.nfa_p('completar', o1, pg_temp.nfa_nota('x', jsonb_build_object('fornecedor_id', f1)), jsonb_build_array(pg_temp.nfa_item(1)), nid::text));
+  select fornecedor_id into forn from public.nota_fiscal where id = nid;
+  select count(*) into itens from public.nota_fiscal_item where nota_fiscal_id = nid;
+  update public.obra set status = 'ativo' where id = o1::uuid;
+  depois := pg_temp.nfa_call(op, a, pg_temp.nfa_p('criar', o1, pg_temp.nfa_nota('NF-274-10', jsonb_build_object('chave_acesso', pg_temp.nfa_chave(30))), jsonb_build_array(pg_temp.nfa_item(1))));
+  ok := c = 'E:OB001' and k = 'E:OB001' and forn is null and itens = 0 and pg_temp.pv_ok(depois);
+  perform pg_temp.tp_res('C1688_0274_obra_parada_recusa_nota_por_arquivo', coalesce(ok, false), format('criar na pausada=%s · completar na pausada=%s (fornecedor=%s, itens=%s) · obra ativa de novo=%s', c, k, forn, itens, left(depois, 10)));
+exception when others then perform pg_temp.tp_res('C1688_0274_obra_parada_recusa_nota_por_arquivo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1689 — formato e entrada: chave de 44 dígitos, CNPJ de 14, resumo de 64 hexadecimais, origem da lista, UF de 2 letras, valor e peso sem sinal negativo: fora disso 23514;
+-- ação fora de criar e completar, ou corpo que não é objeto: 22023. A função é de quem chama (sem `security definer`) e anônimo não executa.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; adm constant text := '00000000-0000-0000-0000-0000000a0100'; o1 constant text := '00000000-0000-0000-0000-00000000a100'; r record; campo text := ''; ok boolean := true; res text; def boolean; anon boolean; auth boolean; pub boolean;
+begin
+  for r in select * from (values ('chave de 43 dígitos', '{"chave_acesso": "0000000000000000000000000000000000000000000"}'),
+      ('chave com letra', '{"chave_acesso": "0000000000000000000000000000000000000000000x"}'), ('CNPJ de 13 dígitos', '{"emitente_cnpj": "0000000000001"}'),
+      ('resumo de 63', '{"arquivo_sha256": "000000000000000000000000000000000000000000000000000000000000000"}'), ('origem fora da lista', '{"origem": "planilha"}'),
+      ('UF em minúscula', '{"veiculo_uf": "ba"}'), ('valor negativo', '{"valor_total": -1}'), ('peso negativo', '{"peso_bruto_kg": -5}'), ('quantidade zero', '{"quantidade_t": 0}')) t(q, extra) loop
+    res := pg_temp.nfa_call(adm, a, pg_temp.nfa_p('criar', o1, pg_temp.nfa_nota('NF-274-F', r.extra::jsonb)));
+    ok := ok and res = 'E:23514';
+    campo := campo || format('%s=%s · ', r.q, res);
+  end loop;
+  for r in select * from (values ('ação apagar', pg_temp.nfa_p('apagar', o1, pg_temp.nfa_nota('NF-274-F'))), ('sem ação', jsonb_build_object('obra_id', o1, 'nota', pg_temp.nfa_nota('NF-274-F'))::text),
+      ('corpo lista', '[]'), ('sem nota', jsonb_build_object('acao', 'criar', 'obra_id', o1)::text), ('itens não lista', jsonb_build_object('acao', 'criar', 'obra_id', o1, 'nota', pg_temp.nfa_nota('NF-274-F'), 'itens', 'x')::text)) t(q, corpo) loop
+    res := pg_temp.nfa_call(adm, a, r.corpo);
+    ok := ok and res = 'E:22023';
+    campo := campo || format('%s=%s · ', r.q, res);
+  end loop;
+  select has_function_privilege('anon', 'public.nota_fiscal_gravar_arquivo(jsonb)', 'execute'), has_function_privilege('authenticated', 'public.nota_fiscal_gravar_arquivo(jsonb)', 'execute'),
+         coalesce((select bool_or(acl.grantee = 0) from pg_proc p, aclexplode(p.proacl) acl where p.oid = 'public.nota_fiscal_gravar_arquivo(jsonb)'::regprocedure), false),
+         (select prosecdef from pg_proc where oid = 'public.nota_fiscal_gravar_arquivo(jsonb)'::regprocedure)
+    into anon, auth, pub, def;
+  ok := ok and not anon and auth and not pub and not def and not exists (select 1 from public.nota_fiscal where numero = 'NF-274-F');
+  perform pg_temp.tp_res('C1689_0274_formato_entrada_e_privilegio_da_funcao', ok, campo || format('anônimo executa=%s · autenticado executa=%s · PUBLIC executa=%s · security definer=%s', anon, auth, pub, def));
+exception when others then perform pg_temp.tp_res('C1689_0274_formato_entrada_e_privilegio_da_funcao', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1690 — apagar a nota apaga os itens; a trilha de auditoria guarda a inclusão e a exclusão dos itens, com cliente e obra preenchidos.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; adm constant text := '00000000-0000-0000-0000-0000000a0100'; nid uuid; del text; sobrou int; ins int; exc int; sem_obra int; ok boolean;
+begin
+  select id into nid from public.nota_fiscal where chave_acesso = pg_temp.nfa_chave(1) and tenant_id = a::uuid;
+  del := pg_temp.rs_try(adm, a, format('delete from public.nota_fiscal where id = %L', nid));
+  select count(*) into sobrou from public.nota_fiscal_item where nota_fiscal_id = nid;
+  select count(*) filter (where acao = 'INSERT'), count(*) filter (where acao = 'DELETE'), count(*) filter (where tenant_id is null or obra_id is null)
+    into ins, exc, sem_obra from public.auditoria where entidade_tipo = 'nota_fiscal_item' and coalesce(depois, antes) ->> 'nota_fiscal_id' = nid::text;
+  ok := del = 'ok' and sobrou = 0 and ins = 2 and exc = 2 and sem_obra = 0;
+  perform pg_temp.tp_res('C1690_0274_apagar_nota_apaga_itens_e_audita', coalesce(ok, false), format('apagar=%s · itens que sobraram=%s · trilha: inclusões=%s exclusões=%s sem cliente ou obra=%s', del, sobrou, ins, exc, sem_obra));
+exception when others then perform pg_temp.tp_res('C1690_0274_apagar_nota_apaga_itens_e_audita', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'

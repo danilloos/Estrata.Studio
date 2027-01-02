@@ -322,7 +322,8 @@ O dicionário lista as 175 tabelas de `public` que existem no fim da sequência.
 | `ligante_recebimento` | Ligante e notas fiscais | Recebimento de ligante, com peso, nota e tanque. | 0249 |
 | `ligante_saida_direta` | Ligante e notas fiscais | Saída direta de emulsão da usina para a pista, sem virar massa. | 0250 |
 | `local_entrega` | Ligante e notas fiscais | Local de entrega de ligante. | 0001 |
-| `nota_fiscal` | Ligante e notas fiscais | Nota fiscal de ligante, com quantidade e valor. | 0001 |
+| `nota_fiscal` | Ligante e notas fiscais | Nota fiscal de ligante, com quantidade e valor. Desde a 0274 traz também chave de acesso, emitente, valores, transporte, origem (digitada, XML ou PDF) e resumo do arquivo original, que fica em `anexo`. | 0001 |
+| `nota_fiscal_item` | Ligante e notas fiscais | Itens da nota fiscal de ligante lida de arquivo (XML ou PDF). | 0274 |
 | `tanque_ligante` | Ligante e notas fiscais | Tanque de ligante de uma usina, com capacidade. | 0001 |
 | `nc_aviso_prazo` | Não conformidade e tarefas | Reserva de envio do aviso de prazo de não conformidade. | 0238 |
 | `nc_cancelamento_pedido` | Não conformidade e tarefas | Pedido de cancelamento de uma não conformidade, com decisão. | 0230 |
@@ -393,7 +394,7 @@ Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 35 no tot
 
 ## Como as migrations funcionam
 
-A pasta `db/migrations/` tem 99 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0273 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
+A pasta `db/migrations/` tem 100 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0274 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
 
 O script `db/tools/migrate.sh` aplica primeiro o shim de plataforma e depois as migrations pendentes. Ele registra cada uma em `supabase_migrations.schema_migrations`. O registro mantém o nome do esquema por herança.
 

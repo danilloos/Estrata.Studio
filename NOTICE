@@ -31,6 +31,8 @@ Material de terceiros distribuído neste repositório
    - pg (node-postgres) 8.23.1 (licença MIT), https://github.com/brianc/node-postgres
    Pacote do aplicativo (app/package.json):
    - nodemailer 10.x (licença MIT-0), envio de e-mail por SMTP, https://github.com/nodemailer/nodemailer
+   - pdfjs-dist 6.5.x (licença Apache-2.0), Mozilla; leitura do texto do PDF da nota fiscal de ligante,
+     https://github.com/mozilla/pdf.js
    Imagens de contêiner usadas pelo compose (versões fixadas em deploy/servidor-proprio/docker-compose.yml):
    - postgis/postgis 17-3.5: PostgreSQL (licença PostgreSQL) e PostGIS (GPL-2.0-or-later). Executado como serviço
      separado, sem ser incorporado ao código deste repositório.

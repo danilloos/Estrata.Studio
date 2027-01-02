@@ -1,6 +1,12 @@
 import { logger } from "@/lib/logger";
+import { randomUUID } from "node:crypto";
 import { mensagemErroBanco, type ErroBancoEntrada, type MensagensErroBanco } from "@/lib/db/erro";
 import "server-only";
+import type { NotaGravada } from "@/lib/domain/nfe/comparar";
+import { createFornecedor } from "@/lib/fornecedor/queries";
+import { semAcento } from "@/lib/domain/format";
+import type { AcaoArquivoNfe, CriterioRepetida, NfeArquivoDados, NfeItemNota } from "./schema";
+import { MSG_COMPLETAR_RECUSADO, MSG_NOTA_JA_LANCADA } from "./schema";
 import { createServerClient } from "@/lib/supabase-server";
 import { requireUser } from "@/lib/auth";
 import { isNFeStatus, type NFeStatus } from "./status";
@@ -664,4 +670,308 @@ export async function listNfesPendentesEnsaio(
         ligante_codigo: ligante?.codigo ?? "—",
       };
     });
+}
+
+// ----------------------------------------------------------------------------
+// Nota por arquivo (XML ou PDF) — migration 0274
+// ----------------------------------------------------------------------------
+
+const COLUNAS_NOTA_GRAVADA =
+  "id, obra_id, numero, data_nf, quantidade_t, fornecedor_id, chave_acesso, serie, modelo, emitente_cnpj, emitente_nome, natureza_operacao, " +
+  "valor_produtos, valor_frete, valor_seguro, valor_desconto, valor_outros, valor_icms, valor_icms_st, valor_ipi, valor_pis, valor_cofins, valor_total, " +
+  "frete_modalidade, transportador_nome, transportador_documento, veiculo_placa, veiculo_uf, peso_liquido_kg, peso_bruto_kg, volumes, origem";
+
+/** Linha de `nota_fiscal` lida para conferir com o arquivo. */
+export interface NotaRepetida extends NotaGravada {
+  id: string;
+  origem?: string | null;
+  obra_id: string;
+  numero: string;
+  fornecedor_id: string | null;
+}
+
+/**
+ * Nota que o arquivo repete, na ordem: (1) mesma chave de acesso no cliente; (2) mesmo número e CNPJ do emitente na obra;
+ * (3) mesmo número na obra com CNPJ vazio (nota digitada à mão). A RLS só mostra o que a pessoa vê. Erro de leitura lança:
+ * "não achei" só vale quando o banco respondeu.
+ */
+export async function buscarNotaRepetida(
+  obraId: string,
+  q: { chave: string | null; numero: string | null; cnpj: string | null }
+): Promise<{ nota: NotaRepetida; criterio: CriterioRepetida } | null> {
+  const supabase = await createServerClient();
+  // Mais de uma linha pode casar (zeros à esquerda): vêm da mais antiga para a mais nova, nunca `maybeSingle`.
+  const ler = async (filtrar: (b: any) => any): Promise<NotaRepetida[]> => {
+    const { data, error } = await filtrar(supabase.from("nota_fiscal").select(COLUNAS_NOTA_GRAVADA))
+      .order("criado_em", { ascending: true })
+      .limit(50);
+    if (error) throw error;
+    return (data ?? []) as NotaRepetida[];
+  };
+  // Número só de dígitos casa com a nota gravada mesmo com zeros à esquerda ("000123" = "123"); senão, igualdade exata.
+  // A expressão só é montada com dígitos, nunca com texto livre.
+  const comNumero = (b: any) => {
+    const n = q.numero as string;
+    return /^\d+$/.test(n) ? b.filter("numero", "match", `^0*${n.replace(/^0+(?=\d)/, "")}$`) : b.eq("numero", n);
+  };
+
+  if (q.chave) {
+    const [nota] = await ler((b) => b.eq("chave_acesso", q.chave));
+    if (nota) return { nota, criterio: "chave" };
+  }
+  if (q.numero && q.cnpj) {
+    const [nota] = await ler((b) => comNumero(b.eq("obra_id", obraId)).eq("emitente_cnpj", q.cnpj));
+    if (nota) return { nota, criterio: "numero_cnpj" };
+  }
+  if (q.numero) {
+    const candidatas = await ler((b) => comNumero(b.eq("obra_id", obraId)).is("emitente_cnpj", null));
+    for (const nota of candidatas) {
+      // Nota digitada de OUTRO fornecedor (CNPJ cadastrado diferente do emitente do arquivo) não é a mesma nota.
+      if (q.cnpj && nota.fornecedor_id) {
+        const { data, error } = await supabase.from("fornecedor").select("cnpj").eq("id", nota.fornecedor_id).maybeSingle();
+        if (error) throw error;
+        const cnpjDele = soDigitos((data as { cnpj: string | null } | null)?.cnpj);
+        if (cnpjDele && cnpjDele !== q.cnpj) continue;
+      }
+      return { nota, criterio: "numero_sem_cnpj" };
+    }
+  }
+  return null;
+}
+
+const soDigitos = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
+const nomeComparavel = (s: string) => semAcento(s).replace(/\s+/g, " ").trim();
+
+/** Fornecedor ativo do cliente: pelo CNPJ (com ou sem máscara) e, na falta, pelo nome do emitente. Erro de leitura lança. */
+export async function acharFornecedor(cnpj: string | null, nome: string | null): Promise<{ id: string; nome: string } | null> {
+  if (!cnpj && !nome) return null;
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("fornecedor").select("id, nome, cnpj").eq("ativo", true);
+  if (error) throw error;
+  const todos = (data ?? []) as { id: string; nome: string; cnpj: string | null }[];
+  const achado =
+    (cnpj ? todos.find((f) => soDigitos(f.cnpj) === cnpj) : undefined) ??
+    (nome ? todos.find((f) => nomeComparavel(f.nome) === nomeComparavel(nome)) : undefined);
+  return achado ? { id: achado.id, nome: achado.nome } : null;
+}
+
+/** Cadastra o emitente como fornecedor do cliente (nome = razão social do arquivo). */
+export async function criarFornecedorDoEmitente(cnpj: string | null, nome: string): Promise<{ id: string } | { error: string }> {
+  const r = await createFornecedor({ nome: nome.slice(0, 200), cnpj, ativo: true } as Parameters<typeof createFornecedor>[0]);
+  return r.id ? { id: r.id } : { error: r.error ?? "Não foi possível cadastrar o fornecedor do emitente." };
+}
+
+export type TabelaReferencia = "ligante" | "usina" | "tanque_ligante" | "local_entrega" | "fornecedor";
+
+/** Dos `ids`, os que a pessoa consegue ler (pela RLS). Id que não volta não é dela. Erro de leitura lança. */
+export async function idsLegiveis(tabela: TabelaReferencia, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from(tabela).select("id").in("id", ids);
+  if (error) throw error;
+  return new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+}
+
+/**
+ * Dos `ids`, os que pertencem à obra. Tanque e local de entrega têm `obra_id`; a usina atende a obra pelo vínculo `usina_obra`
+ * (0127; o `usina.obra_id` da 0001 é legado e pode ser nulo). Ligante e fornecedor são do cliente, sem obra: não passam aqui.
+ * Erro de leitura lança.
+ */
+export async function idsDaObra(tabela: "usina" | "tanque_ligante" | "local_entrega", ids: string[], obraId: string): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const supabase = await createServerClient();
+  if (tabela === "usina") {
+    const { data, error } = await supabase.from("usina_obra").select("usina_id").eq("obra_id", obraId).in("usina_id", ids);
+    if (error) throw error;
+    return new Set(((data ?? []) as { usina_id: string }[]).map((r) => r.usina_id));
+  }
+  const { data, error } = await supabase.from(tabela).select("id").eq("obra_id", obraId).in("id", ids);
+  if (error) throw error;
+  return new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+}
+
+/** Frase do banco que pode ir à tela: SQLSTATE 22023 (entrada inválida), escrita pela nossa função (maiúscula e ponto final). */
+function fraseDaFuncao(err: ErroBancoEntrada): string | null {
+  const m = err.message?.trim();
+  return err.code === "22023" && m && /^\p{Lu}.*\.$/su.test(m) ? m : null;
+}
+
+/**
+ * Chama `nota_fiscal_gravar_arquivo` (tudo ou nada). Erro por SQLSTATE: 23505 = nota (ou item) repetida; 42501 e P0002 = mesma
+ * frase de recusa, sem dizer se a nota existe; OB001 = obra parada.
+ */
+export async function gravarNotaArquivo(
+  p: Record<string, unknown>,
+  acao: AcaoArquivoNfe
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("nota_fiscal_gravar_arquivo", { p });
+  if (!error && typeof data === "string") return { ok: true, id: data };
+  logger.warn({ err: error }, "[nfe.gravarNotaArquivo]");
+  const e: ErroBancoEntrada = error ?? { message: "resposta sem id" };
+  if (acao === "completar" && e.code === "P0002") return { ok: false, error: MSG_COMPLETAR_RECUSADO };
+  const frase = fraseDaFuncao(e);
+  if (frase) return { ok: false, error: frase };
+  return {
+    ok: false,
+    error: mensagemErroBanco(e, {
+      rls: acao === "completar" ? MSG_COMPLETAR_RECUSADO : "Seu papel nesta obra não grava nota fiscal.",
+      duplicado:
+        acao === "criar"
+          ? MSG_NOTA_JA_LANCADA
+          : "Os itens (ou a chave de acesso) deste arquivo já constam em uma nota. Nada foi alterado.",
+      checagem: "Algum campo tem um formato que o banco não aceita. Confira os valores e tente de novo.",
+      referencia: "Ligante, fornecedor, usina, tanque ou local de entrega não existe mais. Atualize a página e tente de novo.",
+      padrao: "Não foi possível gravar a nota. Nada foi alterado; tente de novo. Se continuar, avise o suporte.",
+    }),
+  };
+}
+
+/**
+ * Sobe o arquivo original para `nfe-anexos`, antes de a nota existir (a função do banco é quem cria o id). A pasta da nota é um
+ * sorteio; o anexo aponta para a nota depois (`registrarAnexoOriginal`). O tipo é o detectado pelo conteúdo, não o do navegador.
+ */
+export async function enviarOriginalNfe(p: {
+  tenantId: string;
+  obraId: string;
+  bytes: Uint8Array;
+  nome: string;
+  mime: string;
+}): Promise<{ path: string } | { error: string }> {
+  const supabase = await createServerClient();
+  const path = `${p.tenantId}/${p.obraId}/${randomUUID()}/${nomeSeguro(p.nome)}`;
+  const { error } = await supabase.storage.from("nfe-anexos").upload(path, p.bytes, { cacheControl: "3600", upsert: false, contentType: p.mime });
+  if (error) {
+    logger.warn({ err: error }, "[nfe.enviarOriginalNfe]");
+    return { error: translateStorageError(error.message) };
+  }
+  return { path };
+}
+
+/** Tira do storage o arquivo enviado quando a gravação falha. Melhor esforço: falha só vai para o log. */
+export async function removerOriginalNfe(path: string): Promise<void> {
+  try {
+    const supabase = await createServerClient();
+    const { error } = await supabase.storage.from("nfe-anexos").remove([path]);
+    if (error) logger.warn({ err: error, path }, "[nfe.removerOriginalNfe]");
+  } catch (e) {
+    logger.warn({ err: e, path }, "[nfe.removerOriginalNfe]");
+  }
+}
+
+/** Liga o arquivo já enviado à nota gravada (tabela `anexo`, como o PDF de hoje). */
+export async function registrarAnexoOriginal(p: {
+  tenantId: string;
+  obraId: string;
+  notaId: string;
+  userId: string;
+  path: string;
+  nome: string;
+  mime: string;
+  tamanho: number;
+}): Promise<boolean> {
+  const supabase = await createServerClient();
+  const { error } = await supabase
+    .from("anexo")
+    .insert({
+      tenant_id: p.tenantId,
+      obra_id: p.obraId,
+      entidade_tipo: "nota_fiscal",
+      entidade_id: p.notaId,
+      storage_key: p.path,
+      nome_arquivo: p.nome,
+      mime: p.mime,
+      tamanho_bytes: p.tamanho,
+      criado_por: p.userId,
+    })
+    .select("id")
+    .single();
+  if (error) logger.warn({ err: error }, "[nfe.registrarAnexoOriginal]");
+  return !error;
+}
+
+// ----------------------------------------------------------------------------
+// Detalhe da nota lida de arquivo (tela, tarefa 5)
+// ----------------------------------------------------------------------------
+
+const numOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
+const txtOuNulo = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+
+const COLUNAS_ARQUIVO =
+  "origem, chave_acesso, serie, modelo, emitente_cnpj, emitente_nome, data_emissao, natureza_operacao, " +
+  "valor_produtos, valor_frete, valor_seguro, valor_desconto, valor_outros, valor_icms, valor_icms_st, valor_ipi, valor_pis, valor_cofins, valor_total, " +
+  "frete_modalidade, transportador_nome, transportador_documento, veiculo_placa, veiculo_uf, peso_liquido_kg, peso_bruto_kg, volumes";
+
+/** Campos da nota que só o arquivo traz (documento, impostos, transporte, origem). `null` = a leitura falhou ou a nota não é visível. */
+export async function getNfeArquivoDados(id: string, obraId: string): Promise<NfeArquivoDados | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("nota_fiscal").select(COLUNAS_ARQUIVO).eq("id", id).eq("obra_id", obraId).maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[nfe.getNfeArquivoDados]");
+    return null;
+  }
+  if (!data) return null;
+  const r = data as unknown as Record<string, unknown>;
+  return {
+    origem: txtOuNulo(r.origem) ?? "manual",
+    chave_acesso: txtOuNulo(r.chave_acesso),
+    serie: txtOuNulo(r.serie),
+    modelo: txtOuNulo(r.modelo),
+    emitente_cnpj: txtOuNulo(r.emitente_cnpj),
+    emitente_nome: txtOuNulo(r.emitente_nome),
+    data_emissao: txtOuNulo(r.data_emissao),
+    natureza_operacao: txtOuNulo(r.natureza_operacao),
+    valor_produtos: numOuNulo(r.valor_produtos),
+    valor_frete: numOuNulo(r.valor_frete),
+    valor_seguro: numOuNulo(r.valor_seguro),
+    valor_desconto: numOuNulo(r.valor_desconto),
+    valor_outros: numOuNulo(r.valor_outros),
+    valor_icms: numOuNulo(r.valor_icms),
+    valor_icms_st: numOuNulo(r.valor_icms_st),
+    valor_ipi: numOuNulo(r.valor_ipi),
+    valor_pis: numOuNulo(r.valor_pis),
+    valor_cofins: numOuNulo(r.valor_cofins),
+    valor_total: numOuNulo(r.valor_total),
+    frete_modalidade: txtOuNulo(r.frete_modalidade),
+    transportador_nome: txtOuNulo(r.transportador_nome),
+    transportador_documento: txtOuNulo(r.transportador_documento),
+    veiculo_placa: txtOuNulo(r.veiculo_placa),
+    veiculo_uf: txtOuNulo(r.veiculo_uf),
+    peso_liquido_kg: numOuNulo(r.peso_liquido_kg),
+    peso_bruto_kg: numOuNulo(r.peso_bruto_kg),
+    volumes: numOuNulo(r.volumes),
+  };
+}
+
+/** Itens da nota, na ordem do documento. Lista vazia em erro de leitura (a tela só esconde o bloco). */
+export async function listItensByNf(nfId: string): Promise<NfeItemNota[]> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("nota_fiscal_item")
+    .select("id, numero_item, codigo, descricao, ncm, cfop, unidade, quantidade, valor_unitario, valor_total, valor_icms, valor_ipi, valor_pis, valor_cofins")
+    .eq("nota_fiscal_id", nfId)
+    .order("numero_item", { ascending: true });
+  if (error) {
+    logger.warn({ err: error }, "[nfe.listItensByNf]");
+    return [];
+  }
+  return (data ?? []).map((row) => {
+    const r = row as unknown as Record<string, unknown>;
+    return {
+      id: r.id as string,
+      numero_item: Number(r.numero_item),
+      codigo: txtOuNulo(r.codigo),
+      descricao: txtOuNulo(r.descricao),
+      ncm: txtOuNulo(r.ncm),
+      cfop: txtOuNulo(r.cfop),
+      unidade: txtOuNulo(r.unidade),
+      quantidade: numOuNulo(r.quantidade),
+      valor_unitario: numOuNulo(r.valor_unitario),
+      valor_total: numOuNulo(r.valor_total),
+      valor_icms: numOuNulo(r.valor_icms),
+      valor_ipi: numOuNulo(r.valor_ipi),
+      valor_pis: numOuNulo(r.valor_pis),
+      valor_cofins: numOuNulo(r.valor_cofins),
+    };
+  });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
@@ -33,9 +34,11 @@ export interface NfeListagemProps {
   /** Mapa de nfId → contagem de anexos (mostrado como proxy de "Lotes"
    *  até T-13 introduzir a coluna real). */
   anexoCount?: Map<string, number>;
+  /** Mesma decisão da action (`podeEscrever`): só quem grava vê "Enviar arquivos". */
+  podeEscrever?: boolean;
 }
 
-export function NfeListagem({ rows, page, total, filtro, anexoCount }: NfeListagemProps) {
+export function NfeListagem({ rows, page, total, filtro, anexoCount, podeEscrever = false }: NfeListagemProps) {
   const router = useRouter();
   const patchSearchParams = usePatchSearchParams();
 
@@ -113,17 +116,28 @@ export function NfeListagem({ rows, page, total, filtro, anexoCount }: NfeListag
             ({total} {total === 1 ? "registro" : "registros"})
           </span>
         </h2>
-        <SegmentedControl
-          options={NFE_FILTER_OPTIONS.map((o) => ({
-            value: o.value,
-            label: o.label,
-          }))}
-          value={filtro}
-          onChange={(v) =>
-            patchSearchParams({ status: v === "todos" ? null : v, page: null })
-          }
-          ariaLabel="Filtrar por status"
-        />
+        <div className="flex items-center gap-3 flex-wrap">
+          {podeEscrever && (
+            <Link
+              href="/nfe/importar"
+              className="btn btn-outline btn-sm min-h-[44px] inline-flex items-center"
+              data-testid="nfe-enviar-arquivos"
+            >
+              Enviar arquivos
+            </Link>
+          )}
+          <SegmentedControl
+            options={NFE_FILTER_OPTIONS.map((o) => ({
+              value: o.value,
+              label: o.label,
+            }))}
+            value={filtro}
+            onChange={(v) =>
+              patchSearchParams({ status: v === "todos" ? null : v, page: null })
+            }
+            ariaLabel="Filtrar por status"
+          />
+        </div>
       </div>
 
       <DataTable
