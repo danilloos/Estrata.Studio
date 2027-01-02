@@ -28,10 +28,12 @@ import { inputCls } from "@/components/ui/inputCls";
 export interface FornecedorFormPanelProps {
   /** Quando definido, é edição; senão, é criação. */
   fornecedor?: FornecedorListRow;
+  /** Administrador do cliente: vê a caixa de homologação (0275). Os demais nunca a mandam. */
+  podeHomologar?: boolean;
 }
 
 
-export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
+export function FornecedorFormPanel({ fornecedor, podeHomologar = false }: FornecedorFormPanelProps) {
   const router = useRouter();
   const isEdit = !!fornecedor;
 
@@ -250,6 +252,19 @@ export function FornecedorFormPanel({ fornecedor }: FornecedorFormPanelProps) {
         />
         <span className="text-app-body text-forest-ink">Ativo</span>
       </label>
+
+      {podeHomologar && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            name="homologado_ligante"
+            defaultChecked={fornecedor?.homologado_ligante ?? true}
+            className="rounded"
+            data-testid="fornecedor-input-homologado"
+          />
+          <span className="text-app-body text-forest-ink">Homologado para ligante e emulsão</span>
+        </label>
+      )}
 
       {/* Erro geral */}
       {state && !state.ok && state.error && (

@@ -57,6 +57,14 @@ describe("FornecedorFormPanel", () => {
     expect(screen.getByTestId("fornecedor-btn-salvar")).toHaveTextContent("Cadastrar");
   });
 
+  it("a caixa de homologação só existe para o administrador e vem marcada ao criar", () => {
+    const { unmount } = render(<FornecedorFormPanel />);
+    expect(screen.queryByLabelText("Homologado para ligante e emulsão")).toBeNull();
+    unmount();
+    render(<FornecedorFormPanel podeHomologar />);
+    expect(screen.getByLabelText("Homologado para ligante e emulsão")).toBeChecked();
+  });
+
   it("submit happy-path: action com FormData + redirect pós-sucesso", async () => {
     render(<FornecedorFormPanel />);
     fireEvent.change(screen.getByTestId("fornecedor-input-nome"), {

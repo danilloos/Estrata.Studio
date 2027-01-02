@@ -1,11 +1,29 @@
 "use server";
 
-import { podeEscrever, SO_CONSULTA } from "@/lib/auth";
+import { autorizar, podeAdministrarCliente, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { FORNECEDOR_FORM_SCHEMA } from "@/lib/fornecedor/schema";
-import { createFornecedor, updateFornecedor } from "@/lib/fornecedor/queries";
+import { createFornecedor, definirHomologacaoLigante, updateFornecedor } from "@/lib/fornecedor/queries";
 import { fieldErrorsOf } from "@/lib/form/field-errors";
 import { lerDadosBrasilapi } from "@/lib/form/dados-brasilapi";
+
+/** 0275: só o administrador do cliente manda a marca; para os demais a chave nem existe (o banco força false ao criar). */
+async function marcaDeHomologacao(formData: FormData): Promise<{ homologado_ligante?: boolean }> {
+  return podeAdministrarCliente(await autorizar()) ? { homologado_ligante: formData.get("homologado_ligante") === "on" } : {};
+}
+
+/** 0275: homologar ou retirar a homologação de ligante e emulsão. Só o administrador do cliente; o banco confere de novo. */
+export async function alterarHomologacaoLiganteAction(
+  id: string,
+  homologado: boolean
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!podeAdministrarCliente(await autorizar())) {
+    return { ok: false, error: "Só o administrador da empresa homologa fornecedor de ligante." };
+  }
+  const r = await definirHomologacaoLigante(id, homologado);
+  if (r.ok) revalidatePath("/fornecedores");
+  return r;
+}
 
 /**
  * Server Action — criar fornecedor (T-BrasilAPI).
@@ -35,6 +53,7 @@ export async function createFornecedorAction(
     uf: String(formData.get("uf") ?? "").trim(),
     cep: String(formData.get("cep") ?? "").trim(),
     ativo: formData.get("ativo") !== "false",
+    ...(await marcaDeHomologacao(formData)),
   };
 
   const parsed = FORNECEDOR_FORM_SCHEMA.safeParse(raw);
@@ -77,6 +96,7 @@ export async function updateFornecedorAction(
     uf: String(formData.get("uf") ?? "").trim(),
     cep: String(formData.get("cep") ?? "").trim(),
     ativo: formData.get("ativo") !== "false",
+    ...(await marcaDeHomologacao(formData)),
   };
 
   const parsed = FORNECEDOR_FORM_SCHEMA.safeParse(raw);

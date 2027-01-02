@@ -10,13 +10,16 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { FornecedorListRow } from "@/lib/fornecedor/schema";
 
 import { formatCnpj } from "@/lib/domain/format";
+import { HomologarFornecedor } from "./HomologarFornecedor";
 export interface FornecedorListagemProps {
   rows: readonly FornecedorListRow[];
+  /** `podeAdministrarCliente(await autorizar())`: só o administrador do cliente homologa (0275). */
+  podeAdministrar: boolean;
 }
 
 /** Formata CNPJ em pt-BR (14 dígitos → XX.XXX.XXX/XXXX-XX). */
 
-export function FornecedorListagem({ rows }: FornecedorListagemProps) {
+export function FornecedorListagem({ rows, podeAdministrar }: FornecedorListagemProps) {
   if (rows.length === 0) {
     return (
       <div className="bg-paper border border-subtle rounded-lg p-8 text-center">
@@ -48,6 +51,14 @@ export function FornecedorListagem({ rows }: FornecedorListagemProps) {
             <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">
               Município / UF
             </th>
+            <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">
+              Homologado para ligante
+            </th>
+            {podeAdministrar && (
+              <th className="text-left px-4 py-3 font-sans font-semibold text-lichen text-[13px]">
+                <span className="sr-only">Homologação</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-subtle">
@@ -85,6 +96,14 @@ export function FornecedorListagem({ rows }: FornecedorListagemProps) {
                   ? `${r.municipio ?? "—"}${r.uf ? "/" + r.uf : ""}`
                   : "—"}
               </td>
+              <td className="px-4 py-3 text-forest-ink" data-testid="fornecedor-homologado">
+                {r.homologado_ligante ? "Sim" : "Não"}
+              </td>
+              {podeAdministrar && (
+                <td className="px-4 py-3">
+                  <HomologarFornecedor id={r.id} nome={r.nome} homologado={r.homologado_ligante} />
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

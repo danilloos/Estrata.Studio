@@ -27,7 +27,7 @@ export async function listFornecedores(): Promise<FornecedorListRow[]> {
   const { data, error } = await supabase
     .from("fornecedor")
     .select(
-      "id, nome, cnpj, razao_social, situacao_cadastral, municipio, uf, ativo"
+      "id, nome, cnpj, razao_social, situacao_cadastral, municipio, uf, ativo, homologado_ligante"
     )
     .order("nome", { ascending: true });
 
@@ -68,6 +68,7 @@ export async function createFornecedor(
       uf: values.uf ?? null,
       cep: values.cep ?? null,
       ativo: values.ativo,
+      ...(values.homologado_ligante === undefined ? {} : { homologado_ligante: values.homologado_ligante }),
       dados_brasilapi: dadosBrasilapi,
       dados_brasilapi_em: dadosBrasilapi ? new Date().toISOString() : null,
     })
@@ -106,6 +107,7 @@ export async function updateFornecedor(
       uf: values.uf ?? null,
       cep: values.cep ?? null,
       ativo: values.ativo,
+      ...(values.homologado_ligante === undefined ? {} : { homologado_ligante: values.homologado_ligante }),
       ...(dadosBrasilapi
         ? {
             dados_brasilapi: dadosBrasilapi,
@@ -122,6 +124,32 @@ export async function updateFornecedor(
 
   return { ok: true };
 }
+
+/**
+ * 0275: liga ou desliga a homologação do fornecedor para ligante e emulsão. O gatilho do banco recusa (42501)
+ * quem não é administrador do cliente; a action já barra antes, e esta frase cobre a corrida.
+ */
+export async function definirHomologacaoLigante(
+  id: string,
+  homologado: boolean
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const supabase = await createServerClient();
+  await requireUser();
+
+  const { error } = await supabase.from("fornecedor").update({ homologado_ligante: homologado }).eq("id", id);
+
+  if (error) {
+    logger.warn({ err: error }, "[fornecedor.definirHomologacaoLigante]");
+    return { ok: false, error: mensagemErroBanco(error, MSG_ERRO_HOMOLOGACAO) };
+  }
+
+  return { ok: true };
+}
+
+const MSG_ERRO_HOMOLOGACAO: MensagensErroBanco = {
+  rls: "Só o administrador da empresa muda a homologação do fornecedor de ligante.",
+  padrao: "Não foi possível mudar a homologação agora. Tente de novo.",
+};
 
 const MSG_ERRO: MensagensErroBanco = {
   rls: "Acesso negado: você não tem permissão neste tenant.",

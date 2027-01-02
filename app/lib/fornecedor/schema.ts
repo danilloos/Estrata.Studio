@@ -46,6 +46,8 @@ export const FORNECEDOR_FORM_SCHEMA = z.object({
   uf: optionalString(2),
   cep: optionalString(9),
   ativo: z.boolean().default(true),
+  // 0275: só o administrador do cliente manda a marca; para os demais a action nem a inclui (o banco força false).
+  homologado_ligante: z.boolean().optional(),
 });
 
 export type FornecedorFormValues = z.infer<typeof FORNECEDOR_FORM_SCHEMA>;
@@ -62,4 +64,5 @@ export interface FornecedorListRow {
   municipio: string | null;
   uf: string | null;
   ativo: boolean;
+  homologado_ligante: boolean;
 }

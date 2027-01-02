@@ -42,4 +42,16 @@ describe("/admin/permissoes: conta de ligante", () => {
   it("confirmar a chegada: gestão, operador e fiscal da usina", () => {
     expect(marcadosDa(/confirmar a chegada do ligante/i)).toEqual(["admin", "fiscal_usina", "gestor", "operador"]);
   });
+
+  it("0275: gravar a nota ligada a pedido em aberto (cria a entrega a caminho): gestão e operador", () => {
+    expect(marcadosDa(/gravar nota fiscal de ligante ligada a pedido em aberto/i)).toEqual(["admin", "gestor", "operador"]);
+  });
+
+  it("0275: homologar fornecedor: nenhum papel da concessão, só o administrador do cliente", () => {
+    expect(marcadosDa(/homologar fornecedor de ligante e emulsão/i)).toEqual([]);
+  });
+
+  it("0275: manter a lista de CNPJ aceitos: nenhum papel da concessão, só o administrador do cliente", () => {
+    expect(marcadosDa(/manter a lista de cnpj aceitos/i)).toEqual([]);
+  });
 });
