@@ -18,7 +18,7 @@ O banco usa três níveis. O cliente é a tabela `tenant`. A concessão é a tab
 
 Fonte: `db/migrations/0001_base.sql` (tabelas e tipo `user_role`) e `db/migrations/0226_papel_laboratorio.sql`.
 
-Quase toda tabela de negócio tem a coluna `tenant_id`. Só 23 das 171 tabelas não têm. São tabelas globais, de plataforma ou de controle interno. Exemplos: `tenant`, `platform_admin`, `projeto_membership`, `ligante`, `material_petreo_padrao`. As 171 tabelas têm segurança por linha ligada (`enable row level security`).
+Quase toda tabela de negócio tem a coluna `tenant_id`. Só 23 das 175 tabelas não têm. São tabelas globais, de plataforma ou de controle interno. Exemplos: `tenant`, `platform_admin`, `projeto_membership`, `ligante`, `material_petreo_padrao`. As 175 tabelas têm segurança por linha ligada (`enable row level security`).
 
 ## Esquemas e extensões
 
@@ -154,7 +154,7 @@ A não conformidade é uma tarefa com dados extras em `tarefa_nc`. As tabelas `t
 
 ## Dicionário de tabelas
 
-O dicionário lista as 171 tabelas de `public` que existem no fim da sequência. A coluna Migration traz o número do arquivo que criou a tabela. O texto "Para que serve" vem dos nomes de coluna e dos comentários das migrations.
+O dicionário lista as 175 tabelas de `public` que existem no fim da sequência. A coluna Migration traz o número do arquivo que criou a tabela. O texto "Para que serve" vem dos nomes de coluna e dos comentários das migrations.
 
 > **Revisão do responsável:** confirmar o texto "Para que serve" das tabelas de cadastro rodoviário (`eixo*`, `malha*`, `superficie*`), porque a regra de negócio não consta em comentário do banco.
 
@@ -179,6 +179,7 @@ O dicionário lista as 171 tabelas de `public` que existem no fim da sequência.
 | `spot_check_acesso` | Acesso e plataforma | Concessão e revogação de acesso pontual a ensaio, nota ou lote. | 0001 |
 | `tenant` | Acesso e plataforma | Cliente, com nome, CNPJ, situação e identidade visual. | 0001 |
 | `tenant_politica_privacidade` | Acesso e plataforma | Política de privacidade do cliente, por versão. | 0001 |
+| `usuario_empresa` | Acesso e plataforma | Liga uma pessoa a uma empreiteira ou usina (uma só por pessoa). Quem tem o vínculo lê os contratos da empresa, com preço, e não grava. | 0270 |
 | `campanha_pavimento` | Concessão, obra e cadastro rodoviário | Campanha de monitoração do pavimento de uma concessão, com executora e período. Não se apaga depois de ter carga. | 0268 |
 | `carga_pavimento` | Concessão, obra e cadastro rodoviário | Arquivo de leituras importado para uma campanha, com hash e referência de km. Cancelada com motivo, fica guardada. | 0268 |
 | `dispositivo` | Concessão, obra e cadastro rodoviário | Dispositivo viário (por exemplo entroncamento) usado como referência de eixos. | 0203 |
@@ -229,6 +230,9 @@ O dicionário lista as 171 tabelas de `public` que existem no fim da sequência.
 | `caminhao_motorista` | Usina, lote, carga, descarga e aplicação | Motorista cadastrado de um caminhão. | 0001 |
 | `densidade_obra` | Usina, lote, carga, descarga e aplicação | Densidade medida na obra por material e estado, com data e método. Cancelada, fica guardada com o motivo. | 0265 |
 | `densidade_referencia` | Usina, lote, carga, descarga e aplicação | Densidade média da literatura por material e estado, com a fonte. Só migration grava. | 0265 |
+| `contrato` | Usina, lote, carga, descarga e aplicação | Contrato de uma concessão com uma empreiteira ou usina, com número, vigência, data-base e encerramento com motivo. | 0270 |
+| `contrato_servico` | Usina, lote, carga, descarga e aplicação | Serviço do contrato, com código, unidade e quantidade. O mesmo código repete com aditivo. | 0270 |
+| `contrato_servico_preco` | Usina, lote, carga, descarga e aplicação | Preço de um serviço numa data-base. Só entra linha nova: o histórico não se altera nem se apaga. | 0270 |
 | `descarga_carga` | Usina, lote, carga, descarga e aplicação | Descarga de uma carga na frente de serviço, ligada à saída e à aplicação. | 0001 |
 | `empreiteira` | Usina, lote, carga, descarga e aplicação | Empresa executora, com CNPJ e contato. | 0001 |
 | `estoque_pilha` | Usina, lote, carga, descarga e aplicação | Pilha de estoque de material, com local e tipo. | 0001 |
@@ -375,8 +379,17 @@ O aplicativo chama 120 funções distintas por `rpc`. A tabela abaixo mostra as 
 | `cancelar_carga_pavimento` | função | Cancela uma carga com motivo; a carga fica guardada | 0268 |
 | `vw_leitura_pavimento` | view | Leituras das cargas em vigor, com o limite vigente e a situação (atende, em risco, não atende, sem leitura, sem limite) | 0268 |
 | `vw_campanha_pavimento_resumo` | view | Km por situação em cada campanha, parâmetro, rodovia, sentido, pista e faixa | 0268 |
+| `projetos_ve_preco` | função | Concessões em que a pessoa é administradora do cliente ou gestora: quem lê e grava contrato e preço | 0270 |
+| `contratos_da_empresa`, `usinas_da_pessoa` | função | Contratos e usinas das empresas ligadas à pessoa em `usuario_empresa` | 0270 |
+| `contrato_vigente` | função | Diz se o contrato vale hoje (até o fim do dia do `vig_fim`, em America/Bahia) | 0270 |
+| `contrato_servico_vigente` | view | Um serviço por linha, com o preço da maior data-base | 0270 |
+| `contrato_importar_servicos` | função | Cria os serviços que faltam e acrescenta o preço de uma data-base, tudo ou nada | 0270 |
+| `pode_ver_valor_obra` | função | Diz se a pessoa vê e grava o valor em reais da produção e da medição (administrador do cliente e gestor da obra) | 0271 |
+| `vw_producao_valor`, `vw_periodo_valor` | view | Valor unitário da produção e valor acumulado do período, só para quem pode vê-los | 0271 |
+| `producao_definir_valor` | função | Grava o valor unitário de uma produção; só quem vê valor | 0271 |
+| `fn_pm_valor_ao_fechar` | função | Gatilho `trg_pm_valor_ao_fechar`: soma o valor da produção quando o período fecha e limpa quando reabre | 0271 |
 
-Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 32 no total. Cinco não aparecem em código do aplicativo fora de testes: `vw_estoque_pilha_saldo`, `vw_estoque_tanque_saldo`, `vw_kpi_repeticoes`, `vw_kpi_tempo_medio` e `vw_laboratorio_peca_foto`.
+Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 35 no total. Cinco não aparecem em código do aplicativo fora de testes: `vw_estoque_pilha_saldo`, `vw_estoque_tanque_saldo`, `vw_kpi_repeticoes`, `vw_kpi_tempo_medio` e `vw_laboratorio_peca_foto`.
 
 ## Como as migrations funcionam
 

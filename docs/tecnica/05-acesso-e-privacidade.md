@@ -100,7 +100,7 @@ O administrador da plataforma fica fora da matriz. Ele age como administrador do
 
 ### Matriz por assunto
 
-A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 101 ações, os 7 papéis e a coluna Administrador do cliente. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Até a migration 0262 havia também o papel Proprietário, com as mesmas permissões do Administrador da concessão; os dois viraram um.
+A tela `/admin/permissoes` (`app/app/(admin)/admin/permissoes/page.tsx`) mantém uma lista escrita à mão com 104 ações, os 7 papéis e a coluna Administrador do cliente. O teste `app/app/(admin)/admin/permissoes/__tests__/page.test.tsx` compara essa lista com o corpo das funções SQL. Até a migration 0262 havia também o papel Proprietário, com as mesmas permissões do Administrador da concessão; os dois viraram um.
 
 O administrador do cliente (`app_user.is_tenant_admin`) é uma marca da pessoa, não um papel da concessão. Ele faz tudo o que PA faz. Algumas ações são só dele: nelas, o papel Administrador da concessão não basta.
 
@@ -210,6 +210,17 @@ Monitoração do pavimento:
 | Ver campanhas, resumo, segmentos, cargas e limites | PA, G, O, V |
 
 O menu mostra a tela a esses quatro papéis. No banco, quem vê a concessão e não é só laboratório também lê as tabelas. A importação só grava pela função `gravar_carga_pavimento`, que repete a conferência de papel. A tela e a ação usam `podeEscreverConcessao` para escrever e `podeAdministrarCliente` para o limite (`app/lib/auth.ts`). Campanha, carga e limite entram na trilha `auditoria` (`fn_auditoria_pavimento`); a leitura não entra.
+
+Contratos e valor em reais (migrations `0270` a `0272`). Sigla nova: PE (pessoa da empresa). PE não é um papel da concessão: é uma pessoa ligada a uma empreiteira ou usina na ficha do usuário (tabela `usuario_empresa`). Uma pessoa liga a uma só empresa. PE pode ter qualquer papel, por exemplo Visualizador.
+
+| Ação | Quem |
+|---|---|
+| Ver e cadastrar contratos, serviços e preços; importar a planilha de preços; encerrar contrato | PA, G |
+| Ver os contratos da própria empresa, com os preços, sem cadastrar nem alterar | PE |
+| Ligar a pessoa a uma empresa | AC |
+| Ver e informar o valor em reais da produção e da medição (campo, colunas e quadro "Valor total") | PA, G |
+
+O preço do contrato é dado comercial. Quem não é PA, G nem PE não vê o item Contratos no menu, e o endereço direto mostra a recusa "Seu papel nesta obra não dá acesso a contratos". O operador continua a registrar produção (quantidade), mas não vê nem digita o valor. A pessoa da empresa não vê o contrato de outra empresa: a página dele dá "não encontrado". As funções SQL são `projetos_ve_preco` (PA e G, e o administrador do cliente), `contratos_da_empresa` (PE) e `pode_ver_valor_obra` (valor da produção). No aplicativo, `podeVerPreco`, `temEmpresa`, `podeVerContratos` e `podeVerValor` ficam em `app/lib/auth.ts`. Depois da `0272`, as colunas `producao_etapa.valor_unitario` e `periodo_medicao.valor_acumulado` não são legíveis nem graváveis pela tabela: o valor passa pelas visões `vw_producao_valor` e `vw_periodo_valor` e pela função `producao_definir_valor`. Contrato, serviço, preço e vínculo pessoa-empresa entram na trilha `auditoria`.
 
 Leitura e auditoria:
 
