@@ -3,8 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { requireUser, requireActiveObra, podeEscrever, SO_CONSULTA } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase-server";
-import { NFE_FORM_SCHEMA } from "@/lib/nfe/schema";
+import {
+  GRAVAR_ARQUIVO_NFE_SCHEMA,
+  NFE_FORM_SCHEMA,
+  type AnaliseArquivoNfe,
+  type GravarArquivoNfeResultado,
+} from "@/lib/nfe/schema";
 import { createNfe, attachNfePdf } from "@/lib/nfe/queries";
+import { analisarArquivoNfe, gravarArquivoNfe } from "@/lib/nfe/arquivo/importar";
+import { PDF_MAX_BYTES } from "@/lib/nfe/arquivo/leitura";
 import { parseFormNumber } from "@/lib/form/parse-form-value";
 import { fieldErrorsFirstOf } from "@/lib/form/field-errors";
 
@@ -179,4 +186,82 @@ export async function validateUpload(
   }
 
   return { ok: true };
+}
+
+// ----------------------------------------------------------------------------
+// Nota por arquivo (XML ou PDF) — migration 0274
+// ----------------------------------------------------------------------------
+
+const MSG_SEM_ARQUIVO = "Escolha o arquivo da nota (XML ou PDF).";
+const MSG_ARQUIVO_GRANDE = "O arquivo passa de 8 MB. Envie o XML da nota ou um PDF menor.";
+
+/** Texto de um campo do formulário; campo ausente ou arquivo vira `undefined`. */
+const campo = (f: FormData, nome: string): string | undefined => {
+  const v = f.get(nome);
+  return typeof v === "string" ? v : undefined;
+};
+
+/**
+ * Arquivo do formulário (campo `arquivo`), já com o teto de tamanho conferido antes de ler o conteúdo. A obra vem do cookie
+ * validado no servidor, nunca do formulário; escrever vale por `podeEscrever` e o banco confere de novo.
+ */
+async function lerEntradaArquivo(formData: FormData): Promise<{ bytes: Buffer; nome: string } | { error: string }> {
+  const arquivo = formData.get("arquivo");
+  if (!(arquivo instanceof File) || arquivo.size === 0) return { error: MSG_SEM_ARQUIVO };
+  if (arquivo.size > PDF_MAX_BYTES) return { error: MSG_ARQUIVO_GRANDE };
+  return { bytes: Buffer.from(await arquivo.arrayBuffer()), nome: arquivo.name };
+}
+
+/**
+ * Lê um arquivo de nota (XML ou PDF), acha a nota repetida e o fornecedor e devolve a linha da lista de conferência. Não grava.
+ * Um arquivo por chamada: a tela envia em fila.
+ */
+export async function analisarArquivoNfeAction(formData: FormData): Promise<AnaliseArquivoNfe> {
+  await requireUser();
+  const obraId = await requireActiveObra();
+  if (!(await podeEscrever(obraId))) return { ok: false, error: SO_CONSULTA };
+  const e = await lerEntradaArquivo(formData);
+  if ("error" in e) return { ok: false, error: e.error };
+  return analisarArquivoNfe(obraId, e.bytes, e.nome);
+}
+
+/**
+ * Grava a nota do arquivo. O arquivo é reenviado e relido; só o `hash` da conferência vale. `acao` = `criar` ou `completar`
+ * (`nota_id` da nota existente). Além do arquivo: o que a pessoa escolheu (`ligante_id`, `usina_id`, `tanque_id`,
+ * `local_entrega_id`, `fornecedor_id`, `quantidade_t`) e o que digitou (`valor_unitario`, `data_chegada`, `observacao` e, onde o
+ * arquivo não trouxe: `numero`, `data_nf`, `serie`, `chave_acesso`, `emitente_cnpj`, `emitente_nome`). "Recusar" não chama o servidor.
+ */
+export async function gravarArquivoNfeAction(formData: FormData): Promise<GravarArquivoNfeResultado> {
+  const user = await requireUser();
+  const obraId = await requireActiveObra();
+  if (!(await podeEscrever(obraId))) return { ok: false, error: SO_CONSULTA };
+
+  const parsed = GRAVAR_ARQUIVO_NFE_SCHEMA.safeParse({
+    acao: campo(formData, "acao"),
+    hash: campo(formData, "hash"),
+    nota_id: campo(formData, "nota_id"),
+    ligante_id: campo(formData, "ligante_id"),
+    usina_id: campo(formData, "usina_id"),
+    tanque_id: campo(formData, "tanque_id"),
+    local_entrega_id: campo(formData, "local_entrega_id"),
+    fornecedor_id: campo(formData, "fornecedor_id"),
+    quantidade_t: parseFormNumber(formData.get("quantidade_t")),
+    valor_unitario: parseFormNumber(formData.get("valor_unitario")),
+    data_chegada: campo(formData, "data_chegada"),
+    observacao: campo(formData, "observacao"),
+    numero: campo(formData, "numero"),
+    data_nf: campo(formData, "data_nf"),
+    serie: campo(formData, "serie"),
+    chave_acesso: campo(formData, "chave_acesso"),
+    emitente_cnpj: campo(formData, "emitente_cnpj"),
+    emitente_nome: campo(formData, "emitente_nome"),
+  });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Verifique os campos." };
+
+  const e = await lerEntradaArquivo(formData);
+  if ("error" in e) return { ok: false, error: e.error };
+
+  const r = await gravarArquivoNfe({ obraId, userId: user.id, bytes: e.bytes, nome: e.nome, valores: parsed.data });
+  if (r.ok) revalidatePath("/nfe");
+  return r;
 }
