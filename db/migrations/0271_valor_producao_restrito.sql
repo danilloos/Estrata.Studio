@@ -3,8 +3,9 @@
 -- Regra do contrato: o administrador do cliente e o gestor da obra veem e gravam o valor. Os outros papéis registram quantidade e
 -- não veem valor. A nota fiscal de ligante (`nota_fiscal.valor_unitario`) fica fora desta regra.
 --
--- Ordem de implantação (sem janela de quebra): 1) esta migration 0271; 2) publicar o aplicativo novo; 3) a migration 0272, que tira
--- o privilégio das colunas de valor. Esta 0271 não tira nada: o aplicativo antigo segue lendo e gravando as colunas de valor.
+-- Ordem de implantação (sem janela de quebra): 1) esta migration 0271; 2) publicar o aplicativo novo; 3) numa versão seguinte, a
+-- migration 0272, que tira o privilégio das colunas de valor. Esta 0271 não tira nada: o aplicativo antigo segue lendo e gravando
+-- as colunas de valor, e até a 0272 o valor fica escondido só pelo aplicativo e pelas visões.
 --
 -- O que muda:
 --   1. `pode_ver_valor_obra(obra)`: verdadeiro para o administrador do cliente dono da obra e para o gestor da obra.
