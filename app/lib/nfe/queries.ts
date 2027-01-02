@@ -679,11 +679,12 @@ export async function listNfesPendentesEnsaio(
 const COLUNAS_NOTA_GRAVADA =
   "id, obra_id, numero, data_nf, quantidade_t, fornecedor_id, chave_acesso, serie, modelo, emitente_cnpj, emitente_nome, natureza_operacao, " +
   "valor_produtos, valor_frete, valor_seguro, valor_desconto, valor_outros, valor_icms, valor_icms_st, valor_ipi, valor_pis, valor_cofins, valor_total, " +
-  "frete_modalidade, transportador_nome, transportador_documento, veiculo_placa, veiculo_uf, peso_liquido_kg, peso_bruto_kg, volumes";
+  "frete_modalidade, transportador_nome, transportador_documento, veiculo_placa, veiculo_uf, peso_liquido_kg, peso_bruto_kg, volumes, origem";
 
 /** Linha de `nota_fiscal` lida para conferir com o arquivo. */
 export interface NotaRepetida extends NotaGravada {
   id: string;
+  origem?: string | null;
   obra_id: string;
   numero: string;
   fornecedor_id: string | null;

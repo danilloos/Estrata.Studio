@@ -208,8 +208,30 @@ describe("ImportarNotas — nota repetida", () => {
     numero: "123",
     criterio: "chave" as const,
     naObraAtiva: true,
+    origem: "manual",
     diferencas: [{ campo: "Valor total", arquivo: "91.500,00", gravado: "90.000,00" }],
   };
+
+  it("nota repetida que já veio de arquivo: sem \"Completar a nota\", com o texto, e \"Recusar\" fica", async () => {
+    h.analisar.mockResolvedValue(linha({ repetida: { ...repetida, origem: "xml" } }));
+    montar();
+    enviar(arq("nota.xml"));
+    const l = await screen.findByTestId("nfe-linha");
+    expect(l).toHaveAttribute("data-situacao", "repetida");
+    expect(within(l).queryByRole("button", { name: "Completar a nota" })).toBeNull();
+    expect(within(l).getByRole("button", { name: "Recusar" })).toBeInTheDocument();
+    expect(within(l).getByText("Esta nota já foi lançada por arquivo. Não há o que completar.")).toBeInTheDocument();
+    expect(within(l).getByTestId("nfe-diferencas")).toBeInTheDocument();
+  });
+
+  it("nota repetida digitada à mão segue com \"Completar a nota\"", async () => {
+    h.analisar.mockResolvedValue(linha({ repetida }));
+    montar();
+    enviar(arq("nota.xml"));
+    const l = await screen.findByTestId("nfe-linha");
+    expect(within(l).getByRole("button", { name: "Completar a nota" })).toBeInTheDocument();
+    expect(within(l).queryByText(/já foi lançada por arquivo/)).toBeNull();
+  });
 
   it("mostra as diferenças lado a lado e não oferece criar", async () => {
     h.analisar.mockResolvedValue(linha({ repetida }));

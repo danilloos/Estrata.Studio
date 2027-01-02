@@ -57,6 +57,7 @@ function tabela(nome: string) {
 import { montarChave, nfeXml, CNPJ_EMITENTE } from "@/lib/domain/nfe/__tests__/exemplo";
 import { pdfSoImagem } from "./pdf_exemplo";
 import { analisarArquivoNfe, gravarArquivoNfe } from "../importar";
+import { MSG_JA_LANCADA_POR_ARQUIVO } from "@/lib/nfe/schema";
 
 const OBRA = "obra-1";
 const OUTRA_OBRA = "obra-2";
@@ -148,6 +149,17 @@ describe("analisarArquivoNfe", () => {
     const r = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
     if (!r.ok) throw new Error(r.error);
     expect(r.repetida).toMatchObject({ id: N1, criterio: "numero_cnpj", naObraAtiva: true });
+  });
+
+  it("a repetida leva a origem da nota gravada (arquivo ou digitada)", async () => {
+    h.tabelas.nota_fiscal = [gravada({ origem: "xml" })];
+    const r = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.repetida).toMatchObject({ id: N1, origem: "xml" });
+    h.tabelas.nota_fiscal = [gravada({ origem: "manual" })];
+    const m = await analisarArquivoNfe(OBRA, xml(), "nota.xml");
+    if (!m.ok) throw new Error(m.error);
+    expect(m.repetida).toMatchObject({ id: N1, origem: "manual" });
   });
 
   it("repetida por número com CNPJ vazio (nota digitada à mão)", async () => {
@@ -298,6 +310,16 @@ describe("gravarArquivoNfe", () => {
     const negada = await gravar({ acao: "completar", nota_id: N1 });
     if (recusa.ok || negada.ok) throw new Error("devia recusar");
     expect(recusa.error).toBe(negada.error);
+  });
+
+  it("completar nota que já veio de arquivo é recusado antes de subir o arquivo", async () => {
+    for (const origem of ["xml", "pdf"]) {
+      h.tabelas.nota_fiscal = [gravada({ origem })];
+      const r = await gravar({ acao: "completar", nota_id: N1 });
+      expect(r).toEqual({ ok: false, error: MSG_JA_LANCADA_POR_ARQUIVO });
+    }
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalled();
   });
 
   it("completar só vale para a nota que o arquivo identifica", async () => {

@@ -249,6 +249,9 @@ export type AcaoArquivoNfe = (typeof ACOES_ARQUIVO_NFE)[number];
 /** Frase única para "completar" recusado: não diz se a nota existe nem se a pessoa a vê. */
 export const MSG_COMPLETAR_RECUSADO = "Não foi possível completar esta nota. Confira se você tem permissão nela e se o arquivo é dela.";
 
+/** Nota repetida que nasceu de arquivo (`origem` xml ou pdf): completar falharia sempre (itens repetidos). */
+export const MSG_JA_LANCADA_POR_ARQUIVO = "Esta nota já foi lançada por arquivo. Não há o que completar.";
+
 /** Frase da nota repetida: o aviso antes de gravar e o 23505 do banco (envio simultâneo) dizem o mesmo. */
 export const MSG_NOTA_JA_LANCADA =
   'Esta nota já foi lançada (mesma chave de acesso, ou mesmo número e CNPJ do emitente). Confira a lista e use "completar" na nota existente.';
@@ -340,6 +343,8 @@ export interface LinhaArquivoNfe {
     criterio: CriterioRepetida;
     /** `false` quando a nota achada é de outra obra do mesmo cliente (só a chave de acesso vale entre obras). */
     naObraAtiva: boolean;
+    /** Como a nota gravada nasceu: `manual` (digitada), `xml` ou `pdf`. */
+    origem: string;
     diferencas: Diferenca[];
   } | null;
 }

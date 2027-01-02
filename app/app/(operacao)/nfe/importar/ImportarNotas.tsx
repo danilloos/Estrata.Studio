@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { formatCnpj, formatDate } from "@/lib/domain/format";
 import { formatNumeroPtBr, parseNumeroPtBr } from "@/lib/form/parse-form-value";
-import type { LinhaArquivoNfe } from "@/lib/nfe/schema";
+import { MSG_JA_LANCADA_POR_ARQUIVO, type LinhaArquivoNfe } from "@/lib/nfe/schema";
 import { analisarArquivoNfeAction, gravarArquivoNfeAction } from "../actions";
 
 /**
@@ -360,6 +360,7 @@ function LinhaNota({
   const soImagem = !!a?.soImagem;
   const tanquesDaUsina = tanques.filter((t) => t.usina_id === l.usina);
   const valor = moeda(nota?.totais.valor_total ?? null);
+  const porArquivo = a?.repetida?.origem === "xml" || a?.repetida?.origem === "pdf";
 
   return (
     <li className="rounded-card border border-forest-ink/8 bg-paper p-4 space-y-3" data-testid="nfe-linha" data-situacao={s.id}>
@@ -568,9 +569,13 @@ function LinhaNota({
             <button type="button" className="btn btn-outline btn-sm min-h-[44px]" disabled={ocupado} onClick={onRecusar}>
               Recusar
             </button>
-            <button type="button" className="btn btn-fill btn-sm min-h-[44px]" disabled={ocupado} onClick={onCompletar}>
-              Completar a nota
-            </button>
+            {porArquivo ? (
+              <p className="self-center text-app-body text-lichen">{MSG_JA_LANCADA_POR_ARQUIVO}</p>
+            ) : (
+              <button type="button" className="btn btn-fill btn-sm min-h-[44px]" disabled={ocupado} onClick={onCompletar}>
+                Completar a nota
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -19,6 +19,7 @@ import {
 import {
   GRAVAR_ARQUIVO_NFE_SCHEMA,
   MSG_COMPLETAR_RECUSADO,
+  MSG_JA_LANCADA_POR_ARQUIVO,
   MSG_NOTA_JA_LANCADA,
   type AnaliseArquivoNfe,
   type GravarArquivoNfeResultado,
@@ -64,6 +65,7 @@ export async function analisarArquivoNfe(obraId: string, bytes: Buffer, nome: st
         numero: achada.nota.numero,
         criterio: achada.criterio,
         naObraAtiva: achada.nota.obra_id === obraId,
+        origem: achada.nota.origem ?? "manual",
         diferencas: compararNotas(nota, achada.nota),
       };
     }
@@ -160,6 +162,9 @@ export async function gravarArquivoNfe(e: EntradaGravacao): Promise<GravarArquiv
     const achada = await buscarNotaRepetida(e.obraId, { chave, numero, cnpj });
     if (v.acao === "criar" && achada) return { ok: false, error: MSG_NOTA_JA_LANCADA };
     if (v.acao === "completar" && (!achada || achada.nota.id !== v.nota_id)) return { ok: false, error: MSG_COMPLETAR_RECUSADO };
+    if (v.acao === "completar" && achada && (achada.nota.origem === "xml" || achada.nota.origem === "pdf")) {
+      return { ok: false, error: MSG_JA_LANCADA_POR_ARQUIVO };
+    }
     const obraDaNota = achada && v.acao === "completar" ? achada.nota.obra_id : e.obraId;
 
     const supabase = await createServerClient();

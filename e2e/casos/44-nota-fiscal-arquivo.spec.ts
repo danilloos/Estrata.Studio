@@ -107,17 +107,16 @@ test("Nota fiscal por arquivo: gestor envia XML e PDF, confere e grava; reenvio 
   const tabela = g.getByTestId("nfe-data-table");
   for (const n of NOTAS) await expect(tabela, `A nota ${n.numero} devia estar na listagem.`).toContainText(String(n.numero), { timeout: 30_000 });
 
-  // Reenvio do primeiro XML: a linha vem repetida. A nota já tem os itens desse arquivo, então completar nada acrescenta: o sistema
-  // recusa com a frase certa e não altera a nota. "Recusar" tira a linha.
+  // Reenvio do primeiro XML: a linha vem repetida. A nota já veio de arquivo, então não há o que completar: sem o botão "Completar a
+  // nota", com o texto, e "Recusar" tira a linha.
   await abrir(g, "/nfe/importar");
   await g.locator("input[type=file]").setInputFiles(arquivo(NOTAS[0]));
   const reenvio = g.getByTestId("nfe-linha");
   await expect(reenvio, "Esperava a linha do reenvio marcada como repetida.").toHaveAttribute("data-situacao", "repetida", { timeout: 60_000 });
   await expect(reenvio.getByTestId("nfe-repetida")).toBeVisible();
   await expect(reenvio.getByTestId("nfe-diferencas"), "O mesmo arquivo não devia ter diferença com a nota gravada.").toContainText("Nenhuma diferença");
-  await reenvio.getByRole("button", { name: "Completar a nota" }).click();
-  await expect(reenvio, "Completar uma nota que já tem os itens do arquivo devia dar erro.").toHaveAttribute("data-situacao", "erro", { timeout: 60_000 });
-  await expect(reenvio.getByRole("alert")).toContainText("já constam em uma nota. Nada foi alterado.");
+  await expect(reenvio.getByRole("button", { name: "Completar a nota" }), "Nota que já veio de arquivo não devia oferecer completar.").toHaveCount(0);
+  await expect(reenvio).toContainText("Esta nota já foi lançada por arquivo. Não há o que completar.");
   await expect(reenvio.getByRole("button", { name: "Recusar" })).toBeVisible();
   await reenvio.getByRole("button", { name: "Recusar" }).click();
   await expect(g.getByTestId("nfe-linha"), '"Recusar" devia tirar a linha.').toHaveCount(0);
