@@ -37279,6 +37279,344 @@ exception when others then perform pg_temp.tp_res('C1690_0274_apagar_nota_apaga_
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 0275: nota fiscal ligada ao pedido, fornecedor homologado e CNPJ aceito. Casos C1691 a C1700. Tudo inventado: empresas e CNPJ não existem.
+-- Atores (cliente A): administrador a0100 · gestor a0401 (G) · operador a0300 (O, só na A1) · leitor a0503 · fiscal da usina a0501 · apontador a0502 · laboratório a0226;
+-- cliente B: administrador b0200. Obras: a100 (A1), a200 (A2), b200 (cliente B). Usinas 24800a (atende a100 e a200) e 24800b. Ligante novo LIG-T275.
+-- Fornecedores: f1 (CNPJ 11222333000181, o emitente), f2, fd (nasce desmarcado), fb (cliente B). CNPJ aceito do cliente A: 11444777000161.
+-- ----------------------------------------------------------------------------
+reset role;
+set request.jwt.claims to '{}';
+-- Valor da consulta, ou 'E:<SQLSTATE>:<mensagem>' quando falha.
+create function pg_temp.nfp_v(p_user text, p_tenant text, p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', format('{"role":"authenticated","aud":"authenticated","sub":"%s","app_metadata":{"tenant_id":"%s"}}', p_user, p_tenant), true);
+  set local role authenticated;
+  execute p_sql into v;
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return v;
+exception when others then
+  reset role; perform set_config('request.jwt.claims', '{}', true);
+  return 'E:' || sqlstate || ':' || sqlerrm;
+end $$;
+create function pg_temp.nfp_ok(p_res text, p_code text, p_frase text default null) returns boolean language sql as $$
+  select case when p_frase is null then p_res like 'E:' || p_code || ':%' else p_res = 'E:' || p_code || ':' || p_frase end $$;
+create function pg_temp.nfp_nota(p_numero text, p_extra jsonb default '{}') returns jsonb language sql as $$
+  select jsonb_build_object('ligante_id', '00000000-0000-0000-0000-0000001710aa', 'numero', p_numero, 'data_nf', '2027-01-05', 'quantidade_t', 30,
+    'emitente_cnpj', '11222333000181', 'emitente_nome', 'Distribuidora Exemplo Ltda', 'destinatario_cnpj', '11444777000161',
+    'destinatario_nome', 'Empresa Destinataria Exemplo Ltda', 'origem', 'xml') || p_extra $$;
+create function pg_temp.nfp_p(p_obra text, p_pedido text, p_nota jsonb) returns text language sql as $$
+  select jsonb_build_object('acao', 'criar', 'obra_id', p_obra, 'pedido_id', p_pedido, 'nota', p_nota, 'itens', '[]'::jsonb)::text $$;
+create function pg_temp.nfp_g(p_user text, p_tenant text, p_payload text) returns text language sql as $$
+  select pg_temp.nfp_v(p_user, p_tenant, format('select public.nota_fiscal_gravar_com_pedido(%L::jsonb)::text', p_payload)) $$;
+create function pg_temp.nfp_cont() returns text language sql as $$
+  select (select count(*) from public.nota_fiscal)::text || '/' || (select count(*) from public.ligante_entrega)::text $$;
+create function pg_temp.nfp_saldo() returns text language sql as $$
+  select coalesce(pg_temp.lg_val('G', $q$select trim_scale(saldo_t)::text from public.ligante_contas()
+    where conta_id = (select id from public.ligante_conta where usina_id = '00000000-0000-0000-0000-00000024800a' and ligante_id = '00000000-0000-0000-0000-0000002750aa')$q$), 'nada') $$;
+
+-- Cenário. Se algo falhar aqui, o aviso sai no relatório e os casos abaixo falham.
+do $$
+declare
+  a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2';
+  ua constant text := '00000000-0000-0000-0000-00000024800a'; ub constant text := '00000000-0000-0000-0000-00000024800b';
+  o1 constant text := '00000000-0000-0000-0000-00000000a100'; o2 constant text := '00000000-0000-0000-0000-00000000a200';
+  lx constant text := '00000000-0000-0000-0000-0000002750aa';
+  f1 constant text := '00000000-0000-0000-0000-0000002751f1'; f2 constant text := '00000000-0000-0000-0000-0000002751f2';
+  fd constant text := '00000000-0000-0000-0000-0000002751f3'; fb constant text := '00000000-0000-0000-0000-0000002751fb';
+  k text;
+begin
+  insert into public.ligante (id, categoria, codigo, nome) values (lx::uuid, 'emulsao_convencional', 'LIG-T275', 'Emulsão T275');
+  insert into public.fornecedor (id, tenant_id, nome, cnpj, homologado_ligante) values
+    (f1::uuid, a::uuid, 'Fornecedor T275 um', '11222333000181', true), (f2::uuid, a::uuid, 'Fornecedor T275 dois', '00000000000275', true),
+    (fd::uuid, a::uuid, 'Fornecedor T275 desmarcado', '00000000000277', false), (fb::uuid, b::uuid, 'Fornecedor T275 do outro cliente', '11222333000181', true);
+  insert into public.tanque_ligante (id, tenant_id, obra_id, usina_id, ligante_id, codigo, capacidade_m3, ativo) values
+    ('00000000-0000-0000-0000-0000002752a1', a::uuid, o1::uuid, ua::uuid, lx::uuid, 'TQ-275-A', 30, true),
+    ('00000000-0000-0000-0000-0000002752b1', a::uuid, o2::uuid, ub::uuid, lx::uuid, 'TQ-275-B', 30, true);
+  insert into public.tenant_cnpj_aceito (tenant_id, cnpj, razao_social) values (a::uuid, '11444777000161', 'Empresa Destinataria Exemplo Ltda');
+  perform pg_temp.lg_save('n_p1', 'G', pg_temp.q_criar(ua, lx, o1, f1, 100, 'T275 p1'));
+  perform pg_temp.lg_save('n_p2', 'G', pg_temp.q_criar(ua, lx, o1, f1, 50, 'T275 p2'));
+  perform pg_temp.lg_save('n_p3', 'G', pg_temp.q_criar(ua, lx, o1, f1, 10, 'T275 p3'));
+  perform pg_temp.lg_save('n_p4', 'G', pg_temp.q_criar(ua, lx, o1, f2, 50, 'T275 p4'));
+  perform pg_temp.lg_save('n_p5', 'A', pg_temp.q_criar(ua, lx, o2, f1, 40, 'T275 p5'));
+  for k in select x from unnest(array['n_p1', 'n_p2', 'n_p3', 'n_p4', 'n_p5']) x loop
+    if not pg_temp.pv_ok(pg_temp.lg_k(k)) then raise exception 'pedido % não nasceu: %', k, pg_temp.lg_k(k); end if;
+  end loop;
+  perform pg_temp.lg_save('n_enc', 'G', pg_temp.q_enc(pg_temp.lg_k('n_p2'), 'T275 encerrado'));
+  perform pg_temp.lg_save('n_dop', 'O', pg_temp.q_dop(pg_temp.lg_k('n_p3'), 10, 'R-275-3', null::text, null::text));
+  if pg_temp.lg_k('n_enc') like 'E:%' then raise exception 'encerrar falhou: %', pg_temp.lg_k('n_enc'); end if;
+  if not pg_temp.pv_ok(pg_temp.lg_k('n_dop')) then raise exception 'chegada do pedido 3 falhou: %', pg_temp.lg_k('n_dop'); end if;
+  -- Abertura da conta: só para o saldo ter valor de comparação.
+  insert into public.ligante_medicao (tenant_id, conta_id, medido_em, medido_t)
+    select tenant_id, id, now() - interval '1 day', 50 from public.ligante_conta where usina_id = ua::uuid and ligante_id = lx::uuid;
+exception when others then
+  raise notice 'C1691 a C1700: cenário não montou: %', sqlerrm;
+end $$;
+
+-- C1691 — a marca de homologação é do administrador: o fornecedor da semente vem homologado; o administrador desmarca e remarca; gestor e operador recebem 42501 ao
+-- mudar a marca; operador que insere com a marca ligada grava desmarcado; gestor muda o nome sem tocar a marca.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; adm constant text := '00000000-0000-0000-0000-0000000a0100'; g constant text := '00000000-0000-0000-0000-0000000a0401';
+  op constant text := '00000000-0000-0000-0000-0000000a0300'; f1 constant text := '00000000-0000-0000-0000-0000002751f1'; novo constant text := '00000000-0000-0000-0000-0000002751f9';
+  fra constant text := 'Só o administrador da empresa muda a homologação do fornecedor de ligante.';
+  semente boolean; d1 text; m1 boolean; d2 text; m2 boolean; rg text; ro text; m3 boolean; ins text; m4 boolean; nm text; nome_dep text; m5 boolean; ok boolean;
+begin
+  semente := (select homologado_ligante from public.fornecedor where id = f1::uuid);
+  d1 := pg_temp.nfp_v(adm, a, format('update public.fornecedor set homologado_ligante = false where id = %L returning id::text', f1));
+  m1 := (select homologado_ligante from public.fornecedor where id = f1::uuid);
+  d2 := pg_temp.nfp_v(adm, a, format('update public.fornecedor set homologado_ligante = true where id = %L returning id::text', f1));
+  m2 := (select homologado_ligante from public.fornecedor where id = f1::uuid);
+  rg := pg_temp.nfp_v(g, a, format('update public.fornecedor set homologado_ligante = false where id = %L returning id::text', f1));
+  ro := pg_temp.nfp_v(op, a, format('update public.fornecedor set homologado_ligante = false where id = %L returning id::text', f1));
+  m3 := (select homologado_ligante from public.fornecedor where id = f1::uuid);
+  ins := pg_temp.nfp_v(op, a, format($q$insert into public.fornecedor (id, tenant_id, nome, homologado_ligante) values (%L, %L, 'Fornecedor T275 do operador', true) returning id::text$q$, novo, a));
+  m4 := (select homologado_ligante from public.fornecedor where id = novo::uuid);
+  nm := pg_temp.nfp_v(g, a, format($q$update public.fornecedor set nome = 'Fornecedor T275 um renomeado' where id = %L returning id::text$q$, f1));
+  select nome, homologado_ligante into nome_dep, m5 from public.fornecedor where id = f1::uuid;
+  ok := semente and d1 = f1 and m1 = false and d2 = f1 and m2 and pg_temp.nfp_ok(rg, '42501', fra) and pg_temp.nfp_ok(ro, '42501', fra) and m3 and ins = novo and m4 = false
+    and nm = f1 and nome_dep = 'Fornecedor T275 um renomeado' and m5;
+  perform pg_temp.tp_res('C1691_0275_homologacao_so_do_administrador', coalesce(ok, false),
+    format('semente=%s · administrador desmarca=%s (marca %s) e remarca=%s (marca %s) · gestor=%s · operador=%s · marca depois=%s · operador insere com true, grava=%s · gestor muda o nome=%s (marca %s)',
+      semente, left(d1, 8), m1, left(d2, 8), m2, left(rg, 60), left(ro, 60), m3, m4, left(nm, 8), m5));
+exception when others then perform pg_temp.tp_res('C1691_0275_homologacao_so_do_administrador', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1692 — o pedido só nasce para fornecedor homologado: o desmarcado é recusado com 23514 e a frase exata, sem pedido novo; o homologado passa.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; g constant text := '00000000-0000-0000-0000-0000000a0401'; ua constant text := '00000000-0000-0000-0000-00000024800a';
+  lx constant text := '00000000-0000-0000-0000-0000002750aa'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  f1 constant text := '00000000-0000-0000-0000-0000002751f1'; fd constant text := '00000000-0000-0000-0000-0000002751f3';
+  fra constant text := 'Este fornecedor não está homologado para ligante. Só o administrador da empresa homologa fornecedor.';
+  recusa text; sobrou int; aceito text; ok boolean;
+begin
+  recusa := pg_temp.nfp_v(g, a, pg_temp.q_criar(ua, lx, o1, fd, 5, 'T275 desmarcado'));
+  select count(*) into sobrou from public.ligante_pedido where fornecedor_id = fd::uuid;
+  aceito := pg_temp.nfp_v(g, a, pg_temp.q_criar(ua, lx, o1, f1, 5, 'T275 homologado'));
+  ok := pg_temp.nfp_ok(recusa, '23514', fra) and sobrou = 0 and pg_temp.pv_ok(aceito);
+  perform pg_temp.tp_res('C1692_0275_pedido_so_a_fornecedor_homologado', coalesce(ok, false), format('fornecedor desmarcado=%s · pedidos dele=%s · fornecedor homologado=%s', left(recusa, 120), sobrou, left(aceito, 10)));
+exception when others then perform pg_temp.tp_res('C1692_0275_pedido_so_a_fornecedor_homologado', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1693 — lista de CNPJ aceitos: o administrador inclui e apaga; gestor, operador e leitor leem e não gravam; laboratório lê zero; o cliente B não lê nem grava na lista de A;
+-- CNPJ de 13 dígitos = 23514; repetido = 23505; cliente novo com CNPJ mascarado ganha a linha só com dígitos.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2'; adm constant text := '00000000-0000-0000-0000-0000000a0100';
+  g constant text := '00000000-0000-0000-0000-0000000a0401'; op constant text := '00000000-0000-0000-0000-0000000a0300'; le constant text := '00000000-0000-0000-0000-0000000a0503';
+  lab constant text := '00000000-0000-0000-0000-0000000a0226'; bu constant text := '00000000-0000-0000-0000-0000000b0200'; novo constant text := '00000000-0000-0000-0000-0000000000c5';
+  a_ins text; a_del text; a_sobrou int; a_dup text; a_13 text; leem text := ''; gravam text := ''; r record; v text; lab_le text; b_le text; b_ins text; b_del text; a_linhas int;
+  n_cnpj text; n_nome text; n_sem int; ok boolean := true;
+begin
+  a_ins := pg_temp.nfp_v(adm, a, format($q$insert into public.tenant_cnpj_aceito (tenant_id, cnpj, razao_social) values (%L, '00000000000276', 'Empresa Teste Dois') returning id::text$q$, a));
+  a_del := pg_temp.nfp_v(adm, a, format('delete from public.tenant_cnpj_aceito where id = %L returning id::text', a_ins));
+  select count(*) into a_sobrou from public.tenant_cnpj_aceito where cnpj = '00000000000276';
+  a_dup := pg_temp.nfp_v(adm, a, format($q$insert into public.tenant_cnpj_aceito (tenant_id, cnpj, razao_social) values (%L, '11444777000161', 'Repetida') returning id::text$q$, a));
+  a_13 := pg_temp.nfp_v(adm, a, format($q$insert into public.tenant_cnpj_aceito (tenant_id, cnpj, razao_social) values (%L, '0000000000001', 'Curta') returning id::text$q$, a));
+  ok := pg_temp.pv_ok(a_ins) and a_del = a_ins and a_sobrou = 0 and pg_temp.nfp_ok(a_dup, '23505') and pg_temp.nfp_ok(a_13, '23514');
+  for r in select * from (values ('gestor', g), ('operador', op), ('leitor', le)) t(papel, u) loop
+    v := pg_temp.nfp_v(r.u, a, 'select count(*)::text from public.tenant_cnpj_aceito');
+    leem := leem || format('%s lê=%s ', r.papel, v);
+    ok := ok and v = '1';
+    v := pg_temp.nfp_v(r.u, a, format($q$insert into public.tenant_cnpj_aceito (tenant_id, cnpj, razao_social) values (%L, '00000000000278', 'Nao pode') returning id::text$q$, a));
+    gravam := gravam || format('%s inclui=%s ', r.papel, left(v, 8));
+    ok := ok and pg_temp.nfp_ok(v, '42501');
+    v := pg_temp.nfp_v(r.u, a, 'delete from public.tenant_cnpj_aceito returning id::text');
+    ok := ok and v is null;
+  end loop;
+  select count(*) into a_linhas from public.tenant_cnpj_aceito where tenant_id = a::uuid;
+  lab_le := pg_temp.nfp_v(lab, a, 'select count(*)::text from public.tenant_cnpj_aceito');
+  b_le := pg_temp.nfp_v(bu, b, 'select count(*)::text from public.tenant_cnpj_aceito');
+  b_ins := pg_temp.nfp_v(bu, b, format($q$insert into public.tenant_cnpj_aceito (tenant_id, cnpj, razao_social) values (%L, '00000000000279', 'Invasora') returning id::text$q$, a));
+  b_del := pg_temp.nfp_v(bu, b, 'delete from public.tenant_cnpj_aceito returning id::text');
+  ok := ok and lab_le = '0' and b_le = '0' and pg_temp.nfp_ok(b_ins, '42501') and b_del is null and a_linhas = 1;
+  insert into public.tenant (id, nome, slug, status, cnpj) values (novo::uuid, 'Cliente T275 Exemplo', 'cliente-t275-exemplo', 'ativo', '11.222.333/0001-81');
+  select cnpj, razao_social into n_cnpj, n_nome from public.tenant_cnpj_aceito where tenant_id = novo::uuid;
+  insert into public.tenant (id, nome, slug, status) values ('00000000-0000-0000-0000-0000000000c6', 'Cliente T275 Sem CNPJ', 'cliente-t275-sem-cnpj', 'ativo');
+  select count(*) into n_sem from public.tenant_cnpj_aceito where tenant_id = '00000000-0000-0000-0000-0000000000c6'::uuid;
+  ok := ok and n_cnpj = '11222333000181' and n_nome = 'Cliente T275 Exemplo' and n_sem = 0;
+  perform pg_temp.tp_res('C1693_0275_lista_de_cnpj_aceitos', coalesce(ok, false),
+    format('administrador inclui=%s apaga=%s sobrou=%s repetido=%s 13 dígitos=%s · %s· %s· laboratório lê=%s · B lê=%s inclui na de A=%s · linhas de A=%s · cliente novo: %s / %s · sem CNPJ: %s linhas',
+      left(a_ins, 8), left(a_del, 8), a_sobrou, left(a_dup, 8), left(a_13, 8), leem, gravam, lab_le, b_le, left(b_ins, 8), a_linhas, n_cnpj, n_nome, n_sem));
+exception when others then perform pg_temp.tp_res('C1693_0275_lista_de_cnpj_aceitos', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1694 — o operador grava a nota do pedido: nasce uma entrega viva a caminho com a nota ligada e a previsão igual à quantidade da nota; usina, ligante e fornecedor da nota são os
+-- do pedido mesmo com outros no corpo; o saldo da conta não muda.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  ua constant text := '00000000-0000-0000-0000-00000024800a'; ub constant text := '00000000-0000-0000-0000-00000024800b'; lx constant text := '00000000-0000-0000-0000-0000002750aa';
+  f1 constant text := '00000000-0000-0000-0000-0000002751f1'; f2 constant text := '00000000-0000-0000-0000-0000002751f2'; p1 text := pg_temp.lg_k('n_p1');
+  s0 text := pg_temp.nfp_saldo(); s1 text; id text; n public.nota_fiscal%rowtype; qt int; prev numeric; ped uuid; forn uuid; viva int; ok boolean;
+begin
+  id := pg_temp.nfp_g(op, a, pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-01', jsonb_build_object('usina_id', ub, 'fornecedor_id', f2, 'ligante_id', '00000000-0000-0000-0000-0000001710aa'))));
+  select * into n from public.nota_fiscal where numero = 'NF-275-01' and tenant_id = a::uuid;
+  select count(*), max(prevista_t), max(pedido_id::text)::uuid, max(fornecedor_id::text)::uuid, count(*) filter (where cancelada_em is null)
+    into qt, prev, ped, forn, viva from public.ligante_entrega where nota_fiscal_id = n.id;
+  s1 := pg_temp.nfp_saldo();
+  ok := pg_temp.pv_ok(id) and id = n.id::text and n.usina_id = ua::uuid and n.ligante_id = lx::uuid and n.fornecedor_id = f1::uuid and n.origem = 'xml'
+    and n.destinatario_cnpj = '11444777000161' and n.destinatario_nome = 'Empresa Destinataria Exemplo Ltda'
+    and qt = 1 and viva = 1 and prev = n.quantidade_t and prev = 30 and ped = p1::uuid and forn = f1::uuid and s0 = s1 and s0 <> 'nada';
+  perform pg_temp.tp_res('C1694_0275_nota_com_pedido_cria_entrega_a_caminho', coalesce(ok, false),
+    format('nota=%s · usina=%s ligante=%s fornecedor=%s · entregas vivas=%s prevista=%s · saldo antes=%s depois=%s', left(id, 10), right(n.usina_id::text, 4), right(n.ligante_id::text, 4), right(n.fornecedor_id::text, 4), viva, prev, s0, s1));
+exception when others then perform pg_temp.tp_res('C1694_0275_nota_com_pedido_cria_entrega_a_caminho', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1695 — recusas da nota com pedido, cada uma com o SQLSTATE e a frase certos e sem deixar nota nem entrega: sem pedido, outra obra, pedido encerrado, pedido recebido por completo,
+-- fornecedor desmarcado depois do pedido, emitente de outro CNPJ, destinatário fora da lista, lista vazia, xml sem destinatário, tanque de outra usina.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  f2 constant text := '00000000-0000-0000-0000-0000002751f2'; p1 text := pg_temp.lg_k('n_p1'); r record; res text; antes text; campo text := ''; ok boolean := true;
+begin
+  update public.fornecedor set homologado_ligante = false where id = f2::uuid;
+  for r in select * from (values
+    ('sem pedido', pg_temp.nfp_p(o1, null, pg_temp.nfp_nota('NF-275-11')), '22023', 'Escolha o pedido de ligante desta nota.'),
+    ('outra obra', pg_temp.nfp_p(o1, pg_temp.lg_k('n_p5'), pg_temp.nfp_nota('NF-275-12')), '22023', 'O pedido escolhido é de outra obra.'),
+    ('pedido encerrado', pg_temp.nfp_p(o1, pg_temp.lg_k('n_p2'), pg_temp.nfp_nota('NF-275-13')), '23514', 'Este pedido está encerrado. Escolha outro pedido ou fale com o gestor.'),
+    ('recebido por completo', pg_temp.nfp_p(o1, pg_temp.lg_k('n_p3'), pg_temp.nfp_nota('NF-275-14')), '23514', 'Este pedido já foi recebido por completo. Escolha outro pedido ou peça ao gestor um pedido novo.'),
+    ('fornecedor desmarcado', pg_temp.nfp_p(o1, pg_temp.lg_k('n_p4'), pg_temp.nfp_nota('NF-275-15')), '23514', 'O fornecedor deste pedido não está homologado para ligante. Fale com o administrador da empresa.'),
+    ('emitente de outro CNPJ', pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-16', jsonb_build_object('emitente_cnpj', '00000000000009'))), '23514', 'O CNPJ do emitente não é o do fornecedor do pedido.'),
+    ('destinatário fora da lista', pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-17', jsonb_build_object('destinatario_cnpj', '11222333000181'))), '23514', 'O CNPJ do destinatário não está na lista de CNPJ aceitos da empresa.'),
+    ('xml sem destinatário', pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-18') - 'destinatario_cnpj' - 'destinatario_nome'), '22023', 'Falta o CNPJ do destinatário da nota.'),
+    ('tanque de outra usina', pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-19', jsonb_build_object('tanque_id', '00000000-0000-0000-0000-0000002752b1'))), '23503', 'O tanque precisa ser da usina e do ligante do pedido.')
+  ) t(q, corpo, code, frase) loop
+    antes := pg_temp.nfp_cont();
+    res := pg_temp.nfp_g(op, a, r.corpo);
+    ok := ok and pg_temp.nfp_ok(res, r.code, r.frase) and pg_temp.nfp_cont() = antes;
+    campo := campo || format('%s=%s · ', r.q, left(res, 14));
+  end loop;
+  update public.fornecedor set homologado_ligante = true where id = f2::uuid;
+  -- lista vazia: o cliente sem nenhuma linha
+  delete from public.tenant_cnpj_aceito where tenant_id = a::uuid;
+  antes := pg_temp.nfp_cont();
+  res := pg_temp.nfp_g(op, a, pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-20')));
+  ok := ok and pg_temp.nfp_ok(res, '23514', 'A empresa ainda não tem CNPJ aceito como destinatário. Peça ao administrador para cadastrar em Minha empresa.') and pg_temp.nfp_cont() = antes;
+  campo := campo || format('lista vazia=%s · ', left(res, 14));
+  insert into public.tenant_cnpj_aceito (tenant_id, cnpj, razao_social) values (a::uuid, '11444777000161', 'Empresa Destinataria Exemplo Ltda');
+  perform pg_temp.tp_res('C1695_0275_nota_com_pedido_recusas_sem_resto', coalesce(ok, false), campo || 'notas/entregas: ' || pg_temp.nfp_cont());
+exception when others then perform pg_temp.tp_res('C1695_0275_nota_com_pedido_recusas_sem_resto', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1696 — papéis e clientes: leitor, fiscal da usina, apontador e laboratório não gravam (42501 ou P0002) e nada fica; o cliente B com o pedido de A recebe P0002; o operador
+-- que não é membro da obra A2 não grava nela (42501).
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  o2 constant text := '00000000-0000-0000-0000-00000000a200'; ob constant text := '00000000-0000-0000-0000-00000000b200'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  p1 text := pg_temp.lg_k('n_p1'); r record; res text; antes text := pg_temp.nfp_cont(); campo text := ''; ok boolean := true;
+begin
+  for r in select * from (values ('leitor', '00000000-0000-0000-0000-0000000a0503'), ('fiscal', '00000000-0000-0000-0000-0000000a0501'),
+                                 ('apontador', '00000000-0000-0000-0000-0000000a0502'), ('laboratório', '00000000-0000-0000-0000-0000000a0226')) t(papel, u) loop
+    res := pg_temp.nfp_g(r.u, a, pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-21')));
+    ok := ok and (pg_temp.nfp_ok(res, '42501') or pg_temp.nfp_ok(res, 'P0002'));
+    campo := campo || format('%s=%s · ', r.papel, left(res, 14));
+  end loop;
+  res := pg_temp.nfp_g('00000000-0000-0000-0000-0000000b0200', b, pg_temp.nfp_p(ob, p1, pg_temp.nfp_nota('NF-275-22')));
+  ok := ok and pg_temp.nfp_ok(res, 'P0002', 'Pedido não encontrado.');
+  campo := campo || format('cliente B=%s · ', left(res, 30));
+  res := pg_temp.nfp_g(op, a, pg_temp.nfp_p(o2, pg_temp.lg_k('n_p5'), pg_temp.nfp_nota('NF-275-23')));
+  ok := ok and pg_temp.nfp_ok(res, '42501');
+  campo := campo || format('operador na obra A2=%s · ', left(res, 14));
+  ok := ok and pg_temp.nfp_cont() = antes;
+  perform pg_temp.tp_res('C1696_0275_nota_com_pedido_papeis_e_clientes', coalesce(ok, false), campo || format('notas/entregas antes=%s depois=%s', antes, pg_temp.nfp_cont()));
+exception when others then perform pg_temp.tp_res('C1696_0275_nota_com_pedido_papeis_e_clientes', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1697 — a chegada mantém a nota: o operador confirma com p_nota_id nulo e a nota continua ligada; número ou série diferentes da nota = 23514; a correção do gestor com
+-- p_nota_id nulo mantém a nota; o saldo só soma depois da chegada.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  p1 text := pg_temp.lg_k('n_p1'); nid text; ent text; s0 text; s1 text; s2 text; s3 text; r_num text; r_serie text; r_ok text; nota_dep uuid; regs int; r_cor text; nota_cor uuid; regs2 int; ok boolean;
+begin
+  nid := pg_temp.nfp_g(op, a, pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-31', jsonb_build_object('serie', '1'))));
+  select id::text into ent from public.ligante_entrega where nota_fiscal_id = nid::uuid;
+  s0 := pg_temp.nfp_saldo();
+  r_num := pg_temp.nfp_v(op, a, format('select public.ligante_receber(%L, 30, ''NF-999'', null, null, now() - interval ''2 hours'', null, ''1'')::text', ent));
+  r_serie := pg_temp.nfp_v(op, a, format('select public.ligante_receber(%L, 30, ''NF-275-31'', null, null, now() - interval ''2 hours'', null, ''2'')::text', ent));
+  s1 := pg_temp.nfp_saldo();
+  r_ok := pg_temp.nfp_v(op, a, format('select public.ligante_receber(%L, 30, ''NF-275-31'', null, null, now() - interval ''2 hours'', null, ''1'')::text', ent));
+  select nota_fiscal_id into nota_dep from public.ligante_entrega where id = ent::uuid;
+  select count(*) into regs from public.ligante_recebimento where entrega_id = ent::uuid;
+  s2 := pg_temp.nfp_saldo();
+  r_cor := pg_temp.nfp_v('00000000-0000-0000-0000-0000000a0401', a, pg_temp.q_cor(ent, 28, 'NF-275-31', null, null, false, 'T275 correção do peso'));
+  select nota_fiscal_id into nota_cor from public.ligante_entrega where id = ent::uuid;
+  select count(*) into regs2 from public.ligante_recebimento where entrega_id = ent::uuid;
+  s3 := pg_temp.nfp_saldo();
+  ok := pg_temp.pv_ok(nid) and ent is not null and pg_temp.nfp_ok(r_num, '23514') and pg_temp.nfp_ok(r_serie, '23514', 'A série digitada não é a da nota ligada a esta entrega.') and s0 = s1
+    and pg_temp.pv_ok(r_ok) and nota_dep = nid::uuid and regs = 1 and s2::numeric = s0::numeric + 30
+    and pg_temp.pv_ok(r_cor) and nota_cor = nid::uuid and regs2 = 2 and s3::numeric = s0::numeric + 28;
+  perform pg_temp.tp_res('C1697_0275_chegada_mantem_a_nota', coalesce(ok, false),
+    format('número diferente=%s · série diferente=%s · chegada=%s nota mantida=%s registros=%s · saldo: antes=%s depois da chegada=%s depois da correção=%s (nota mantida=%s, registros=%s)',
+      left(r_num, 14), left(r_serie, 14), left(r_ok, 10), nota_dep = nid::uuid, regs, s0, s2, s3, nota_cor = nid::uuid, regs2));
+exception when others then perform pg_temp.tp_res('C1697_0275_chegada_mantem_a_nota', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1698 — nota repetida e completar: a segunda gravação com a mesma chave = 23505 sem entrega a mais; completar nota antiga sem pedido passa sem criar entrega e a nota segue sem entrega.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; op constant text := '00000000-0000-0000-0000-0000000a0300'; o1 constant text := '00000000-0000-0000-0000-00000000a100';
+  p1 text := pg_temp.lg_k('n_p1'); antes text; ent_antes int; ent_depois int; dup text; velha constant uuid := '00000000-0000-0000-0000-000002750c01'; comp text; serie_dep text; sem_entrega int; ok boolean;
+begin
+  select count(*) into ent_antes from public.ligante_entrega where pedido_id = p1::uuid;
+  dup := pg_temp.nfp_g(op, a, pg_temp.nfp_p(o1, p1, pg_temp.nfp_nota('NF-275-01')));
+  select count(*) into ent_depois from public.ligante_entrega where pedido_id = p1::uuid;
+  insert into public.nota_fiscal (id, tenant_id, obra_id, ligante_id, numero, data_nf, quantidade_t) values (velha, a::uuid, o1::uuid, '00000000-0000-0000-0000-0000001710aa', 'NF-275-A', '2027-01-04', 30);
+  antes := pg_temp.nfp_cont();
+  comp := pg_temp.nfp_g(op, a, jsonb_build_object('acao', 'completar', 'nota_id', velha, 'nota', pg_temp.nfp_nota('NF-275-A', jsonb_build_object('serie', '3')), 'itens', '[]'::jsonb)::text);
+  select serie into serie_dep from public.nota_fiscal where id = velha;
+  select count(*) into sem_entrega from public.ligante_entrega where nota_fiscal_id = velha;
+  ok := pg_temp.nfp_ok(dup, '23505') and ent_antes = ent_depois and comp = velha::text and serie_dep = '3' and sem_entrega = 0 and pg_temp.nfp_cont() = antes;
+  perform pg_temp.tp_res('C1698_0275_repetida_e_completar', coalesce(ok, false),
+    format('repetida=%s · entregas do pedido antes=%s depois=%s · completar=%s série=%s entregas da nota antiga=%s · notas/entregas antes=%s depois=%s', left(dup, 14), ent_antes, ent_depois, left(comp, 10), serie_dep, sem_entrega, antes, pg_temp.nfp_cont()));
+exception when others then perform pg_temp.tp_res('C1698_0275_repetida_e_completar', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1699 — ligante_entrega_da_nota chamada direto: nota de outro fornecedor ou de outra usina = 23503; nota já ligada = 23505; leitor = 42501; nota de outro cliente = P0002.
+do $$
+declare a constant text := '00000000-0000-0000-0000-0000000000a1'; b constant text := '00000000-0000-0000-0000-0000000000b2'; op constant text := '00000000-0000-0000-0000-0000000a0300';
+  le constant text := '00000000-0000-0000-0000-0000000a0503'; o1 constant text := '00000000-0000-0000-0000-00000000a100'; ob constant text := '00000000-0000-0000-0000-00000000b200';
+  ua constant text := '00000000-0000-0000-0000-00000024800a'; ub constant text := '00000000-0000-0000-0000-00000024800b'; lx constant text := '00000000-0000-0000-0000-0000002750aa';
+  f1 constant text := '00000000-0000-0000-0000-0000002751f1'; f2 constant text := '00000000-0000-0000-0000-0000002751f2'; fb constant text := '00000000-0000-0000-0000-0000002751fb';
+  p1 text := pg_temp.lg_k('n_p1');
+  d1 constant uuid := '00000000-0000-0000-0000-000002750d01'; d2 constant uuid := '00000000-0000-0000-0000-000002750d02'; d3 constant uuid := '00000000-0000-0000-0000-000002750d03';
+  d4 constant uuid := '00000000-0000-0000-0000-000002750d04'; d5 constant uuid := '00000000-0000-0000-0000-000002750d05';
+  r_forn text; r_usina text; r_ok text; r_dup text; r_leitor text; r_b text; ok boolean;
+begin
+  insert into public.nota_fiscal (id, tenant_id, obra_id, usina_id, ligante_id, fornecedor_id, numero, data_nf, quantidade_t) values
+    (d1, a::uuid, o1::uuid, ua::uuid, lx::uuid, f2::uuid, 'NF-275-D1', '2027-01-05', 10),
+    (d2, a::uuid, o1::uuid, ub::uuid, lx::uuid, f1::uuid, 'NF-275-D2', '2027-01-05', 10),
+    (d3, a::uuid, o1::uuid, ua::uuid, lx::uuid, f1::uuid, 'NF-275-D3', '2027-01-05', 10),
+    (d4, a::uuid, o1::uuid, ua::uuid, lx::uuid, f1::uuid, 'NF-275-D4', '2027-01-05', 10),
+    (d5, b::uuid, ob::uuid, null, lx::uuid, fb::uuid, 'NF-275-D5', '2027-01-05', 10);
+  r_forn := pg_temp.nfp_v(op, a, format('select public.ligante_entrega_da_nota(%L, %L)::text', p1, d1));
+  r_usina := pg_temp.nfp_v(op, a, format('select public.ligante_entrega_da_nota(%L, %L)::text', p1, d2));
+  r_ok := pg_temp.nfp_v(op, a, format('select public.ligante_entrega_da_nota(%L, %L)::text', p1, d3));
+  r_dup := pg_temp.nfp_v(op, a, format('select public.ligante_entrega_da_nota(%L, %L)::text', p1, d3));
+  r_leitor := pg_temp.nfp_v(le, a, format('select public.ligante_entrega_da_nota(%L, %L)::text', p1, d4));
+  r_b := pg_temp.nfp_v(op, a, format('select public.ligante_entrega_da_nota(%L, %L)::text', p1, d5));
+  ok := pg_temp.nfp_ok(r_forn, '23503', 'A nota precisa ser da mesma obra, usina, ligante e fornecedor do pedido.') and pg_temp.nfp_ok(r_usina, '23503') and pg_temp.pv_ok(r_ok)
+    and pg_temp.nfp_ok(r_dup, '23505', 'Esta nota já está ligada a outra entrega.') and pg_temp.nfp_ok(r_leitor, '42501', 'Só o gestor ou o operador liga a nota ao pedido.')
+    and pg_temp.nfp_ok(r_b, 'P0002', 'Nota não encontrada.')
+    and (select count(*) from public.ligante_entrega where nota_fiscal_id in (d1, d2, d4, d5)) = 0 and (select count(*) from public.ligante_entrega where nota_fiscal_id = d3) = 1;
+  perform pg_temp.tp_res('C1699_0275_entrega_da_nota_direta', coalesce(ok, false),
+    format('outro fornecedor=%s · outra usina=%s · nota boa=%s · de novo=%s · leitor=%s · nota de outro cliente=%s', left(r_forn, 14), left(r_usina, 14), left(r_ok, 10), left(r_dup, 14), left(r_leitor, 14), left(r_b, 14)));
+exception when others then perform pg_temp.tp_res('C1699_0275_entrega_da_nota_direta', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1700 — privilégio das funções novas: anônimo e PUBLIC não executam; a de gravação não é `security definer`, a da entrega é, e as duas têm `search_path` vazio.
+do $$
+declare r record; campo text := ''; ok boolean := true; anon boolean; auth boolean; pub boolean; def boolean; sp boolean;
+begin
+  for r in select * from (values ('public.nota_fiscal_gravar_com_pedido(jsonb)', false), ('public.ligante_entrega_da_nota(uuid, uuid)', true)) t(assinatura, esperado_definer) loop
+    select has_function_privilege('anon', r.assinatura::regprocedure, 'execute'), has_function_privilege('authenticated', r.assinatura::regprocedure, 'execute'),
+           coalesce((select bool_or(acl.grantee = 0) from pg_proc p, aclexplode(p.proacl) acl where p.oid = r.assinatura::regprocedure), false),
+           (select prosecdef from pg_proc where oid = r.assinatura::regprocedure),
+           coalesce((select 'search_path=""' = any (proconfig) from pg_proc where oid = r.assinatura::regprocedure), false)
+      into anon, auth, pub, def, sp;
+    ok := ok and not anon and auth and not pub and def = r.esperado_definer and sp;
+    campo := campo || format('%s: anônimo=%s autenticado=%s PUBLIC=%s definer=%s search_path vazio=%s · ', r.assinatura, anon, auth, pub, def, sp);
+  end loop;
+  perform pg_temp.tp_res('C1700_0275_privilegio_das_funcoes_novas', ok, campo);
+exception when others then perform pg_temp.tp_res('C1700_0275_privilegio_das_funcoes_novas', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------
 \echo 'Resultados do teste de isolamento RLS:'
