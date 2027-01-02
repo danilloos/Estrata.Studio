@@ -1,7 +1,7 @@
 import "server-only";
 import { classificarErroBanco, mensagemErroBanco, type ErroBancoEntrada, type MensagensErroBanco } from "@/lib/db/erro";
 import { lerPaginado, type ConsultaPaginavel } from "@/lib/db/paginar";
-import { resumoPedido, situacaoEntrega, somaACaminho } from "@/lib/domain/ligante/pedido";
+import { pedidoEmAberto, resumoPedido, situacaoEntrega, somaACaminho } from "@/lib/domain/ligante/pedido";
 import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import {
@@ -16,6 +16,7 @@ import {
   type MedicaoValores,
   type MovimentoVista,
   type OpcoesPedido,
+  type PedidoEmAberto,
   type PedidoValores,
   type PedidoVista,
   type PeriodoExtrato,
@@ -46,7 +47,7 @@ const MSG_GRAVAR: MensagensErroBanco = {
 const MSG_NAO_ACHADO = "Registro não encontrado. Atualize a página.";
 
 /**
- * Frases que as funções da 0249, da 0250, da 0251, da 0253 e da 0255 escrevem (já em português, para a tela). Só estas passam como estão, e só com um
+ * Frases que as funções da 0249, da 0250, da 0251, da 0253, da 0255 e da 0275 (pedido e chegada) escrevem (já em português, para a tela). Só estas passam como estão, e só com um
  * SQLSTATE do contrato; texto de outro erro nunca chega à tela. Paridade com a migration em `__tests__/queries.test.ts`.
  */
 export const FRASES_DO_BANCO: readonly string[] = [
@@ -66,6 +67,8 @@ export const FRASES_DO_BANCO: readonly string[] = [
   "Só o gestor ou o administrador abre a conta de ligante desta usina.",
   "Escolha um ligante ativo do cadastro.",
   "Escolha um fornecedor ativo do cadastro.",
+  "Este fornecedor não está homologado para ligante. Só o administrador da empresa homologa fornecedor.",
+  "A série digitada não é a da nota ligada a esta entrega.",
   "A obra precisa ser atendida por esta usina.",
   "Só o gestor da obra pede ligante para ela.",
   "A quantidade pedida deve ser maior que zero.",
@@ -287,6 +290,7 @@ interface LinhaEntrega {
   prevista_t: string | number;
   criado_em: string;
   cancelada_em: string | null;
+  nota_fiscal_id: string | null;
   recebimentos: LinhaRecebimento[] | null;
 }
 interface LinhaPedido {
@@ -366,7 +370,13 @@ function entregaVista(e: LinhaEntrega): EntregaVista {
     chegouEm: ultima.chegou_em,
     densidade20: num(ultima.densidade_20_kgm3),
   };
-  return { id: e.id, previstaT: Number(e.prevista_t), situacao: situacaoEntrega({ cancelada: e.cancelada_em !== null, recebimento }), recebimento };
+  return {
+    id: e.id,
+    previstaT: Number(e.prevista_t),
+    situacao: situacaoEntrega({ cancelada: e.cancelada_em !== null, recebimento }),
+    recebimento,
+    comNota: Boolean(e.nota_fiscal_id),
+  };
 }
 
 function pedidoVisto(p: LinhaPedido): PedidoVista {
@@ -401,7 +411,10 @@ export async function lerOpcoesPedido(): Promise<{ ok: true } & OpcoesPedido | {
       ["nome", "id"]
     ),
     ler<{ id: string; nome: string }>(() => supabase.from("ligante").select("id, nome").eq("ativo", true), ["nome", "id"]),
-    ler<{ id: string; nome: string }>(() => supabase.from("fornecedor").select("id, nome").eq("ativo", true), ["nome", "id"]),
+    ler<{ id: string; nome: string }>(
+      () => supabase.from("fornecedor").select("id, nome").eq("ativo", true).eq("homologado_ligante", true),
+      ["nome", "id"]
+    ),
   ]);
   if (!usinas.ok || !ligantes.ok || !fornecedores.ok) {
     logger.warn({ err: [usinas, ligantes, fornecedores].find((r) => !r.ok) }, "[ligante_conta.lerOpcoesPedido]");
@@ -417,6 +430,75 @@ export async function lerOpcoesPedido(): Promise<{ ok: true } & OpcoesPedido | {
     ligantes: ligantes.rows,
     fornecedores: fornecedores.rows,
   };
+}
+
+const MSG_PEDIDOS_EM_ABERTO = "Não foi possível carregar os pedidos em aberto. Atualize a página.";
+
+interface LinhaPedidoEmAberto {
+  id: string;
+  numero: number;
+  obra_id: string;
+  fornecedor_id: string;
+  quantidade_t: string | number;
+  encerrado_em: string | null;
+  fornecedor: { nome: string; ativo: boolean; homologado_ligante: boolean } | null;
+  conta: { usina_id: string; ligante_id: string; usina: { nome: string } | null; ligante: { nome: string } | null } | null;
+  entregas: LinhaEntrega[] | null;
+}
+
+/**
+ * Pedidos em aberto da obra, de fornecedor ativo e homologado, para ligar uma nota fiscal. `fornecedorIds` limita aos fornecedores do CNPJ do emitente
+ * (lista vazia: nenhum pedido). Erro de leitura nunca vira lista vazia.
+ */
+export async function lerPedidosEmAberto(
+  obraId: string,
+  fornecedorIds?: readonly string[]
+): Promise<{ ok: true; pedidos: PedidoEmAberto[] } | { ok: false; error: string }> {
+  if (fornecedorIds && fornecedorIds.length === 0) return { ok: true, pedidos: [] };
+  const supabase = await createServerClient();
+  const r = await lerPaginado<LinhaPedidoEmAberto>(() => {
+    const q = supabase
+      .from("ligante_pedido")
+      .select(
+        "id, numero, obra_id, fornecedor_id, quantidade_t, encerrado_em, fornecedor:fornecedor(nome, ativo, homologado_ligante), conta:ligante_conta(usina_id, ligante_id, usina:usina(nome), ligante:ligante(nome)), entregas:ligante_entrega(id, prevista_t, criado_em, cancelada_em, nota_fiscal_id, recebimentos:ligante_recebimento(numero, peso_t, anulado, nota_numero, nota_serie, tanque_id, chegou_em, densidade_20_kgm3))"
+      )
+      .eq("obra_id", obraId)
+      .is("encerrado_em", null);
+    return (fornecedorIds ? q.in("fornecedor_id", [...fornecedorIds]) : q) as unknown as ConsultaPaginavel;
+  }, ["numero", "id"]);
+  if (!r.ok) {
+    logger.warn({ err: r.error }, "[ligante_conta.lerPedidosEmAberto]");
+    return { ok: false, error: MSG_PEDIDOS_EM_ABERTO };
+  }
+  const pedidos = r.rows.flatMap((p): PedidoEmAberto[] => {
+    // A RLS e o filtro já recortam; conferir de novo aqui impede que o mock ou uma leitura larga deixe passar pedido alheio.
+    if (p.obra_id !== obraId || !p.fornecedor?.ativo || !p.fornecedor.homologado_ligante || !p.conta) return [];
+    if (fornecedorIds && !fornecedorIds.includes(p.fornecedor_id)) return [];
+    const entregas = (p.entregas ?? []).map(entregaVista);
+    const quantidadeT = Number(p.quantidade_t);
+    const resumo = resumoPedido({ quantidadeT, encerrado: p.encerrado_em !== null, entregas });
+    if (!pedidoEmAberto({ encerrado: p.encerrado_em !== null, quantidadeT, recebidoT: resumo.recebidoT })) return [];
+    return [
+      {
+        id: p.id,
+        numero: p.numero,
+        obraId: p.obra_id,
+        fornecedorId: p.fornecedor_id,
+        fornecedorNome: p.fornecedor.nome,
+        usinaId: p.conta.usina_id,
+        usinaNome: p.conta.usina?.nome ?? "Usina excluída",
+        liganteId: p.conta.ligante_id,
+        liganteNome: p.conta.ligante?.nome ?? "",
+        quantidadeT,
+        recebidoT: resumo.recebidoT,
+        aCaminhoT: resumo.aCaminhoT,
+        faltaT: resumo.faltaT,
+        situacao: resumo.situacao,
+        aCaminhoSemNota: entregas.some((e) => e.situacao === "a_caminho" && !e.comNota),
+      },
+    ];
+  });
+  return { ok: true, pedidos: pedidos.sort((a, b) => a.numero - b.numero) };
 }
 
 /**
@@ -446,7 +528,7 @@ export async function lerContas(contaId?: string): Promise<LeituraContas> {
     const q = supabase
       .from("ligante_pedido")
       .select(
-        "id, numero, conta_id, obra_id, quantidade_t, previsto_para, observacao, criado_em, encerrado_em, encerrado_motivo, obra:obra(nome), fornecedor:fornecedor(nome), entregas:ligante_entrega(id, prevista_t, criado_em, cancelada_em, recebimentos:ligante_recebimento(numero, peso_t, anulado, nota_numero, nota_serie, tanque_id, chegou_em, densidade_20_kgm3))"
+        "id, numero, conta_id, obra_id, quantidade_t, previsto_para, observacao, criado_em, encerrado_em, encerrado_motivo, obra:obra(nome), fornecedor:fornecedor(nome), entregas:ligante_entrega(id, prevista_t, criado_em, cancelada_em, nota_fiscal_id, recebimentos:ligante_recebimento(numero, peso_t, anulado, nota_numero, nota_serie, tanque_id, chegou_em, densidade_20_kgm3))"
       );
     return (contaId ? q.eq("conta_id", contaId) : q) as unknown as ConsultaPaginavel;
   }, ["numero"]);

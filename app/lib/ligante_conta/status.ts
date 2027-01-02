@@ -123,6 +123,8 @@ export interface OpcaoDeChegada {
   tanques: { id: string; codigo: string }[];
   /** Saldo teórico da conta de hoje; nulo = conta não aberta. */
   saldoT: number | null;
+  /** A entrega nasceu de uma nota fiscal: a chegada confere número e série com ela. */
+  comNota: boolean;
 }
 
 /**
@@ -144,9 +146,10 @@ export function opcoesDeChegada(contas: readonly ContaVista[]): OpcaoDeChegada[]
         if (e.situacao !== "a_caminho") continue;
         temCaminho = true;
         if (e.recebimento?.anulado) continue;
-        aCaminho.push({ alvo: "entrega", id: e.id, titulo, detalhe: `${c.usinaNome}. ${textoT(e.previstaT)} a caminho`, tanques: c.tanques, saldoT });
+        const detalhe = `${c.usinaNome}. ${textoT(e.previstaT)} a caminho${e.comNota ? ", com nota fiscal" : ""}`;
+        aCaminho.push({ alvo: "entrega", id: e.id, titulo, detalhe, tanques: c.tanques, saldoT, comNota: e.comNota });
       }
-      if (!temCaminho && p.situacao !== "recebido") abertos.push({ alvo: "pedido", id: p.id, titulo, detalhe: `${c.usinaNome}. Aberto, sem caminhão marcado`, tanques: c.tanques, saldoT });
+      if (!temCaminho && p.situacao !== "recebido") abertos.push({ alvo: "pedido", id: p.id, titulo, detalhe: `${c.usinaNome}. Aberto, sem caminhão marcado`, tanques: c.tanques, saldoT, comNota: false });
     }
   }
   return [...aCaminho, ...abertos];

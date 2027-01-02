@@ -46,6 +46,7 @@ import {
   FRASES_DO_BANCO,
   lerContas,
   lerOpcoesPedido,
+  lerPedidosEmAberto,
   marcarACaminho,
   recusa,
   usinaDoAlvo,
@@ -91,7 +92,16 @@ describe("recusa: frase por SQLSTATE", () => {
     expect(recusa({ message: "fetch failed" }).error).toBe("Não foi possível registrar. Atualize a página e confira antes de tentar de novo.");
   });
 
-  it("paridade: toda frase que as funções da 0249, da 0250 e da 0251 escrevem está na lista do app, e nada além (com a 0253 e a 0255)", () => {
+  it("as frases da 0275 (fornecedor não homologado, série da nota ligada) passam como estão", () => {
+    const h275 = "Este fornecedor não está homologado para ligante. Só o administrador da empresa homologa fornecedor.";
+    const s275 = "A série digitada não é a da nota ligada a esta entrega.";
+    expect(recusa({ code: "23514", message: h275 }).error).toBe(h275);
+    expect(recusa({ code: "23514", message: s275 }).error).toBe(s275);
+    expect(FRASES_DO_BANCO).toContain(h275);
+    expect(FRASES_DO_BANCO).toContain(s275);
+  });
+
+  it("paridade: toda frase que as funções da 0249, da 0250 e da 0251 escrevem está na lista do app, e nada além (com a 0253, a 0255 e a 0275)", () => {
     const ler = (nome: string) => fs.readFileSync(path.resolve(__dirname, "../../../../db/migrations", nome), "utf8");
     const pedido = ler("0249_ligante_pedido_recebimento.sql");
     const saldo = ler("0250_ligante_saldo_extrato.sql");
@@ -102,7 +112,9 @@ describe("recusa: frase por SQLSTATE", () => {
       saldo.slice(saldo.indexOf("create function public.ligante_medir"), saldo.indexOf("create function public.dosagem_teor_travado")) +
       decisao +
       ler("0253_ligante_correcao_temperatura.sql") +
-      ler("0255_ligante_serie_e_conta_sem_pedido.sql");
+      ler("0255_ligante_serie_e_conta_sem_pedido.sql") +
+      // Da 0275 ficam de fora as funções da nota (frases delas são do módulo da nota): só o pedido e a chegada.
+      ler("0275_nota_fiscal_pedido_homologado.sql").slice(ler("0275_nota_fiscal_pedido_homologado.sql").indexOf("-- 6. Pedido só a fornecedor homologado"));
     const doBanco = new Set([...funcoes.matchAll(/raise exception '((?:[^']|'')*)'\s+using errcode = '(\w+)'/g)].map((m) => m[1].replace(/''/g, "'")));
     expect(doBanco.size).toBeGreaterThan(40);
     expect([...doBanco].filter((f) => !FRASES_DO_BANCO.includes(f))).toEqual([]);
@@ -194,6 +206,103 @@ describe("lerOpcoesPedido", () => {
   it("erro de leitura não vira lista vazia", async () => {
     h.respostas.usina = { data: null, error: { code: "XX000", message: "boom" } };
     expect(await lerOpcoesPedido()).toEqual({ ok: false, error: "Não foi possível carregar as opções do pedido. Atualize a página." });
+  });
+
+  it("opções do pedido só trazem fornecedor ativo e homologado", async () => {
+    await lerOpcoesPedido();
+    expect(h.filtros).toContainEqual({ tabela: "fornecedor", op: "eq", col: "ativo", val: true });
+    expect(h.filtros).toContainEqual({ tabela: "fornecedor", op: "eq", col: "homologado_ligante", val: true });
+  });
+});
+
+describe("lerPedidosEmAberto", () => {
+  const forn = (extra: Record<string, unknown> = {}) => ({ nome: "Fornecedor Exemplo", ativo: true, homologado_ligante: true, ...extra });
+  const conta = { usina_id: "u1", ligante_id: "l1", usina: { nome: "Usina Exemplo" }, ligante: { nome: "CAP 50/70" } };
+  const entrega = (id: string, extra: Record<string, unknown> = {}) => ({
+    id, prevista_t: "30.000", criado_em: "2026-12-10T10:00:00Z", cancelada_em: null, nota_fiscal_id: null, recebimentos: [], ...extra,
+  });
+  const recebida = (id: string, peso: string) => entrega(id, { prevista_t: peso, recebimentos: [{ numero: 1, peso_t: peso, anulado: false, nota_numero: "9", nota_serie: "1", tanque_id: null, chegou_em: "2026-12-12T12:00:00Z", densidade_20_kgm3: null }] });
+  const pedido = (numero: number, extra: Record<string, unknown> = {}) => ({
+    id: `p${numero}`, numero, obra_id: "o1", fornecedor_id: "f1", quantidade_t: "120.000", encerrado_em: null, fornecedor: forn(), conta, entregas: [], ...extra,
+  });
+
+  it("devolve o pedido em aberto com o que falta, ordenado por número", async () => {
+    h.respostas.ligante_pedido = { data: [pedido(20), pedido(12, { entregas: [recebida("e1", "30.000"), entrega("e2", { prevista_t: "40.000" })] })], error: null };
+    const r = await lerPedidosEmAberto("o1");
+    expect(r.ok && r.pedidos.map((p) => p.numero)).toEqual([12, 20]);
+    if (!r.ok) return;
+    expect(r.pedidos[0]).toEqual({
+      id: "p12", numero: 12, obraId: "o1", fornecedorId: "f1", fornecedorNome: "Fornecedor Exemplo", usinaId: "u1", usinaNome: "Usina Exemplo",
+      liganteId: "l1", liganteNome: "CAP 50/70", quantidadeT: 120, recebidoT: 30, aCaminhoT: 40, faltaT: 50, situacao: "a_caminho", aCaminhoSemNota: true,
+    });
+    expect(h.filtros).toContainEqual({ tabela: "ligante_pedido", op: "eq", col: "obra_id", val: "o1" });
+  });
+
+  it("deixa de fora encerrado, recebido por completo, de outra obra e de fornecedor não homologado, inativo ou sem cadastro", async () => {
+    h.respostas.ligante_pedido = {
+      data: [
+        pedido(1),
+        pedido(2, { encerrado_em: "2026-12-05T10:00:00Z" }),
+        pedido(3, { entregas: [recebida("e1", "120.000")] }),
+        pedido(4, { obra_id: "o2" }),
+        pedido(5, { fornecedor: forn({ homologado_ligante: false }) }),
+        pedido(6, { fornecedor: forn({ ativo: false }) }),
+        pedido(7, { fornecedor: null }),
+        pedido(8, { entregas: [recebida("e2", "119.999")] }),
+      ],
+      error: null,
+    };
+    const r = await lerPedidosEmAberto("o1");
+    expect(r.ok && r.pedidos.map((p) => p.numero)).toEqual([1, 8]);
+  });
+
+  it("filtra pelos fornecedores pedidos (o CNPJ pode casar com mais de um)", async () => {
+    h.respostas.ligante_pedido = { data: [pedido(1), pedido(2, { fornecedor_id: "f2" })], error: null };
+    const r = await lerPedidosEmAberto("o1", ["f2", "f3"]);
+    expect(r.ok && r.pedidos.map((p) => p.numero)).toEqual([2]);
+    expect(h.filtros).toContainEqual({ tabela: "ligante_pedido", op: "in", col: "fornecedor_id", val: ["f2", "f3"] });
+    // lista vazia de fornecedores: nenhum pedido, sem ir ao banco
+    h.filtros.length = 0;
+    expect(await lerPedidosEmAberto("o1", [])).toEqual({ ok: true, pedidos: [] });
+    expect(h.filtros).toEqual([]);
+  });
+
+  it("marca aCaminhoSemNota só quando há caminhão a caminho sem nota", async () => {
+    h.respostas.ligante_pedido = {
+      data: [
+        pedido(1, { entregas: [entrega("a", { nota_fiscal_id: "n1" })] }),
+        pedido(2, { entregas: [entrega("b", { nota_fiscal_id: "n2" }), entrega("c")] }),
+        pedido(3, { entregas: [entrega("d", { cancelada_em: "2026-12-11T10:00:00Z" })] }),
+        pedido(4),
+      ],
+      error: null,
+    };
+    const r = await lerPedidosEmAberto("o1");
+    expect(r.ok && r.pedidos.map((p) => [p.numero, p.aCaminhoSemNota])).toEqual([[1, false], [2, true], [3, false], [4, false]]);
+  });
+
+  it("falha de leitura devolve erro, não lista vazia", async () => {
+    h.respostas.ligante_pedido = { data: null, error: { code: "XX000", message: "boom" } };
+    expect(await lerPedidosEmAberto("o1")).toEqual({ ok: false, error: "Não foi possível carregar os pedidos em aberto. Atualize a página." });
+  });
+});
+
+describe("lerContas: entrega com nota", () => {
+  it("comNota vem de nota_fiscal_id da entrega", async () => {
+    h.respostas.ligante_conta = { data: [{ id: "c1", usina_id: "u1", ligante_id: "l1", minimo_t: null, usina: { nome: "U" }, ligante: { nome: "CAP", codigo: null, categoria: "cap_convencional" } }], error: null };
+    h.respostas.ligante_pedido = {
+      data: [{
+        id: "p1", numero: 1, conta_id: "c1", obra_id: "o1", quantidade_t: "50", previsto_para: null, observacao: null, criado_em: "2026-12-02T10:00:00Z", encerrado_em: null, encerrado_motivo: null,
+        obra: { nome: "O" }, fornecedor: { nome: "F" },
+        entregas: [
+          { id: "e1", prevista_t: "10", criado_em: "2026-12-10T10:00:00Z", cancelada_em: null, nota_fiscal_id: "n1", recebimentos: [] },
+          { id: "e2", prevista_t: "10", criado_em: "2026-12-10T11:00:00Z", cancelada_em: null, nota_fiscal_id: null, recebimentos: [] },
+        ],
+      }],
+      error: null,
+    };
+    const r = await lerContas();
+    expect(r.ok && r.contas[0].pedidos[0].entregas.map((e) => [e.id, e.comNota])).toEqual([["e1", true], ["e2", false]]);
   });
 });
 
