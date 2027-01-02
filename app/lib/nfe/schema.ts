@@ -366,3 +366,57 @@ export function isNfeFilterValue(v: string): v is NfeFilterValue {
   return v === "todos" || isNFeStatus(v);
 }
 
+// ----------------------------------------------------------------------------
+// Detalhe da nota lida de arquivo — migration 0274 (tela, tarefa 5)
+// ----------------------------------------------------------------------------
+
+/** Campos da nota que só o arquivo traz: documento, impostos e transporte. `null` = não veio. */
+export interface NfeArquivoDados {
+  /** `manual` (digitada), `xml` ou `pdf`. */
+  origem: string;
+  chave_acesso: string | null;
+  serie: string | null;
+  modelo: string | null;
+  emitente_cnpj: string | null;
+  emitente_nome: string | null;
+  data_emissao: string | null;
+  natureza_operacao: string | null;
+  valor_produtos: number | null;
+  valor_frete: number | null;
+  valor_seguro: number | null;
+  valor_desconto: number | null;
+  valor_outros: number | null;
+  valor_icms: number | null;
+  valor_icms_st: number | null;
+  valor_ipi: number | null;
+  valor_pis: number | null;
+  valor_cofins: number | null;
+  valor_total: number | null;
+  frete_modalidade: string | null;
+  transportador_nome: string | null;
+  transportador_documento: string | null;
+  veiculo_placa: string | null;
+  veiculo_uf: string | null;
+  peso_liquido_kg: number | null;
+  peso_bruto_kg: number | null;
+  volumes: number | null;
+}
+
+/** Item da nota (tabela `nota_fiscal_item`). */
+export interface NfeItemNota {
+  id: string;
+  numero_item: number;
+  codigo: string | null;
+  descricao: string | null;
+  ncm: string | null;
+  cfop: string | null;
+  unidade: string | null;
+  quantidade: number | null;
+  valor_unitario: number | null;
+  valor_total: number | null;
+  valor_icms: number | null;
+  valor_ipi: number | null;
+  valor_pis: number | null;
+  valor_cofins: number | null;
+}
+

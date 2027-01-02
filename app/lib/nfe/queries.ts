@@ -5,7 +5,7 @@ import "server-only";
 import type { NotaGravada } from "@/lib/domain/nfe/comparar";
 import { createFornecedor } from "@/lib/fornecedor/queries";
 import { semAcento } from "@/lib/domain/format";
-import type { AcaoArquivoNfe, CriterioRepetida } from "./schema";
+import type { AcaoArquivoNfe, CriterioRepetida, NfeArquivoDados, NfeItemNota } from "./schema";
 import { MSG_COMPLETAR_RECUSADO, MSG_NOTA_JA_LANCADA } from "./schema";
 import { createServerClient } from "@/lib/supabase-server";
 import { requireUser } from "@/lib/auth";
@@ -849,4 +849,90 @@ export async function registrarAnexoOriginal(p: {
     .single();
   if (error) logger.warn({ err: error }, "[nfe.registrarAnexoOriginal]");
   return !error;
+}
+
+// ----------------------------------------------------------------------------
+// Detalhe da nota lida de arquivo (tela, tarefa 5)
+// ----------------------------------------------------------------------------
+
+const numOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
+const txtOuNulo = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+
+const COLUNAS_ARQUIVO =
+  "origem, chave_acesso, serie, modelo, emitente_cnpj, emitente_nome, data_emissao, natureza_operacao, " +
+  "valor_produtos, valor_frete, valor_seguro, valor_desconto, valor_outros, valor_icms, valor_icms_st, valor_ipi, valor_pis, valor_cofins, valor_total, " +
+  "frete_modalidade, transportador_nome, transportador_documento, veiculo_placa, veiculo_uf, peso_liquido_kg, peso_bruto_kg, volumes";
+
+/** Campos da nota que só o arquivo traz (documento, impostos, transporte, origem). `null` = a leitura falhou ou a nota não é visível. */
+export async function getNfeArquivoDados(id: string, obraId: string): Promise<NfeArquivoDados | null> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.from("nota_fiscal").select(COLUNAS_ARQUIVO).eq("id", id).eq("obra_id", obraId).maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[nfe.getNfeArquivoDados]");
+    return null;
+  }
+  if (!data) return null;
+  const r = data as unknown as Record<string, unknown>;
+  return {
+    origem: txtOuNulo(r.origem) ?? "manual",
+    chave_acesso: txtOuNulo(r.chave_acesso),
+    serie: txtOuNulo(r.serie),
+    modelo: txtOuNulo(r.modelo),
+    emitente_cnpj: txtOuNulo(r.emitente_cnpj),
+    emitente_nome: txtOuNulo(r.emitente_nome),
+    data_emissao: txtOuNulo(r.data_emissao),
+    natureza_operacao: txtOuNulo(r.natureza_operacao),
+    valor_produtos: numOuNulo(r.valor_produtos),
+    valor_frete: numOuNulo(r.valor_frete),
+    valor_seguro: numOuNulo(r.valor_seguro),
+    valor_desconto: numOuNulo(r.valor_desconto),
+    valor_outros: numOuNulo(r.valor_outros),
+    valor_icms: numOuNulo(r.valor_icms),
+    valor_icms_st: numOuNulo(r.valor_icms_st),
+    valor_ipi: numOuNulo(r.valor_ipi),
+    valor_pis: numOuNulo(r.valor_pis),
+    valor_cofins: numOuNulo(r.valor_cofins),
+    valor_total: numOuNulo(r.valor_total),
+    frete_modalidade: txtOuNulo(r.frete_modalidade),
+    transportador_nome: txtOuNulo(r.transportador_nome),
+    transportador_documento: txtOuNulo(r.transportador_documento),
+    veiculo_placa: txtOuNulo(r.veiculo_placa),
+    veiculo_uf: txtOuNulo(r.veiculo_uf),
+    peso_liquido_kg: numOuNulo(r.peso_liquido_kg),
+    peso_bruto_kg: numOuNulo(r.peso_bruto_kg),
+    volumes: numOuNulo(r.volumes),
+  };
+}
+
+/** Itens da nota, na ordem do documento. Lista vazia em erro de leitura (a tela só esconde o bloco). */
+export async function listItensByNf(nfId: string): Promise<NfeItemNota[]> {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase
+    .from("nota_fiscal_item")
+    .select("id, numero_item, codigo, descricao, ncm, cfop, unidade, quantidade, valor_unitario, valor_total, valor_icms, valor_ipi, valor_pis, valor_cofins")
+    .eq("nota_fiscal_id", nfId)
+    .order("numero_item", { ascending: true });
+  if (error) {
+    logger.warn({ err: error }, "[nfe.listItensByNf]");
+    return [];
+  }
+  return (data ?? []).map((row) => {
+    const r = row as unknown as Record<string, unknown>;
+    return {
+      id: r.id as string,
+      numero_item: Number(r.numero_item),
+      codigo: txtOuNulo(r.codigo),
+      descricao: txtOuNulo(r.descricao),
+      ncm: txtOuNulo(r.ncm),
+      cfop: txtOuNulo(r.cfop),
+      unidade: txtOuNulo(r.unidade),
+      quantidade: numOuNulo(r.quantidade),
+      valor_unitario: numOuNulo(r.valor_unitario),
+      valor_total: numOuNulo(r.valor_total),
+      valor_icms: numOuNulo(r.valor_icms),
+      valor_ipi: numOuNulo(r.valor_ipi),
+      valor_pis: numOuNulo(r.valor_pis),
+      valor_cofins: numOuNulo(r.valor_cofins),
+    };
+  });
 }
