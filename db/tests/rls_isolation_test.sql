@@ -36349,6 +36349,31 @@ begin
 exception when others then perform pg_temp.tp_res('C1653_0268_linha_repetida_entre_abas', false, 'erro: ' || sqlerrm);
 end $$;
 
+-- 0269: carga grande com coordenada sobre um traçado de muitos vértices. A conversão mede a distância do ponto ao traçado em geografia;
+-- se o traçado for refeito a cada ponto, cada chamada custa uma volta inteira no traçado e a carga não termina em tempo útil.
+-- C1654:1.000 leituras com coordenada sobre um traçado de 100 mil vértices (BR-993, 1.100 km) entram em menos de 5 s (a conversão refeita por ponto levava ~16 s, a corrigida ~2 s), todas por coordenada.
+do $$
+declare ca text := pg_temp.pv_id(14); t0 timestamptz; ms numeric; r text; n_coord int; ok boolean; leit jsonb;
+begin
+  perform pg_temp.pv_camp(14, 'Carga grande');
+  insert into public.km_referencia (tenant_id, projeto_id, rodovia, uf, versao_snv, trecho_snv, km_snv_ini, km_snv_fim, km_per_ini, km_per_fim, geom, fonte)
+  select '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'BR-993', 'BA', '202607A', 'T-G', 0, 1100, 0, 1100,
+         ST_SetSRID(ST_MakeLine(array(select ST_MakePoint(-41 + 10.0 * i / 100000, 1 + 0.001 * sin(i / 50.0)) from generate_series(0, 100000) i)), 4326), 'teste';
+  -- O pedido é montado antes de ligar o relógio: só a gravação entra na medida.
+  select jsonb_agg(pg_temp.pv_rod(pg_temp.pv_l(i, (i - 1) * 0.2, i * 0.2, 2.5, 'IRI', '2027-01-15', 'F1', 'principal', 'A1',
+                                                ST_Y(p.pt), ST_X(p.pt)), 'BR-993') order by i) into leit
+    from generate_series(1, 1000) i
+   cross join lateral (select ST_LineInterpolatePoint(k.geom, (i - 0.5) / 1000.0) as pt from public.km_referencia k where k.rodovia = 'BR-993') p;
+  t0 := clock_timestamp();
+  r := pg_temp.pv_gravar('G', ca, 'grande.xlsx', 90, leit);
+  ms := round(extract(epoch from clock_timestamp() - t0) * 1000);
+  select count(*) filter (where metodo_km = 'coordenada') into n_coord from public.leitura_pavimento where campanha_id = ca::uuid;
+  ok := pg_temp.pv_ok(r) and n_coord = 1000 and ms < 5000;
+  perform pg_temp.tp_res('C1654_0269_carga_grande_com_coordenada', coalesce(ok, false),
+    format('carga=%s · leituras por coordenada=%s · tempo=%s ms (limite 5000)', left(r, 80), n_coord, ms));
+exception when others then perform pg_temp.tp_res('C1654_0269_carga_grande_com_coordenada', false, 'erro: ' || sqlerrm);
+end $$;
+
 -- ----------------------------------------------------------------------------
 -- Relatório final + falha não-silenciosa
 -- ----------------------------------------------------------------------------

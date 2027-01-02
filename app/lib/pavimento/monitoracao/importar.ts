@@ -1,15 +1,9 @@
 import "server-only";
-import { createHash } from "node:crypto";
-import { detectarMimeArquivo, MIME_XLSX } from "@/lib/anexo/tipo";
 import { PAGINA } from "@/lib/db/paginar";
 import { mensagemErroBanco, type MensagensErroBanco } from "@/lib/db/erro";
 import { logger } from "@/lib/logger";
-import { lerXlsx, type AbaXlsx } from "@/lib/planilha/ler_xlsx";
-import { MENSAGEM_FORA_DOS_LIMITES, MENSAGEM_NAO_E_XLSX, verificarLimitesXlsx } from "@/lib/planilha/limites_xlsx";
-import { verificarZip } from "@/lib/planilha/zip";
-import { IMPORTACAO_MAX_BYTES } from "@/lib/sondagem/planilha_xlsx";
 import { createServerClient } from "@/lib/supabase-server";
-import { lerLeituras, reconhecerFormato } from "./planilhas";
+import { lerNoWorker } from "./leitura_worker";
 import type { Formato, LeituraLida, ProblemaLinha, ReferenciaKm } from "./schema";
 
 /**
@@ -75,57 +69,25 @@ interface LinhaConversao {
   metodo: string;
 }
 
-/** Confere tamanho, tipo e estrutura do arquivo e lê as abas. Devolve a frase de recusa, ou as abas. */
-async function abrirPlanilha(bytes: Buffer, nome: string): Promise<{ abas: AbaXlsx[] } | { error: string }> {
-  if (bytes.length === 0) return { error: "O arquivo está vazio." };
-  if (bytes.length > IMPORTACAO_MAX_BYTES) return { error: "O arquivo passa de 10 MB. Divida a planilha em mais de um arquivo." };
-  if (detectarMimeArquivo(new Uint8Array(bytes.subarray(0, 16)), nome) !== MIME_XLSX) return { error: MENSAGEM_NAO_E_XLSX };
-
-  // Antes de a biblioteca ver o arquivo: um xlsx pequeno pode descompactar para gigabytes.
-  const visto = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const motivoZip = verificarZip(visto);
-  if (motivoZip) {
-    logger.warn({ motivo: motivoZip }, "[pavimento.importar] zip recusado");
-    return { error: "A planilha é grande demais para importar. Remova abas e linhas sobrando ou divida em mais de um arquivo." };
-  }
-  const motivoLimites = await verificarLimitesXlsx(bytes);
-  if (motivoLimites) {
-    logger.warn({ motivo: motivoLimites }, "[pavimento.importar] planilha fora dos limites");
-    return { error: MENSAGEM_FORA_DOS_LIMITES };
-  }
-  try {
-    return { abas: lerXlsx(bytes) };
-  } catch {
-    return { error: "Não foi possível abrir a planilha: o arquivo está corrompido ou protegido." };
-  }
-}
-
 async function preparar(
   projetoId: string,
   referencia: ReferenciaKm,
   bytes: Buffer,
   nome: string
 ): Promise<Preparo | { error: string }> {
-  const aberta = await abrirPlanilha(bytes, nome);
-  if ("error" in aberta) return aberta;
-
-  const formato = reconhecerFormato(aberta.abas);
-  if (!formato) {
-    return {
-      error: "Não reconheci o formato do arquivo. Use o modelo padrão, ou as planilhas de IRI, ATR ou FWD, sem misturar formatos.",
-    };
-  }
-  const { leituras, problemas, abasPuladas } = lerLeituras(aberta.abas, formato);
-  if (leituras.length === 0 && problemas.length === 0) {
-    return { error: "O arquivo não tem nenhuma leitura. Confira se as linhas de dados estão preenchidas." };
-  }
+  // Conferência do arquivo e leitura da planilha: a parte que gasta CPU roda num worker (ver `leitura.ts`).
+  const lida = await lerNoWorker(bytes, nome);
+  if (!lida.ok) return { error: lida.error };
+  const { leituras, problemas, abasPuladas, formato, hash } = lida;
 
   // Uma chamada por rodovia, UF e aba, em blocos de no máximo `PAGINA` pontos: o banco devolve uma linha por ponto
   // (na numeração `n` do bloco) e a leitura pela API corta a resposta num teto de linhas.
   const grupos = new Map<string, number[]>();
   leituras.forEach((l, i) => {
     const chave = JSON.stringify([l.aba, l.rodovia, l.uf]);
-    grupos.set(chave, [...(grupos.get(chave) ?? []), i]);
+    const indices = grupos.get(chave);
+    if (indices) indices.push(i);
+    else grupos.set(chave, [i]);
   });
   const supabase = await createServerClient();
   const doBanco = new Map<number, LinhaConversao>();
@@ -202,7 +164,7 @@ async function preparar(
     leituras,
     analise: {
       ok: true,
-      hash: createHash("sha256").update(bytes).digest("hex"),
+      hash,
       formato,
       segmentos: leituras.length,
       porParametro,

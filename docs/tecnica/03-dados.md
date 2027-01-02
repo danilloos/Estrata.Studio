@@ -370,7 +370,7 @@ O aplicativo chama 120 funções distintas por `rpc`. A tabela abaixo mostra as 
 | `vw_nota_fiscal_usina` | view | Notas fiscais por usina | 0248 |
 | `vw_minhas_tarefas`, `vw_tarefas_obra` | view | Tarefas do usuário e da obra | 0001 |
 | `km_referencia_copiar` | função | Copia os trechos de um eixo para a referência de km da concessão. Só o administrador do cliente; nenhuma tela a chama | 0267 |
-| `pavimento_converter` | função | Converte o km escrito ou a coordenada de cada leitura em km SNV e km PER | 0267 |
+| `pavimento_converter` | função | Converte o km escrito ou a coordenada de cada leitura em km SNV e km PER | 0267, 0269 |
 | `gravar_carga_pavimento` | função | Grava a carga de leituras de monitoração do pavimento, inteira ou nenhuma | 0268 |
 | `cancelar_carga_pavimento` | função | Cancela uma carga com motivo; a carga fica guardada | 0268 |
 | `vw_leitura_pavimento` | view | Leituras das cargas em vigor, com o limite vigente e a situação (atende, em risco, não atende, sem leitura, sem limite) | 0268 |
@@ -380,7 +380,7 @@ Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 32 no tot
 
 ## Como as migrations funcionam
 
-A pasta `db/migrations/` tem 94 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0268 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
+A pasta `db/migrations/` tem 95 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0269 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
 
 O script `db/tools/migrate.sh` aplica primeiro o shim de plataforma e depois as migrations pendentes. Ele registra cada uma em `supabase_migrations.schema_migrations`. O registro mantém o nome do esquema por herança.
 
