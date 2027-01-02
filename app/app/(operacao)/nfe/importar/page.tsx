@@ -8,6 +8,7 @@
 import { podeEscrever, requireActiveObra, SO_CONSULTA } from "@/lib/auth";
 import { BackLink } from "@/components/ui/BackLink";
 import { listFornecedores } from "@/lib/nfe/queries";
+import { MSG_FORNECEDORES_NFE } from "@/lib/nfe/schema";
 import { lerPedidosEmAberto } from "@/lib/ligante_conta/queries";
 import { listTanquesForSelect } from "@/lib/tanque_ligante/queries";
 import { ImportarNotas } from "./ImportarNotas";
@@ -17,7 +18,7 @@ export default async function ImportarNotasPage() {
   const pode = await podeEscrever(obraId);
   const [pedidos, fornecedores, tanques] = pode
     ? await Promise.all([lerPedidosEmAberto(obraId), listFornecedores(), listTanquesForSelect(obraId)])
-    : [null, [], []];
+    : [null, null, []];
 
   return (
     <div className="mx-auto max-w-[1100px] space-y-5 p-4 lg:p-6">
@@ -34,6 +35,10 @@ export default async function ImportarNotasPage() {
       {!pode || !pedidos ? (
         <p className="rounded-lg border border-subtle bg-paper p-4 text-app-body text-lichen" data-testid="so-consulta">
           {SO_CONSULTA}
+        </p>
+      ) : !fornecedores ? (
+        <p role="alert" className="rounded-lg border border-subtle bg-paper p-4 text-app-body text-status-block-text" data-testid="nfe-fornecedores-erro">
+          {MSG_FORNECEDORES_NFE}
         </p>
       ) : !pedidos.ok ? (
         <p role="alert" className="rounded-lg border border-subtle bg-paper p-4 text-app-body text-status-block-text" data-testid="nfe-pedidos-erro">

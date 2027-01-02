@@ -9,6 +9,11 @@ const h = vi.hoisted(() => ({
   remover: vi.fn(),
   refresh: vi.fn(),
   push: vi.fn(),
+  auth: null as { isTenantAdmin: boolean } | null,
+}));
+vi.mock("@/lib/auth", () => ({
+  autorizar: async () => h.auth ?? h.ctx,
+  podeAdministrarCliente: (c: { isTenantAdmin?: boolean } | null) => Boolean(c?.isTenantAdmin),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -51,6 +56,7 @@ describe("/admin/minha-empresa", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.ctx = { isPlatformAdmin: false, isTenantAdmin: true, tenantId: "A" };
+    h.auth = null;
     h.lista.mockResolvedValue(LINHAS);
     h.incluir.mockResolvedValue({ ok: true });
     h.remover.mockResolvedValue({ ok: true });
@@ -87,6 +93,13 @@ describe("/admin/minha-empresa", () => {
     h.ctx = { isPlatformAdmin: true, isTenantAdmin: false, tenantId: "A" };
     render(await Page());
     expect(screen.getAllByTestId("cnpj-aceito-linha")).toHaveLength(2);
+    expect(screen.queryByTestId("cnpj-aceito-form")).toBeNull();
+    expect(screen.queryAllByRole("button", { name: /^Remover/ })).toHaveLength(0);
+  });
+
+  it("botão de inclusão segue a mesma função da action: podeAdministrarCliente(autorizar())", async () => {
+    h.auth = { isTenantAdmin: false };
+    render(await Page());
     expect(screen.queryByTestId("cnpj-aceito-form")).toBeNull();
     expect(screen.queryAllByRole("button", { name: /^Remover/ })).toHaveLength(0);
   });

@@ -218,10 +218,10 @@ export function ImportarNotas({ pedidos, fornecedores, tanques }: ImportarNotasP
     fd.set("hash", a.hash);
     fd.set("acao", acao);
     if (acao === "completar" && notaId) fd.set("nota_id", notaId);
+    if (l.confirmaDestinatario) fd.set("destinatario_confirmado", "true");
     if (acao === "criar") {
       fd.set("pedido_id", l.pedido);
       fd.set("quantidade_t", l.quantidade.trim());
-      if (l.confirmaDestinatario) fd.set("destinatario_confirmado", "true");
       if (l.tanque) fd.set("tanque_id", l.tanque);
       if (!a.nota.cabecalho.numero && l.numero.trim()) fd.set("numero", l.numero.trim());
       if (!a.nota.cabecalho.data_nf && l.dataNf) fd.set("data_nf", l.dataNf);
@@ -444,7 +444,7 @@ function LinhaNota({
         </p>
       )}
 
-      {editavel && destinatario?.situacao === "nome_diferente" && (
+      {(editavel || (!!a?.repetida && !porArquivo)) && destinatario?.situacao === "nome_diferente" && (
         <div className="space-y-2 rounded-input bg-status-warn-bg px-3 py-2 text-app-body text-status-warn-text" data-testid="nfe-destinatario">
           <p>
             Razão social do destinatário na nota: <span data-testid="nfe-destinatario-nota">{destinatario.nomeNaNota ?? "—"}</span>. Na lista de CNPJ aceitos:{" "}
@@ -651,7 +651,7 @@ function LinhaNota({
             {porArquivo ? (
               <p className="self-center text-app-body text-lichen">{MSG_JA_LANCADA_POR_ARQUIVO}</p>
             ) : (
-              <button type="button" className="btn btn-fill btn-sm min-h-[44px]" disabled={ocupado || !!a.bloqueio} onClick={onCompletar}>
+              <button type="button" className="btn btn-fill btn-sm min-h-[44px]" disabled={ocupado || !!a.bloqueio || (destinatario?.situacao === "nome_diferente" && !l.confirmaDestinatario)} onClick={onCompletar}>
                 Completar a nota
               </button>
             )}

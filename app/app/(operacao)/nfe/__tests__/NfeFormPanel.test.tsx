@@ -338,7 +338,7 @@ describe("NfeFormPanel", () => {
     });
   });
 
-  describe("tanque de destino (T-104)", () => {
+  describe("tanque de destino", () => {
     const TANQUES = [
       { id: "t-1", codigo: "TQ-01", usina_id: USINA_ID, ligante_id: LIG_ID },
       // Tanque de outro ligante na MESMA usina — não deve aparecer.

@@ -323,6 +323,29 @@ describe("ImportarNotas — destinatário", () => {
     expect(fd.get("destinatario_confirmado")).toBe("true");
   });
 
+  it("nota repetida com razão social diferente: completar fica desativado até confirmar e então envia destinatario_confirmado", async () => {
+    h.analisar.mockResolvedValue(
+      linha({
+        repetida: { id: "nota-9", numero: "123", criterio: "chave" as const, naObraAtiva: true, origem: "manual", diferencas: [] },
+        pedidos: [],
+        destinatario: { situacao: "nome_diferente", cnpj: "11444777000161", nomeNaNota: "Concessionaria Exemplo SA", nomeNaLista: "Concessionaria Exemplo Ltda" },
+      })
+    );
+    h.gravar.mockResolvedValue({ ok: true, notaId: "nota-9", acao: "completar", avisos: [] });
+    montar();
+    enviar(arq("nota.xml"));
+    const l = await screen.findByTestId("nfe-linha");
+    const completar = within(l).getByRole("button", { name: "Completar a nota" });
+    expect(completar).toBeDisabled();
+    fireEvent.click(within(l).getByTestId("nfe-confirmar-destinatario"));
+    expect(completar).toBeEnabled();
+    fireEvent.click(completar);
+    await waitFor(() => expect(h.gravar).toHaveBeenCalledTimes(1));
+    const fd = h.gravar.mock.calls[0][0] as FormData;
+    expect(fd.get("acao")).toBe("completar");
+    expect(fd.get("destinatario_confirmado")).toBe("true");
+  });
+
   it("destinatário aceito não mostra confirmação nem manda destinatario_confirmado", async () => {
     h.analisar.mockResolvedValue(linha());
     h.gravar.mockResolvedValue({ ok: true, notaId: "n1", acao: "criar", avisos: [] });

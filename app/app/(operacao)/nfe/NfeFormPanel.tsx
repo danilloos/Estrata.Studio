@@ -54,7 +54,7 @@ export interface NfeFormPanelProps {
   /** Frase da falha ao ler os pedidos: aparece no lugar da escolha do pedido. */
   pedidosErro?: string;
   locais: { id: string; nome: string }[];
-  /** T-104: tanques ativos da obra — filtrados client-side pela usina e o ligante do pedido escolhido. */
+  /** Tanques ativos da obra — filtrados client-side pela usina e o ligante do pedido escolhido. */
   tanques?: { id: string; codigo: string; usina_id: string; ligante_id: string }[];
   /** Controla estado aberto/fechado do FormPanel externamente (opcional). */
   defaultOpen?: boolean;
@@ -112,7 +112,7 @@ export function NfeFormPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fornecedorSelecionado, setValue]);
 
-  // T-104: tanque só faz sentido depois de escolher o pedido (usina e ligante dele).
+  // Tanque só faz sentido depois de escolher o pedido (usina e ligante dele).
   const tanquesDisponiveis = pedido
     ? tanques.filter((t) => t.usina_id === pedido.usinaId && t.ligante_id === pedido.liganteId)
     : [];

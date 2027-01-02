@@ -242,8 +242,8 @@ export async function listLigantes(): Promise<SelectOption[]> {
   return (data ?? []).map((l) => ({ id: l.id, nome: l.nome, codigo: l.codigo }));
 }
 
-/** Lista fornecedores ativos do tenant que o administrador homologou para ligante (só a eles se liga nota a pedido). */
-export async function listFornecedores(): Promise<SelectOption[]> {
+/** Lista fornecedores ativos do tenant que o administrador homologou para ligante (só a eles se liga nota a pedido). Erro de leitura devolve `null`, nunca lista vazia. */
+export async function listFornecedores(): Promise<SelectOption[] | null> {
   const supabase = await createServerClient();
   const { data, error } = await supabase
     .from("fornecedor")
@@ -254,7 +254,7 @@ export async function listFornecedores(): Promise<SelectOption[]> {
 
   if (error) {
     logger.warn({ err: error }, "[nfe.listFornecedores]");
-    return [];
+    return null;
   }
   return (data ?? []).map((f) => ({ id: f.id, nome: f.nome, cnpj: f.cnpj }));
 }

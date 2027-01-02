@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ pode: vi.fn(), pedidos: vi.fn() }));
+const h = vi.hoisted(() => ({ pode: vi.fn(), pedidos: vi.fn(), fornecedores: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("next/link", () => ({
   __esModule: true,
@@ -17,7 +17,7 @@ vi.mock("@/lib/auth", () => ({
   podeEscrever: h.pode,
   SO_CONSULTA: "Seu papel nesta obra é só de consulta.",
 }));
-vi.mock("@/lib/nfe/queries", () => ({ listFornecedores: async () => [{ id: "f1", nome: "Distribuidora Exemplo", cnpj: null }] }));
+vi.mock("@/lib/nfe/queries", () => ({ listFornecedores: () => h.fornecedores() }));
 vi.mock("@/lib/ligante_conta/queries", () => ({ lerPedidosEmAberto: (...a: unknown[]) => h.pedidos(...a) }));
 vi.mock("@/lib/tanque_ligante/queries", () => ({ listTanquesForSelect: async () => [] }));
 vi.mock("../../actions", () => ({ analisarArquivoNfeAction: vi.fn(), gravarArquivoNfeAction: vi.fn() }));
@@ -28,6 +28,8 @@ beforeEach(() => {
   h.pode.mockReset();
   h.pedidos.mockReset();
   h.pedidos.mockResolvedValue({ ok: true, pedidos: [] });
+  h.fornecedores.mockReset();
+  h.fornecedores.mockResolvedValue([{ id: "f1", nome: "Distribuidora Exemplo", cnpj: null }]);
 });
 
 describe("/nfe/importar", () => {
@@ -45,6 +47,14 @@ describe("/nfe/importar", () => {
     expect(document.querySelector('input[type="file"]')).not.toBeNull();
     expect(h.pode).toHaveBeenCalledWith("obra-1");
     expect(h.pedidos).toHaveBeenCalledWith("obra-1");
+  });
+
+  it("falha ao ler os fornecedores homologados mostra a frase de leitura, não uma lista vazia", async () => {
+    h.pode.mockResolvedValue(true);
+    h.fornecedores.mockResolvedValue(null);
+    render(await Pagina());
+    expect(screen.getByTestId("nfe-fornecedores-erro")).toHaveTextContent("fornecedores");
+    expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 
   it("falha ao ler os pedidos mostra a frase no lugar da área de envio", async () => {

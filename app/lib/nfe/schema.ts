@@ -34,6 +34,7 @@ import type { PedidoEmAberto } from "@/lib/ligante_conta/schema";
  */
 
 export const MSG_ESCOLHA_PEDIDO = "Escolha o pedido de ligante desta nota.";
+export const MSG_FORNECEDORES_NFE = "Não foi possível carregar os fornecedores homologados. Atualize a página.";
 
 export const NFE_FORM_SCHEMA = z.object({
   numero: z
@@ -104,7 +105,7 @@ export interface NfeInsertPayload {
   obra_id: string;
   fornecedor_id?: string | null;
   local_entrega_id?: string | null;
-  /** T-104: tanque de destino. */
+  /** Tanque de destino. */
   tanque_id?: string | null;
   data_chegada?: string | null;
   valor_unitario?: number | null;

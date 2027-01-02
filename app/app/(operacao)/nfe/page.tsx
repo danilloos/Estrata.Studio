@@ -5,7 +5,7 @@ import {
   listLocaisEntrega,
   countAnexosByNf,
 } from "@/lib/nfe/queries";
-import { isNfeFilterValue } from "@/lib/nfe/schema";
+import { isNfeFilterValue, MSG_FORNECEDORES_NFE } from "@/lib/nfe/schema";
 import { parsePageParam } from "@/lib/domain/pagination";
 import { lerPedidosEmAberto } from "@/lib/ligante_conta/queries";
 import { listTanquesForSelect } from "@/lib/tanque_ligante/queries";
@@ -60,9 +60,9 @@ export default async function NfePage(
           </p>
         </div>
         <NfeFormPanel
-          fornecedores={fornecedores}
+          fornecedores={fornecedores ?? []}
           pedidos={pedidos.ok ? pedidos.pedidos : []}
-          pedidosErro={pedidos.ok ? undefined : pedidos.error}
+          pedidosErro={!fornecedores ? MSG_FORNECEDORES_NFE : pedidos.ok ? undefined : pedidos.error}
           locais={locais}
           tanques={tanques}
         />

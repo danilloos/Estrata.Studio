@@ -673,6 +673,20 @@ describe("gravarArquivoNfe", () => {
     expect(corpoDoRpc().nota).not.toHaveProperty("fornecedor_id");
   });
 
+  it("completar com razão social diferente não grava sem a confirmação e grava com ela", async () => {
+    h.tabelas.nota_fiscal = [gravada({ chave_acesso: null })];
+    h.aceitos.mockResolvedValue([aceito({ razao_social: "Outra Razao Social Ltda" })]);
+    h.rpc.mockResolvedValue({ data: N1, error: null });
+    const sem = await gravar({ acao: "completar", nota_id: N1, pedido_id: undefined });
+    expect(sem).toEqual({ ok: false, error: MSG_CONFIRMAR_DESTINATARIO });
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalled();
+
+    const com = await gravar({ acao: "completar", nota_id: N1, pedido_id: undefined, destinatario_confirmado: true });
+    expect(com).toMatchObject({ ok: true, notaId: N1, acao: "completar" });
+    expect(corpoDoRpc().nota).toMatchObject({ destinatario_cnpj: CNPJ_DESTINATARIO });
+  });
+
   it("completar também confere o destinatário: fora da lista recusa antes de subir o arquivo", async () => {
     h.tabelas.nota_fiscal = [gravada({ chave_acesso: null })];
     h.aceitos.mockResolvedValue([aceito({ cnpj: "99999999000199" })]);

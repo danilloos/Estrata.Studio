@@ -130,6 +130,11 @@ describe("listFornecedores", () => {
     expect(lastCalls.eq).toContainEqual(["ativo", true]);
     expect(lastCalls.eq).toContainEqual(["homologado_ligante", true]);
   });
+
+  it("erro de leitura devolve null, não lista vazia", async () => {
+    queryResult = { data: null, error: { message: "falha" } };
+    expect(await listFornecedores()).toBeNull();
+  });
 });
 
 describe("acharFornecedoresPorCnpj", () => {

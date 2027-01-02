@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getPrazoContestacao, getPrazoNcAutomatica, getTenantById, requireAdmin } from "@/lib/admin/queries";
+import { autorizar, podeAdministrarCliente } from "@/lib/auth";
 import { listarCnpjAceitos } from "@/lib/cnpj_aceito/queries";
 import { TenantFormPanel } from "../clientes/[id]/TenantFormPanel";
 import { CnpjAceitos } from "./CnpjAceitos";
@@ -30,7 +31,7 @@ export default async function AdminMinhaEmpresaPage() {
       <div className="mt-6">
         <TenantFormPanel tenant={tenant} isOwnTenant soEmpresa prazoNcAutomaticaDias={prazoNc} prazoContestacaoDias={prazoContestacao} podeEditarPrazoNc={ctx.isTenantAdmin} />
       </div>
-      <CnpjAceitos linhas={cnpjAceitos} podeEditar={ctx.isTenantAdmin} />
+      <CnpjAceitos linhas={cnpjAceitos} podeEditar={podeAdministrarCliente(await autorizar())} />
     </div>
   );
 }
