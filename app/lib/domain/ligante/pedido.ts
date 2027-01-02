@@ -18,6 +18,16 @@ export type EntregaSituada = Pick<EntregaEntrada, "previstaT" | "recebimento"> &
 /** Soma com 3 casas (toneladas) para não carregar ruído de ponto flutuante. */
 const t3 = (n: number): number => Math.round(n * 1000) / 1000;
 
+/** Pedido em aberto: não encerrado e com menos recebido (confirmado) do que o pedido. Espelha a 0275. */
+export function pedidoEmAberto(p: { encerrado: boolean; quantidadeT: number; recebidoT: number }): boolean {
+  return !p.encerrado && t3(p.recebidoT) < t3(p.quantidadeT);
+}
+
+/** A quantidade da nota passa do que falta no pedido (só aviso na tela). */
+export function passaDoQueFalta(quantidadeNotaT: number, faltaT: number): boolean {
+  return t3(quantidadeNotaT) > t3(faltaT);
+}
+
 export function situacaoEntrega(e: Pick<EntregaEntrada, "cancelada" | "recebimento">): SituacaoEntrega {
   if (e.cancelada) return "cancelada";
   return e.recebimento && !e.recebimento.anulado ? "recebida" : "a_caminho";

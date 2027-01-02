@@ -126,6 +126,12 @@ const ACOES: { acao: string; permitido: Partial<Record<(typeof USER_ROLES)[numbe
   { acao: "Pedir ligante, encerrar pedido, cancelar entrega, corrigir ou anular chegada e definir o mínimo da conta", permitido: { admin: true, gestor: true } },
   { acao: "Marcar caminhão de ligante a caminho", permitido: { admin: true, gestor: true, operador: true } },
   { acao: "Confirmar a chegada do ligante (peso da balança, número e série da nota)", permitido: { admin: true, gestor: true, operador: true, fiscal_usina: true } },
+  // 0275: a nota só grava ligada a um pedido em aberto de fornecedor homologado, e já cria a entrega a caminho
+  // (ligante_entrega_da_nota: gestor da usina ou quem escreve em obra ligada à usina). Homologar e manter a lista
+  // de CNPJ aceitos pedem is_tenant_admin().
+  { acao: "Gravar nota fiscal de ligante ligada a pedido em aberto (cria a entrega a caminho)", permitido: { admin: true, gestor: true, operador: true } },
+  { acao: "Homologar fornecedor de ligante e emulsão", permitido: {}, soAdminCliente: true },
+  { acao: "Manter a lista de CNPJ aceitos como destinatário da nota fiscal", permitido: {}, soAdminCliente: true },
   // 0250: medir e registrar saída direta usam pode_receber_ligante; a medição que abre a conta e a anulação, pode_gerir_ligante.
   // 0255: criar a conta sem pedido (ligante_conta_abrir) também é de pode_gerir_ligante.
   { acao: "Registrar medição do tanque de ligante e saída direta para a pista", permitido: { admin: true, gestor: true, operador: true, fiscal_usina: true } },

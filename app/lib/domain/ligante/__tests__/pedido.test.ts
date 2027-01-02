@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { resumoPedido, situacaoEntrega, somaACaminho, type EntregaEntrada } from "../pedido";
+import { passaDoQueFalta, pedidoEmAberto, resumoPedido, situacaoEntrega, somaACaminho, type EntregaEntrada } from "../pedido";
+
+describe("pedidoEmAberto", () => {
+  it("pedido encerrado não está em aberto", () => {
+    expect(pedidoEmAberto({ encerrado: true, quantidadeT: 100, recebidoT: 10 })).toBe(false);
+  });
+
+  it("recebido igual à quantidade não está em aberto", () => {
+    expect(pedidoEmAberto({ encerrado: false, quantidadeT: 100, recebidoT: 100 })).toBe(false);
+  });
+
+  it("a caminho com recebido menor está em aberto", () => {
+    expect(pedidoEmAberto({ encerrado: false, quantidadeT: 100, recebidoT: 99.9 })).toBe(true);
+  });
+});
+
+describe("passaDoQueFalta", () => {
+  it("passa do que falta com arredondamento a 3 casas", () => {
+    expect(passaDoQueFalta(30.0004, 30)).toBe(false);
+    expect(passaDoQueFalta(30.001, 30)).toBe(true);
+    expect(passaDoQueFalta(20, 30)).toBe(false);
+  });
+});
 
 const caminho = (previstaT: number): EntregaEntrada => ({ previstaT, cancelada: false, recebimento: null });
 const chegou = (previstaT: number, pesoT: number): EntregaEntrada => ({ previstaT, cancelada: false, recebimento: { pesoT, anulado: false } });

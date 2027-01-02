@@ -258,6 +258,28 @@ export interface EntregaVista {
   situacao: SituacaoEntrega;
   /** Chegada válida: a de maior número (pode ser anulada). */
   recebimento: RecebimentoVista | null;
+  /** A entrega nasceu de uma nota fiscal (`nota_fiscal_id` preenchido). */
+  comNota: boolean;
+}
+
+/** Pedido em aberto de um fornecedor homologado, para ligar uma nota fiscal a ele. */
+export interface PedidoEmAberto {
+  id: string;
+  numero: number;
+  obraId: string;
+  fornecedorId: string;
+  fornecedorNome: string;
+  usinaId: string;
+  usinaNome: string;
+  liganteId: string;
+  liganteNome: string;
+  quantidadeT: number;
+  recebidoT: number;
+  aCaminhoT: number;
+  faltaT: number;
+  situacao: SituacaoPedido;
+  /** Existe caminhão a caminho sem nota ligada. */
+  aCaminhoSemNota: boolean;
 }
 
 export interface PedidoVista {

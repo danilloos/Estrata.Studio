@@ -31,6 +31,12 @@ export interface EmitenteLido {
   emitente_nome: string | null;
 }
 
+export interface DestinatarioLido {
+  /** 14 dígitos; `null` se o destinatário é pessoa física (CPF), o CNPJ não é numérico ou o documento não traz o grupo. */
+  destinatario_cnpj: string | null;
+  destinatario_nome: string | null;
+}
+
 export interface TotaisLidos {
   valor_produtos: string | null;
   valor_frete: string | null;
@@ -79,6 +85,7 @@ export interface ItemLido {
 export interface NotaLida {
   cabecalho: CabecalhoLido;
   emitente: EmitenteLido;
+  destinatario: DestinatarioLido;
   totais: TotaisLidos;
   transporte: TransporteLido;
   itens: ItemLido[];

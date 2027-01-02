@@ -3,7 +3,7 @@ import { ROTULO_PEDIDO, STATUS_ENTREGA, STATUS_PEDIDO, opcoesDeChegada } from ".
 import type { ContaVista, EntregaVista, PedidoVista } from "../schema";
 
 const entrega = (id: string, extra: Partial<EntregaVista> = {}): EntregaVista => ({
-  id, previstaT: 30, situacao: "a_caminho", recebimento: null, ...extra,
+  id, previstaT: 30, situacao: "a_caminho", recebimento: null, comNota: false, ...extra,
 });
 const pedido = (numero: number, extra: Partial<PedidoVista> = {}): PedidoVista => ({
   id: `p${numero}`, numero, obraId: "o1", obraNome: "Obra Norte", fornecedorNome: "Fornecedor Exemplo", quantidadeT: 120, previstoPara: null, observacao: null,
@@ -68,6 +68,14 @@ describe("opcoesDeChegada", () => {
     expect(opcoesDeChegada([conta([pedido(4, { situacao: "recebido", recebidoT: 120, faltaT: 0 })])])).toEqual([]);
     const comCaminhao = pedido(4, { situacao: "a_caminho", recebidoT: 120, faltaT: 0, entregas: [entrega("extra")] });
     expect(opcoesDeChegada([conta([comCaminhao])]).map((x) => x.id)).toEqual(["extra"]);
+  });
+
+  it("entrega com nota leva comNota e o detalhe 'com nota fiscal'", () => {
+    const c = conta([pedido(12, { situacao: "a_caminho", entregas: [entrega("e1", { comNota: true }), entrega("e2")] })]);
+    const [comNota, semNota] = opcoesDeChegada([c]);
+    expect(comNota).toMatchObject({ id: "e1", comNota: true, detalhe: "Usina Exemplo. 30 t a caminho, com nota fiscal" });
+    expect(semNota).toMatchObject({ id: "e2", comNota: false, detalhe: "Usina Exemplo. 30 t a caminho" });
+    expect(opcoesDeChegada([conta([pedido(15)])])[0].comNota).toBe(false);
   });
 
   it("sem pedido aberto, a lista é vazia", () => {

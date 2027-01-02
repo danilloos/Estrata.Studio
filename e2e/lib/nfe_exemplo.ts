@@ -7,6 +7,9 @@
 
 export const CNPJ_EMITENTE = "11222333000181";
 export const EMITENTE_NOME = "Distribuidora Exemplo de Ligantes Ltda";
+/** Destinatário das notas de exemplo: o CNPJ e a razão social que o caso cadastra como CNPJ aceito. */
+export const CNPJ_DESTINATARIO = "11444777000161";
+export const DESTINATARIO_NOME = "Concessionaria Exemplo";
 
 function dv43(c43: string): string {
   let soma = 0;
@@ -20,20 +23,29 @@ function dv43(c43: string): string {
 }
 
 /** Chave de 44 dígitos: UF 35, AAMM 2612, CNPJ, modelo 55, série 001, número, emissão normal, código 12345678 e o dígito verificador. */
-export function chaveExemplo(numero: number): string {
-  const c43 = `352612${CNPJ_EMITENTE}55001${String(numero).padStart(9, "0")}112345678`;
+export function chaveExemplo(numero: number, cnpjEmitente: string = CNPJ_EMITENTE): string {
+  const c43 = `352612${cnpjEmitente}55001${String(numero).padStart(9, "0")}112345678`;
   return c43 + dv43(c43);
 }
 
-/** Uma nota de ligante (CAP 50/70) em XML, com protocolo de autorização, um item, ICMS/PIS/COFINS, frete e transportadora. */
-export function xmlExemplo(numero: number, toneladas: string, valorUnitario: string): string {
-  const chave = chaveExemplo(numero);
+/**
+ * Uma nota de ligante (CAP 50/70) em XML, com protocolo de autorização, um item, ICMS/PIS/COFINS, frete e transportadora.
+ * `dest` troca o destinatário (padrão: CNPJ_DESTINATARIO e DESTINATARIO_NOME); `cnpjEmitente` troca o emitente (e a chave de acesso).
+ */
+export function xmlExemplo(
+  numero: number,
+  toneladas: string,
+  valorUnitario: string,
+  dest: { cnpj: string; nome: string } = { cnpj: CNPJ_DESTINATARIO, nome: DESTINATARIO_NOME },
+  cnpjEmitente: string = CNPJ_EMITENTE,
+): string {
+  const chave = chaveExemplo(numero, cnpjEmitente);
   const vProd = (Number(toneladas) * Number(valorUnitario)).toFixed(2);
   const nfe =
     `<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe versao="4.00" Id="NFe${chave}">` +
     `<ide><cUF>35</cUF><cNF>12345678</cNF><natOp>Venda de producao do estabelecimento</natOp><mod>55</mod><serie>1</serie><nNF>${numero}</nNF><dhEmi>2026-12-15T10:30:00-03:00</dhEmi><tpNF>1</tpNF><idDest>1</idDest><cMunFG>3550308</cMunFG><tpImp>1</tpImp><tpEmis>1</tpEmis><cDV>${chave.slice(43)}</cDV><tpAmb>1</tpAmb><finNFe>1</finNFe></ide>` +
-    `<emit><CNPJ>${CNPJ_EMITENTE}</CNPJ><xNome>${EMITENTE_NOME}</xNome><xFant>Exemplo Ligantes</xFant><enderEmit><xLgr>Rua Exemplo</xLgr><nro>1</nro><xBairro>Centro</xBairro><cMun>3550308</cMun><xMun>Sao Paulo</xMun><UF>SP</UF></enderEmit><IE>111111111111</IE><CRT>3</CRT></emit>` +
-    `<dest><CNPJ>11444777000161</CNPJ><xNome>Concessionaria Exemplo</xNome><indIEDest>1</indIEDest></dest>` +
+    `<emit><CNPJ>${cnpjEmitente}</CNPJ><xNome>${EMITENTE_NOME}</xNome><xFant>Exemplo Ligantes</xFant><enderEmit><xLgr>Rua Exemplo</xLgr><nro>1</nro><xBairro>Centro</xBairro><cMun>3550308</cMun><xMun>Sao Paulo</xMun><UF>SP</UF></enderEmit><IE>111111111111</IE><CRT>3</CRT></emit>` +
+    `<dest><CNPJ>${dest.cnpj}</CNPJ><xNome>${dest.nome}</xNome><indIEDest>1</indIEDest></dest>` +
     `<det nItem="1"><prod><cProd>CAP5070</cProd><cEAN>SEM GTIN</cEAN><xProd>Cimento asfaltico de petroleo CAP 50/70</xProd><NCM>27132000</NCM><CFOP>5102</CFOP><uCom>T</uCom><qCom>${toneladas}</qCom><vUnCom>${valorUnitario}</vUnCom><vProd>${vProd}</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>T</uTrib><qTrib>${toneladas}</qTrib><vUnTrib>${valorUnitario}</vUnTrib><indTot>1</indTot></prod>` +
     `<imposto><ICMS><ICMS00><orig>0</orig><CST>00</CST><vBC>${vProd}</vBC><pICMS>0.00</pICMS><vICMS>0.00</vICMS></ICMS00></ICMS><IPI><cEnq>999</cEnq><IPINT><CST>53</CST></IPINT></IPI><PIS><PISAliq><CST>01</CST><vBC>${vProd}</vBC><pPIS>0.65</pPIS><vPIS>594.75</vPIS></PISAliq></PIS><COFINS><COFINSAliq><CST>01</CST><vBC>${vProd}</vBC><pCOFINS>3.00</pCOFINS><vCOFINS>2745.00</vCOFINS></COFINSAliq></COFINS></imposto></det>` +
     `<total><ICMSTot><vBC>${vProd}</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>12.34</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${vProd}</vProd><vFrete>1500.00</vFrete><vSeg>10.00</vSeg><vDesc>5.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>594.75</vPIS><vCOFINS>2745.00</vCOFINS><vOutro>7.00</vOutro><vNF>${vProd}</vNF></ICMSTot></total>` +
@@ -76,7 +88,8 @@ export function pdfExemplo(numero: number): Buffer {
     "CHAVE DE ACESSO", chave,
     "NATUREZA DA OPERACAO", "Venda de producao do estabelecimento",
     "DESTINATARIO/REMETENTE",
-    "RAZAO SOCIAL", "Concessionaria Exemplo",
+    "RAZAO SOCIAL", DESTINATARIO_NOME,
+    "CNPJ/CPF", "11.444.777/0001-61",
     "DATA DA EMISSAO", "15/12/2026",
     "CALCULO DO IMPOSTO",
     "BASE DE CALCULO DO ICMS", "91.500,00",

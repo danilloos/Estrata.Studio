@@ -3,10 +3,8 @@ import { randomUUID } from "node:crypto";
 import { mensagemErroBanco, type ErroBancoEntrada, type MensagensErroBanco } from "@/lib/db/erro";
 import "server-only";
 import type { NotaGravada } from "@/lib/domain/nfe/comparar";
-import { createFornecedor } from "@/lib/fornecedor/queries";
-import { semAcento } from "@/lib/domain/format";
 import type { AcaoArquivoNfe, CriterioRepetida, NfeArquivoDados, NfeItemNota } from "./schema";
-import { MSG_COMPLETAR_RECUSADO, MSG_NOTA_JA_LANCADA } from "./schema";
+import { FRASES_NOTA_PEDIDO, MSG_COMPLETAR_RECUSADO, MSG_NOTA_JA_LANCADA } from "./schema";
 import { createServerClient } from "@/lib/supabase-server";
 import { requireUser } from "@/lib/auth";
 import { isNFeStatus, type NFeStatus } from "./status";
@@ -98,9 +96,8 @@ export async function listNfes(
 }
 
 /**
- * Insert de NF-e com tenant_id do JWT. A RLS policy valida que o tenant_id
- * enviado bate com `current_tenant_id()` — envio de tenant_id divergente
- * resulta em erro de RLS (não em silent cross-tenant insert).
+ * Nota digitada à mão, ligada a um pedido em aberto: chama `nota_fiscal_gravar_com_pedido` (0275, origem `manual`, sem itens).
+ * Usina, ligante e fornecedor vêm do pedido, no banco; o tenant vem da sessão. `ensaios` (texto opcional) vai dentro de `nota`.
  *
  * Retorna `{ id }` em sucesso ou `{ error }` em falha.
  */
@@ -109,63 +106,65 @@ export async function createNfe(
   payload: {
     numero: string;
     data_nf: string;
-    ligante_id: string;
+    pedido_id: string;
     quantidade_t: number;
-    fornecedor_id?: string | null;
     local_entrega_id?: string | null;
-    usina_id?: string | null;
     tanque_id?: string | null;
     data_chegada?: string | null;
     valor_unitario?: number | null;
     ensaios?: string | null;
     observacao?: string | null;
-    status?: NFeStatus;
   }
 ): Promise<{ id?: string; error?: string }> {
   const supabase = await createServerClient();
-  const user = await requireUser();
+  const nota = limpar({
+    numero: payload.numero,
+    data_nf: payload.data_nf,
+    quantidade_t: payload.quantidade_t,
+    local_entrega_id: payload.local_entrega_id,
+    tanque_id: payload.tanque_id,
+    data_chegada: payload.data_chegada,
+    valor_unitario: payload.valor_unitario,
+    ensaios: payload.ensaios,
+    observacao: payload.observacao,
+    origem: "manual",
+  });
+  const { data, error } = await supabase.rpc("nota_fiscal_gravar_com_pedido", {
+    p: { acao: "criar", obra_id: obraId, pedido_id: payload.pedido_id, nota, itens: [] },
+  });
 
-  // Lê tenant_id do JWT via RPC helper — Supabase não expõe direto, mas
-  // a coluna `app_user.tenant_id` tem o mesmo valor (single-tenant por user).
-  const { data: appUser, error: uErr } = await supabase
-    .from("app_user")
-    .select("tenant_id")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (uErr || !appUser?.tenant_id) {
-    return { error: "Não foi possível confirmar sua sessão. Atualize a página; se continuar, saia e entre novamente." };
-  }
-
-  const { data, error } = await supabase
-    .from("nota_fiscal")
-    .insert({
-      tenant_id: appUser.tenant_id,
-      obra_id: obraId,
-      numero: payload.numero,
-      data_nf: payload.data_nf,
-      ligante_id: payload.ligante_id,
-      quantidade_t: payload.quantidade_t,
-      fornecedor_id: payload.fornecedor_id ?? null,
-      local_entrega_id: payload.local_entrega_id ?? null,
-      usina_id: payload.usina_id ?? null,
-      tanque_id: payload.tanque_id ?? null,
-      data_chegada: payload.data_chegada ?? null,
-      valor_unitario: payload.valor_unitario ?? null,
-      ensaios: payload.ensaios ?? null,
-      observacao: payload.observacao ?? null,
-      status: payload.status ?? "rascunho",
-      criado_por: user.id,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
+  if (error || typeof data !== "string") {
     logger.warn({ err: error }, "[nfe.createNfe]");
-    return { error: translatePgError(error) };
+    return { error: erroNotaPedido(error ?? { message: "resposta sem id" }, "criar", "Já existe uma NF-e com este número nesta obra.") };
   }
+  return { id: data };
+}
 
-  return { id: data.id };
+/** Tira do objeto o que é `null` ou `undefined`: a função do banco trata campo ausente como "não informado". */
+function limpar(o: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
+}
+
+const MSG_SEM_FUNCAO = "O banco ainda não tem a nota ligada ao pedido. Avise o suporte.";
+/** SQLSTATE com que `ligante_entrega_da_nota` e `nota_fiscal_gravar_com_pedido` escrevem frase para a tela. */
+const SQLSTATE_FRASE = new Set(["22023", "23514", "23503", "23505", "42501", "P0002"]);
+
+/**
+ * Frase da recusa de `nota_fiscal_gravar_com_pedido`. Passa para a tela só a frase do banco que está em `FRASES_NOTA_PEDIDO`
+ * com o SQLSTATE de frase; o resto vira frase do app. Ao completar, 42501 e P0002 dão a mesma frase, que não diz se a nota existe.
+ */
+function erroNotaPedido(err: ErroBancoEntrada, acao: AcaoArquivoNfe, duplicadoCriar: string): string {
+  if (acao === "completar" && (err.code === "42501" || err.code === "P0002")) return MSG_COMPLETAR_RECUSADO;
+  const m = err.message?.trim();
+  if (m && err.code && SQLSTATE_FRASE.has(err.code) && FRASES_NOTA_PEDIDO.includes(m)) return m;
+  return mensagemErroBanco(err, {
+    funcao_inexistente: MSG_SEM_FUNCAO,
+    rls: acao === "completar" ? MSG_COMPLETAR_RECUSADO : "Seu papel nesta obra não grava nota fiscal.",
+    duplicado: acao === "criar" ? duplicadoCriar : "Os itens (ou a chave de acesso) deste arquivo já constam em uma nota. Nada foi alterado.",
+    checagem: "Algum campo tem um formato que o banco não aceita. Confira os valores e tente de novo.",
+    referencia: "Pedido, tanque ou local de entrega não existe mais. Atualize a página e tente de novo.",
+    padrao: "Não foi possível gravar a nota. Nada foi alterado; tente de novo. Se continuar, avise o suporte.",
+  });
 }
 
 /**
@@ -243,18 +242,19 @@ export async function listLigantes(): Promise<SelectOption[]> {
   return (data ?? []).map((l) => ({ id: l.id, nome: l.nome, codigo: l.codigo }));
 }
 
-/** Lista fornecedores ativos do tenant. */
-export async function listFornecedores(): Promise<SelectOption[]> {
+/** Lista fornecedores ativos do tenant que o administrador homologou para ligante (só a eles se liga nota a pedido). Erro de leitura devolve `null`, nunca lista vazia. */
+export async function listFornecedores(): Promise<SelectOption[] | null> {
   const supabase = await createServerClient();
   const { data, error } = await supabase
     .from("fornecedor")
     .select("id, nome, cnpj")
     .eq("ativo", true)
+    .eq("homologado_ligante", true)
     .order("nome", { ascending: true });
 
   if (error) {
     logger.warn({ err: error }, "[nfe.listFornecedores]");
-    return [];
+    return null;
   }
   return (data ?? []).map((f) => ({ id: f.id, nome: f.nome, cnpj: f.cnpj }));
 }
@@ -505,18 +505,6 @@ function normalizeDetalheRow(row: unknown): NfeDetalhe {
   };
 }
 
-/** Traduz mensagens comuns do Postgres para pt-BR amigável ao usuário. */
-function translatePgError(err: ErroBancoEntrada | null | undefined): string {
-  // Só o unique do número tem frase própria; outro unique cai no padrão.
-  const numero = /numero/i.test(err?.message ?? "");
-  return mensagemErroBanco(err, {
-    duplicado: numero ? "Já existe uma NF-e com este número nesta obra." : undefined,
-    referencia: "Referência inválida (ligante/fornecedor/local não existe).",
-    rls: "Acesso negado: você não tem permissão nesta obra.",
-    padrao: "Falha ao salvar NF-e.",
-  });
-}
-
 function translateStorageError(message: string): string {
   if (/already exists/i.test(message)) {
     return "Já existe um arquivo com este nome para esta NF-e.";
@@ -740,28 +728,23 @@ export async function buscarNotaRepetida(
 }
 
 const soDigitos = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
-const nomeComparavel = (s: string) => semAcento(s).replace(/\s+/g, " ").trim();
 
-/** Fornecedor ativo do cliente: pelo CNPJ (com ou sem máscara) e, na falta, pelo nome do emitente. Erro de leitura lança. */
-export async function acharFornecedor(cnpj: string | null, nome: string | null): Promise<{ id: string; nome: string } | null> {
-  if (!cnpj && !nome) return null;
+/**
+ * Fornecedores ativos do cliente com o CNPJ do emitente (com ou sem máscara), com a marca de homologação para ligante. Só o CNPJ
+ * vale: o nome não acha fornecedor, e o fornecedor nunca é criado pela nota. Erro de leitura lança.
+ */
+export async function acharFornecedoresPorCnpj(cnpj: string | null): Promise<{ id: string; nome: string; homologado: boolean }[]> {
+  const digitos = soDigitos(cnpj);
+  if (!digitos) return [];
   const supabase = await createServerClient();
-  const { data, error } = await supabase.from("fornecedor").select("id, nome, cnpj").eq("ativo", true);
+  const { data, error } = await supabase.from("fornecedor").select("id, nome, cnpj, homologado_ligante").eq("ativo", true);
   if (error) throw error;
-  const todos = (data ?? []) as { id: string; nome: string; cnpj: string | null }[];
-  const achado =
-    (cnpj ? todos.find((f) => soDigitos(f.cnpj) === cnpj) : undefined) ??
-    (nome ? todos.find((f) => nomeComparavel(f.nome) === nomeComparavel(nome)) : undefined);
-  return achado ? { id: achado.id, nome: achado.nome } : null;
+  return ((data ?? []) as { id: string; nome: string; cnpj: string | null; homologado_ligante: boolean }[])
+    .filter((f) => soDigitos(f.cnpj) === digitos)
+    .map((f) => ({ id: f.id, nome: f.nome, homologado: f.homologado_ligante === true }));
 }
 
-/** Cadastra o emitente como fornecedor do cliente (nome = razão social do arquivo). */
-export async function criarFornecedorDoEmitente(cnpj: string | null, nome: string): Promise<{ id: string } | { error: string }> {
-  const r = await createFornecedor({ nome: nome.slice(0, 200), cnpj, ativo: true } as Parameters<typeof createFornecedor>[0]);
-  return r.id ? { id: r.id } : { error: r.error ?? "Não foi possível cadastrar o fornecedor do emitente." };
-}
-
-export type TabelaReferencia = "ligante" | "usina" | "tanque_ligante" | "local_entrega" | "fornecedor";
+export type TabelaReferencia = "tanque_ligante" | "local_entrega";
 
 /** Dos `ids`, os que a pessoa consegue ler (pela RLS). Id que não volta não é dela. Erro de leitura lança. */
 export async function idsLegiveis(tabela: TabelaReferencia, ids: string[]): Promise<Set<string>> {
@@ -790,41 +773,19 @@ export async function idsDaObra(tabela: "usina" | "tanque_ligante" | "local_entr
   return new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
 }
 
-/** Frase do banco que pode ir à tela: SQLSTATE 22023 (entrada inválida), escrita pela nossa função (maiúscula e ponto final). */
-function fraseDaFuncao(err: ErroBancoEntrada): string | null {
-  const m = err.message?.trim();
-  return err.code === "22023" && m && /^\p{Lu}.*\.$/su.test(m) ? m : null;
-}
-
 /**
- * Chama `nota_fiscal_gravar_arquivo` (tudo ou nada). Erro por SQLSTATE: 23505 = nota (ou item) repetida; 42501 e P0002 = mesma
- * frase de recusa, sem dizer se a nota existe; OB001 = obra parada.
+ * Chama `nota_fiscal_gravar_com_pedido` (0275; tudo ou nada): grava a nota do arquivo e, ao criar, a entrega a caminho no pedido.
+ * Erro por SQLSTATE: 23505 = nota (ou item) repetida; 42501 e P0002 ao completar = mesma frase de recusa; OB001 = obra parada.
  */
 export async function gravarNotaArquivo(
   p: Record<string, unknown>,
   acao: AcaoArquivoNfe
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const supabase = await createServerClient();
-  const { data, error } = await supabase.rpc("nota_fiscal_gravar_arquivo", { p });
+  const { data, error } = await supabase.rpc("nota_fiscal_gravar_com_pedido", { p });
   if (!error && typeof data === "string") return { ok: true, id: data };
   logger.warn({ err: error }, "[nfe.gravarNotaArquivo]");
-  const e: ErroBancoEntrada = error ?? { message: "resposta sem id" };
-  if (acao === "completar" && e.code === "P0002") return { ok: false, error: MSG_COMPLETAR_RECUSADO };
-  const frase = fraseDaFuncao(e);
-  if (frase) return { ok: false, error: frase };
-  return {
-    ok: false,
-    error: mensagemErroBanco(e, {
-      rls: acao === "completar" ? MSG_COMPLETAR_RECUSADO : "Seu papel nesta obra não grava nota fiscal.",
-      duplicado:
-        acao === "criar"
-          ? MSG_NOTA_JA_LANCADA
-          : "Os itens (ou a chave de acesso) deste arquivo já constam em uma nota. Nada foi alterado.",
-      checagem: "Algum campo tem um formato que o banco não aceita. Confira os valores e tente de novo.",
-      referencia: "Ligante, fornecedor, usina, tanque ou local de entrega não existe mais. Atualize a página e tente de novo.",
-      padrao: "Não foi possível gravar a nota. Nada foi alterado; tente de novo. Se continuar, avise o suporte.",
-    }),
-  };
+  return { ok: false, error: erroNotaPedido(error ?? { message: "resposta sem id" }, acao, MSG_NOTA_JA_LANCADA) };
 }
 
 /**

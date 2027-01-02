@@ -18,7 +18,7 @@ O banco usa três níveis. O cliente é a tabela `tenant`. A concessão é a tab
 
 Fonte: `db/migrations/0001_base.sql` (tabelas e tipo `user_role`) e `db/migrations/0226_papel_laboratorio.sql`.
 
-Quase toda tabela de negócio tem a coluna `tenant_id`. Só 23 das 175 tabelas não têm. São tabelas globais, de plataforma ou de controle interno. Exemplos: `tenant`, `platform_admin`, `projeto_membership`, `ligante`, `material_petreo_padrao`. As 175 tabelas têm segurança por linha ligada (`enable row level security`).
+Quase toda tabela de negócio tem a coluna `tenant_id`. Só 23 das 176 tabelas não têm. São tabelas globais, de plataforma ou de controle interno. Exemplos: `tenant`, `platform_admin`, `projeto_membership`, `ligante`, `material_petreo_padrao`. As 176 tabelas têm segurança por linha ligada (`enable row level security`).
 
 ## Esquemas e extensões
 
@@ -39,7 +39,7 @@ A migration `db/migrations/0215_superficie_terreno.sql` também executa `create 
 
 ## Mapas por assunto
 
-Cada diagrama mostra no máximo 10 tabelas. As setas saem da tabela referenciada e chegam à tabela que tem a chave estrangeira. O script de conferência confirmou cada seta contra as chaves estrangeiras das migrations.
+Cada diagrama mostra poucas tabelas (no máximo 12). As setas saem da tabela referenciada e chegam à tabela que tem a chave estrangeira. O script de conferência confirmou cada seta contra as chaves estrangeiras das migrations.
 
 ### Acesso e clientes
 
@@ -131,9 +131,12 @@ erDiagram
     ligante_conta ||--o{ ligante_medicao : "mede"
     ligante_conta ||--o{ ligante_saida_direta : "baixa"
     usina ||--o{ tanque_ligante : "tem"
+    tenant ||--o{ tenant_cnpj_aceito : "aceita"
 ```
 
 A tabela `ligante_entrega` aponta para `nota_fiscal`. As tabelas `ligante_pedido` e `ligante_entrega` também apontam para `fornecedor`. O desenho omite essa ligação.
+
+A nota fiscal nova só grava ligada a um pedido em aberto de fornecedor homologado (`fornecedor.homologado_ligante`), e a gravação já cria a entrega a caminho desse pedido, com a nota ligada (função `nota_fiscal_gravar_com_pedido`). A chegada confirmada mantém essa nota. A tabela `tenant_cnpj_aceito` guarda os CNPJ que a nota pode trazer como destinatário. Notas gravadas antes continuam sem entrega.
 
 ### Não conformidade e tarefas
 
@@ -154,7 +157,7 @@ A não conformidade é uma tarefa com dados extras em `tarefa_nc`. As tabelas `t
 
 ## Dicionário de tabelas
 
-O dicionário lista as 175 tabelas de `public` que existem no fim da sequência. A coluna Migration traz o número do arquivo que criou a tabela. O texto "Para que serve" vem dos nomes de coluna e dos comentários das migrations.
+O dicionário lista as 176 tabelas de `public` que existem no fim da sequência. A coluna Migration traz o número do arquivo que criou a tabela. O texto "Para que serve" vem dos nomes de coluna e dos comentários das migrations.
 
 > **Revisão do responsável:** confirmar o texto "Para que serve" das tabelas de cadastro rodoviário (`eixo*`, `malha*`, `superficie*`), porque a regra de negócio não consta em comentário do banco.
 
@@ -178,6 +181,7 @@ O dicionário lista as 175 tabelas de `public` que existem no fim da sequência.
 | `sp_credencial` | Acesso e plataforma | Credencial cifrada de SharePoint do cliente. | 0001 |
 | `spot_check_acesso` | Acesso e plataforma | Concessão e revogação de acesso pontual a ensaio, nota ou lote. | 0001 |
 | `tenant` | Acesso e plataforma | Cliente, com nome, CNPJ, situação e identidade visual. | 0001 |
+| `tenant_cnpj_aceito` | Acesso e plataforma | CNPJ e razão social que a empresa aceita como destinatário da nota fiscal de ligante. O administrador do cliente mantém a lista. | 0275 |
 | `tenant_politica_privacidade` | Acesso e plataforma | Política de privacidade do cliente, por versão. | 0001 |
 | `usuario_empresa` | Acesso e plataforma | Liga uma pessoa a uma empreiteira ou usina (uma só por pessoa). Quem tem o vínculo lê os contratos da empresa, com preço, e não grava. | 0270 |
 | `campanha_pavimento` | Concessão, obra e cadastro rodoviário | Campanha de monitoração do pavimento de uma concessão, com executora e período. Não se apaga depois de ter carga. | 0268 |
@@ -312,7 +316,7 @@ O dicionário lista as 175 tabelas de `public` que existem no fim da sequência.
 | `testemunho_remessa` | Jazida, sondagem e testemunho | Remessa de peças de testemunho ao laboratório. | 0225 |
 | `testemunho_remessa_item` | Jazida, sondagem e testemunho | Peça de uma remessa, com caixa. | 0225 |
 | `testemunho_remessa_retirada` | Jazida, sondagem e testemunho | Retirada de peças de uma remessa. | 0244 |
-| `fornecedor` | Ligante e notas fiscais | Fornecedor de ligante, com CNPJ e dados cadastrais. | 0001 |
+| `fornecedor` | Ligante e notas fiscais | Fornecedor de ligante, com CNPJ e dados cadastrais. Desde a 0275 traz `homologado_ligante` (padrão verdadeiro): só o administrador do cliente muda a marca, e só fornecedor homologado recebe pedido e nota de ligante ou emulsão. | 0001 |
 | `ligante` | Ligante e notas fiscais | Catálogo de ligantes (código, nome, categoria). | 0001 |
 | `ligante_ajuste_estoque` | Ligante e notas fiscais | Ajuste manual do estoque de ligante de uma usina. | 0001 |
 | `ligante_conta` | Ligante e notas fiscais | Conta-corrente de ligante de uma usina, com mínimo. | 0249 |
@@ -322,7 +326,7 @@ O dicionário lista as 175 tabelas de `public` que existem no fim da sequência.
 | `ligante_recebimento` | Ligante e notas fiscais | Recebimento de ligante, com peso, nota e tanque. | 0249 |
 | `ligante_saida_direta` | Ligante e notas fiscais | Saída direta de emulsão da usina para a pista, sem virar massa. | 0250 |
 | `local_entrega` | Ligante e notas fiscais | Local de entrega de ligante. | 0001 |
-| `nota_fiscal` | Ligante e notas fiscais | Nota fiscal de ligante, com quantidade e valor. Desde a 0274 traz também chave de acesso, emitente, valores, transporte, origem (digitada, XML ou PDF) e resumo do arquivo original, que fica em `anexo`. | 0001 |
+| `nota_fiscal` | Ligante e notas fiscais | Nota fiscal de ligante, com quantidade e valor. Desde a 0274 traz também chave de acesso, emitente, valores, transporte, origem (digitada, XML ou PDF) e resumo do arquivo original, que fica em `anexo`. Desde a 0275 traz também `destinatario_cnpj` e `destinatario_nome`, lidos do arquivo da nota. | 0001 |
 | `nota_fiscal_item` | Ligante e notas fiscais | Itens da nota fiscal de ligante lida de arquivo (XML ou PDF). | 0274 |
 | `tanque_ligante` | Ligante e notas fiscais | Tanque de ligante de uma usina, com capacidade. | 0001 |
 | `nc_aviso_prazo` | Não conformidade e tarefas | Reserva de envio do aviso de prazo de não conformidade. | 0238 |
@@ -394,7 +398,7 @@ Fonte dos nomes e das migrations: `db/migrations/*.sql`. As views são 35 no tot
 
 ## Como as migrations funcionam
 
-A pasta `db/migrations/` tem 100 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0274 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
+A pasta `db/migrations/` tem 101 arquivos. O arquivo `0001_base.sql` cria a base inteira (109 tabelas). Os arquivos de 0176 a 0275 vêm em sequência sem lacuna. A faixa de 0002 a 0175 fica reservada.
 
 O script `db/tools/migrate.sh` aplica primeiro o shim de plataforma e depois as migrations pendentes. Ele registra cada uma em `supabase_migrations.schema_migrations`. O registro mantém o nome do esquema por herança.
 

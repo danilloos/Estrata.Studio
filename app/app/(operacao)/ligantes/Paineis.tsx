@@ -24,6 +24,8 @@ import { SaldoAoVivo } from "./PaineisSaldo";
 const TEXTO_SEM_PEDIDO =
   "Nenhum pedido espera chegada aqui. Fale com o gestor da obra: ele cria o pedido, marca o caminhão a mais ou corrige a chegada anulada.";
 
+const TEXTO_SEM_FORNECEDOR = "Nenhum fornecedor homologado para ligante. Peça ao administrador da empresa para homologar em Fornecedores.";
+
 /** Densidade a 20 °C da carga: entra na conta das toneladas de cada medição do tanque. */
 function CampoDensidade({ id, erro, valor }: { id: string; erro?: string; valor?: number | null }) {
   return (
@@ -100,6 +102,11 @@ export function NovoPedidoPanel({ opcoes, liganteId = "", ctaVariant = "fill" }:
               <option value="">Escolha o fornecedor</option>
               <Opcoes itens={opcoes.fornecedores} />
             </select>
+            {opcoes.fornecedores.length === 0 && (
+              <p data-testid="pedido-sem-fornecedor" className="mt-1 text-app-label text-status-block-dot">
+                {TEXTO_SEM_FORNECEDOR}
+              </p>
+            )}
           </Campo>
           <Campo id="pedido-toneladas" label="Toneladas" erro={erros.toneladas}>
             <input id="pedido-toneladas" name="toneladas" inputMode="decimal" autoComplete="off" className={campoCls(erros.toneladas)} />
@@ -137,6 +144,11 @@ function FormChegada({ opcoes, erros }: { opcoes: OpcaoDeChegada[]; erros: Recor
       <Campo id="chegada-peso" label="Peso na balança (t)" erro={erros.peso}>
         <input id="chegada-peso" name="peso" inputMode="decimal" autoComplete="off" onChange={(e) => setPeso(e.target.value)} className={campoCls(erros.peso)} />
       </Campo>
+      {sel?.comNota && (
+        <p data-testid="chegada-com-nota" className="text-app-label text-lichen">
+          Esta entrega tem nota fiscal ligada. Digite o número e a série do papel: o sistema confere com a nota.
+        </p>
+      )}
       <Campo id="chegada-nota" label="Número da nota" erro={erros.notaNumero}>
         <input id="chegada-nota" name="notaNumero" autoComplete="off" maxLength={NOTA_MAX} className={campoCls(erros.notaNumero)} />
       </Campo>

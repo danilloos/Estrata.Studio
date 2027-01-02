@@ -5,8 +5,18 @@ import Link from "next/link";
 import clsx from "clsx";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { formatCnpj, formatDate } from "@/lib/domain/format";
+import { passaDoQueFalta } from "@/lib/domain/ligante/pedido";
 import { formatNumeroPtBr, parseNumeroPtBr } from "@/lib/form/parse-form-value";
-import { MSG_JA_LANCADA_POR_ARQUIVO, type LinhaArquivoNfe } from "@/lib/nfe/schema";
+import type { PedidoEmAberto } from "@/lib/ligante_conta/schema";
+import {
+  AVISO_CAMINHAO_SEM_NOTA,
+  MSG_CONFIRMAR_DESTINATARIO,
+  MSG_ESCOLHA_PEDIDO,
+  MSG_JA_LANCADA_POR_ARQUIVO,
+  avisoQuantidadeAcima,
+  rotuloPedidoNota,
+  type LinhaArquivoNfe,
+} from "@/lib/nfe/schema";
 import { analisarArquivoNfeAction, gravarArquivoNfeAction } from "../actions";
 
 /**
@@ -41,8 +51,12 @@ interface Linha {
   falta?: string;
   notaId?: string;
   avisosGravacao: string[];
-  ligante: string;
-  usina: string;
+  /** Pedido escolhido (id); usina e ligante vêm dele. */
+  pedido: string;
+  /** Só para PDF de imagem: fornecedor homologado escolhido à mão. Nas outras linhas o arquivo já diz. */
+  fornecedor: string;
+  /** Marcado quando a razão social do destinatário difere da lista de CNPJ aceitos. */
+  confirmaDestinatario: boolean;
   tanque: string;
   quantidade: string;
   numero: string;
@@ -53,13 +67,20 @@ interface Linha {
   emitenteNome: string;
 }
 
-type Opcao = { id: string; nome: string; codigo?: string | null };
 type OpcaoTanque = { id: string; codigo: string; usina_id: string; ligante_id: string };
 
 export interface ImportarNotasProps {
-  ligantes: Opcao[];
-  usinas: { id: string; nome: string }[];
+  /** Pedidos em aberto da obra: servem ao PDF de imagem, que não diz o fornecedor. */
+  pedidos: PedidoEmAberto[];
+  /** Só fornecedores homologados para ligante. */
+  fornecedores: { id: string; nome: string }[];
   tanques: OpcaoTanque[];
+}
+
+/** Pedidos que a linha mostra: os da análise; no PDF de imagem, os do fornecedor escolhido. */
+function pedidosDaLinha(l: Linha, todos: PedidoEmAberto[]): PedidoEmAberto[] {
+  if (l.analise?.soImagem) return todos.filter((p) => p.fornecedorId === l.fornecedor);
+  return l.analise?.pedidos ?? [];
 }
 
 const moeda = (v: string | null): string | null => {
@@ -87,15 +108,16 @@ function situacao(l: Linha): { id: string; rotulo: string; classe: string } {
   if (l.fase === "erro") return { id: "erro", rotulo: "Com erro", classe: "bg-status-block-bg text-status-block-text" };
   const a = l.analise;
   if (a?.repetida) return { id: "repetida", rotulo: "Repetida", classe: "bg-status-warn-bg text-status-warn-text" };
+  if (a?.bloqueio) return { id: "bloqueada", rotulo: "Bloqueada", classe: "bg-status-block-bg text-status-block-text" };
   if (a?.soImagem) return { id: "so-imagem", rotulo: "Só imagem", classe: "bg-status-warn-bg text-status-warn-text" };
   if (a && a.camposNaoLidos.length > 0) return { id: "parcial", rotulo: "Lida em parte", classe: "bg-status-warn-bg text-status-warn-text" };
   return { id: "lida", rotulo: "Lida", classe: "bg-status-ok-bg text-status-ok-text" };
 }
 
-/** Linha que "Gravar conferidas" envia: lida ou com erro de gravação, e que não repete nota já gravada. */
-const gravavel = (l: Linha) => (l.fase === "pronta" || l.fase === "erro") && !!l.analise && !l.analise.repetida;
+/** Linha que "Gravar conferidas" envia: lida ou com erro de gravação, sem nota repetida e sem bloqueio. */
+const gravavel = (l: Linha) => (l.fase === "pronta" || l.fase === "erro") && !!l.analise && !l.analise.repetida && !l.analise.bloqueio;
 
-export function ImportarNotas({ ligantes, usinas, tanques }: ImportarNotasProps) {
+export function ImportarNotas({ pedidos, fornecedores, tanques }: ImportarNotasProps) {
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [avisoEnvio, setAvisoEnvio] = useState<string | null>(null);
   const [envio, setEnvio] = useState(0);
@@ -111,8 +133,9 @@ export function ImportarNotas({ ligantes, usinas, tanques }: ImportarNotasProps)
     arquivo,
     fase: "lendo",
     avisosGravacao: [],
-    ligante: ligantes.length === 1 ? ligantes[0].id : "",
-    usina: usinas.length === 1 ? usinas[0].id : "",
+    pedido: "",
+    fornecedor: "",
+    confirmaDestinatario: false,
     tanque: "",
     quantidade: "",
     numero: "",
@@ -160,6 +183,8 @@ export function ImportarNotas({ ligantes, usinas, tanques }: ImportarNotasProps)
         atualizar(l.key, {
           fase: "pronta",
           analise: r,
+          // Um só pedido em aberto já vem escolhido; com vários a pessoa escolhe.
+          pedido: r.pedidos.length === 1 ? r.pedidos[0].id : "",
           quantidade: q ? formatNumeroPtBr(Number(q)) : "",
           numero: r.nota.cabecalho.numero ?? "",
           dataNf: r.nota.cabecalho.data_nf ?? "",
@@ -175,12 +200,14 @@ export function ImportarNotas({ ligantes, usinas, tanques }: ImportarNotasProps)
   function faltaDe(l: Linha): string | null {
     const a = l.analise;
     if (!a) return "Arquivo não lido.";
-    if (!l.ligante) return "Escolha o ligante.";
+    if (a.soImagem && !l.fornecedor) return "Escolha o fornecedor.";
     const q = parseNumeroPtBr(l.quantidade);
     if (q === null || Number.isNaN(q) || q <= 0) return "Informe a quantidade em toneladas.";
     if ((!a.nota.cabecalho.numero && !l.numero.trim()) || (!a.nota.cabecalho.data_nf && !l.dataNf)) {
       return "Informe o número e a data da nota: o arquivo não trouxe.";
     }
+    if (!l.pedido) return MSG_ESCOLHA_PEDIDO;
+    if (a.destinatario?.situacao === "nome_diferente" && !l.confirmaDestinatario) return MSG_CONFIRMAR_DESTINATARIO;
     return null;
   }
 
@@ -191,10 +218,10 @@ export function ImportarNotas({ ligantes, usinas, tanques }: ImportarNotasProps)
     fd.set("hash", a.hash);
     fd.set("acao", acao);
     if (acao === "completar" && notaId) fd.set("nota_id", notaId);
+    if (l.confirmaDestinatario) fd.set("destinatario_confirmado", "true");
     if (acao === "criar") {
-      fd.set("ligante_id", l.ligante);
+      fd.set("pedido_id", l.pedido);
       fd.set("quantidade_t", l.quantidade.trim());
-      if (l.usina) fd.set("usina_id", l.usina);
       if (l.tanque) fd.set("tanque_id", l.tanque);
       if (!a.nota.cabecalho.numero && l.numero.trim()) fd.set("numero", l.numero.trim());
       if (!a.nota.cabecalho.data_nf && l.dataNf) fd.set("data_nf", l.dataNf);
@@ -289,8 +316,8 @@ export function ImportarNotas({ ligantes, usinas, tanques }: ImportarNotasProps)
               <LinhaNota
                 key={l.key}
                 l={l}
-                ligantes={ligantes}
-                usinas={usinas}
+                pedidos={pedidos}
+                fornecedores={fornecedores}
                 tanques={tanques}
                 ocupado={gravando}
                 onEditar={(patch) => atualizar(l.key, { ...patch, falta: undefined })}
@@ -332,8 +359,8 @@ function Campo({ id, rotulo, children }: { id: string; rotulo: ReactNode; childr
 
 function LinhaNota({
   l,
-  ligantes,
-  usinas,
+  pedidos,
+  fornecedores,
   tanques,
   ocupado,
   onEditar,
@@ -341,8 +368,8 @@ function LinhaNota({
   onCompletar,
 }: {
   l: Linha;
-  ligantes: Opcao[];
-  usinas: { id: string; nome: string }[];
+  pedidos: PedidoEmAberto[];
+  fornecedores: { id: string; nome: string }[];
   tanques: OpcaoTanque[];
   ocupado: boolean;
   onEditar: (patch: Partial<Linha>) => void;
@@ -352,13 +379,18 @@ function LinhaNota({
   const s = situacao(l);
   const a = l.analise;
   const nota = a?.nota;
-  const editavel = !!a && !a.repetida && (l.fase === "pronta" || l.fase === "erro");
+  const editavel = !!a && !a.repetida && !a.bloqueio && (l.fase === "pronta" || l.fase === "erro");
   const naoLidos = a?.camposNaoLidos ?? [];
   const qtdNaoLida = naoLidos.includes("quantidade_t") || l.quantidade.trim() === "";
   const pedeNumero = !!nota && !nota.cabecalho.numero;
   const pedeData = !!nota && !nota.cabecalho.data_nf;
   const soImagem = !!a?.soImagem;
-  const tanquesDaUsina = tanques.filter((t) => t.usina_id === l.usina);
+  const pedidosLinha = pedidosDaLinha(l, pedidos);
+  const pedido = pedidosLinha.find((p) => p.id === l.pedido);
+  const tanquesDoPedido = pedido ? tanques.filter((t) => t.usina_id === pedido.usinaId && t.ligante_id === pedido.liganteId) : [];
+  const q = parseNumeroPtBr(l.quantidade);
+  const acimaDoPedido = !!pedido && q !== null && !Number.isNaN(q) && q > 0 && passaDoQueFalta(q, pedido.faltaT);
+  const destinatario = a?.destinatario ?? null;
   const valor = moeda(nota?.totais.valor_total ?? null);
   const porArquivo = a?.repetida?.origem === "xml" || a?.repetida?.origem === "pdf";
 
@@ -400,14 +432,34 @@ function LinhaNota({
         </ul>
       )}
 
-      {a && !a.repetida && (
-        <p className="text-app-label text-lichen" data-testid="nfe-fornecedor">
-          {a.fornecedor
-            ? `Fornecedor cadastrado: ${a.fornecedor.nome}.`
-            : nota?.emitente.emitente_nome
-              ? `Fornecedor novo: ${nota.emitente.emitente_nome} será cadastrado ao gravar.`
-              : null}
+      {a?.bloqueio && (
+        <p role="alert" className="rounded-input bg-status-block-bg px-3 py-1.5 text-app-body text-status-block-text" data-testid="nfe-bloqueio">
+          {a.bloqueio}
         </p>
+      )}
+
+      {a && !a.repetida && a.fornecedor?.homologado && (
+        <p className="text-app-label text-lichen" data-testid="nfe-fornecedor">
+          Fornecedor homologado: {a.fornecedor.nome}.
+        </p>
+      )}
+
+      {(editavel || (!!a?.repetida && !porArquivo)) && destinatario?.situacao === "nome_diferente" && (
+        <div className="space-y-2 rounded-input bg-status-warn-bg px-3 py-2 text-app-body text-status-warn-text" data-testid="nfe-destinatario">
+          <p>
+            Razão social do destinatário na nota: <span data-testid="nfe-destinatario-nota">{destinatario.nomeNaNota ?? "—"}</span>. Na lista de CNPJ aceitos:{" "}
+            <span data-testid="nfe-destinatario-lista">{destinatario.nomeNaLista ?? "—"}</span>.
+          </p>
+          <label className="flex min-h-[44px] items-center gap-2">
+            <input
+              type="checkbox"
+              data-testid="nfe-confirmar-destinatario"
+              checked={l.confirmaDestinatario}
+              onChange={(e) => onEditar({ confirmaDestinatario: e.target.checked })}
+            />
+            Confirmo que esta nota é para {destinatario.nomeNaLista}.
+          </label>
+        </div>
       )}
 
       {naoLidos.length > 0 && !soImagem && (
@@ -418,41 +470,58 @@ function LinhaNota({
 
       {editavel && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-          <Campo id={`${l.key}-lig`} rotulo="Ligante">
-            <select id={`${l.key}-lig`} className={CLASSE_CAMPO} value={l.ligante} onChange={(e) => onEditar({ ligante: e.target.value })}>
-              <option value="">Escolha…</option>
-              {ligantes.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.codigo ? `${o.codigo} · ${o.nome}` : o.nome}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Campo id={`${l.key}-usi`} rotulo="Usina">
+          {soImagem && (
+            <Campo id={`${l.key}-forn`} rotulo="Fornecedor">
+              <select
+                id={`${l.key}-forn`}
+                className={CLASSE_CAMPO}
+                value={l.fornecedor}
+                onChange={(e) => {
+                  const doFornecedor = pedidos.filter((p) => p.fornecedorId === e.target.value);
+                  onEditar({ fornecedor: e.target.value, pedido: doFornecedor.length === 1 ? doFornecedor[0].id : "", tanque: "" });
+                }}
+              >
+                <option value="">Escolha…</option>
+                {fornecedores.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.nome}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          )}
+          <Campo id={`${l.key}-ped`} rotulo="Pedido">
             <select
-              id={`${l.key}-usi`}
+              id={`${l.key}-ped`}
               className={CLASSE_CAMPO}
-              value={l.usina}
-              onChange={(e) => onEditar({ usina: e.target.value, tanque: "" })}
+              value={l.pedido}
+              disabled={pedidosLinha.length === 0}
+              onChange={(e) => onEditar({ pedido: e.target.value, tanque: "" })}
             >
-              <option value="">Não informar</option>
-              {usinas.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.nome}
+              <option value="">Escolha…</option>
+              {pedidosLinha.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {rotuloPedidoNota(p)}
                 </option>
               ))}
             </select>
           </Campo>
+          {pedido && (
+            <div className="text-app-body text-forest-ink">
+              <span className="block text-label-sm font-semibold text-lichen mb-1.5">Usina e ligante do pedido</span>
+              <span data-testid="nfe-usina">{pedido.usinaNome}</span> · <span data-testid="nfe-ligante">{pedido.liganteNome}</span>
+            </div>
+          )}
           <Campo id={`${l.key}-tq`} rotulo="Tanque">
             <select
               id={`${l.key}-tq`}
               className={CLASSE_CAMPO}
               value={l.tanque}
-              disabled={!l.usina}
+              disabled={!pedido}
               onChange={(e) => onEditar({ tanque: e.target.value })}
             >
               <option value="">Não informar</option>
-              {tanquesDaUsina.map((t) => (
+              {tanquesDoPedido.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.codigo}
                 </option>
@@ -469,7 +538,17 @@ function LinhaNota({
               aria-required="true"
               onChange={(e) => onEditar({ quantidade: e.target.value })}
             />
+            {pedido && acimaDoPedido && (
+              <p role="status" className="mt-1 text-caption text-status-warn-text" data-testid="nfe-aviso-quantidade">
+                {avisoQuantidadeAcima(formatNumeroPtBr(q!), formatNumeroPtBr(pedido.faltaT))}
+              </p>
+            )}
           </Campo>
+          {pedido?.aCaminhoSemNota && (
+            <p role="status" className="md:col-span-4 rounded-input bg-status-warn-bg px-3 py-1.5 text-app-body text-status-warn-text" data-testid="nfe-aviso-caminhao">
+              {AVISO_CAMINHAO_SEM_NOTA}
+            </p>
+          )}
 
           {(pedeNumero || pedeData) && (
             <>
@@ -572,7 +651,7 @@ function LinhaNota({
             {porArquivo ? (
               <p className="self-center text-app-body text-lichen">{MSG_JA_LANCADA_POR_ARQUIVO}</p>
             ) : (
-              <button type="button" className="btn btn-fill btn-sm min-h-[44px]" disabled={ocupado} onClick={onCompletar}>
+              <button type="button" className="btn btn-fill btn-sm min-h-[44px]" disabled={ocupado || !!a.bloqueio || (destinatario?.situacao === "nome_diferente" && !l.confirmaDestinatario)} onClick={onCompletar}>
                 Completar a nota
               </button>
             )}

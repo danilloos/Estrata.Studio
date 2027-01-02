@@ -46,6 +46,9 @@ const LEITURA: Record<string, Record<string, string>> = {
  * (action) e `lib/__tests__/auth_pode_gerir_aplicacao.test.ts` (função) e os casos C1001 a C1003 da suíte de acesso do banco.
  */
 const EQUIVALENTE: Record<string, Record<string, { funcao: string; motivo: string }>> = {
+  "fornecedores/actions.ts": {
+    alterarHomologacaoLiganteAction: { funcao: "podeAdministrarCliente", motivo: "mais estrita que podeEscrever: só o administrador do cliente homologa fornecedor de ligante (0275)" },
+  },
   "equipamentos/actions.ts": {
     createEquipamentoAction: { funcao: "podeGerirEquipamento", motivo: "mais estrita que podeEscrever: mesma função da política equipamento_write" },
     updateEquipamentoAction: { funcao: "podeGerirEquipamento", motivo: "mais estrita que podeEscrever: mesma função da política equipamento_write" },
@@ -263,7 +266,7 @@ describe("server actions de escrita checam podeEscrever()", () => {
         expect(motivo.length, `${rel}: ${nome} sem motivo`).toBeGreaterThan(10);
         const f = funcoes.find((x) => x.exportada && x.nome === nome);
         expect(f, `${rel}: ${nome} não é action exportada`).toBeDefined();
-        expect(auth, `lib/auth.ts não exporta ${funcao}`).toMatch(new RegExp(`export async function ${funcao}\\(`));
+        expect(auth, `lib/auth.ts não exporta ${funcao}`).toMatch(new RegExp(`export (async )?function ${funcao}\\(`));
         expect(f!.corpo, `${rel}: ${nome} não chama ${funcao}`).toContain(`${funcao}(`);
       }
     }

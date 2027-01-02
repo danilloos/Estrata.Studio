@@ -453,7 +453,7 @@ describe("/admin/permissoes: administrador do cliente", () => {
     render(<AdminPermissoesPage />);
     const cab = cabecalho();
     expect(cab[0]).toBe(CLIENTE);
-    for (const acao of [/gerir usuários/i, /mudar o cadastro, as logos/i, /cadastrar empreiteira/i, /cadastrar e editar jazida/i, /trilha de auditoria inteira/i]) {
+    for (const acao of [/gerir usuários/i, /mudar o cadastro, as logos/i, /cadastrar empreiteira/i, /cadastrar e editar jazida/i, /trilha de auditoria inteira/i, /homologar fornecedor de ligante e emulsão/i, /manter a lista de cnpj aceitos/i]) {
       expect(marcas(acao)).toEqual(["✓", ...USER_ROLES.map(() => "—")]);
     }
     for (const linha of screen.getAllByRole("row").slice(1)) {

@@ -37,7 +37,7 @@ const conta = (extra: Partial<ContaVista> = {}): ContaVista => ({
   pedidos: [{
     id: "p12", numero: 12, obraId: "o1", obraNome: "Obra Norte", fornecedorNome: "Fornecedor Exemplo", quantidadeT: 120, previstoPara: null, observacao: null,
     criadoEm: "2026-12-02T10:00:00Z", encerradoEm: null, encerradoMotivo: null, situacao: "a_caminho", recebidoT: 0, aCaminhoT: 30, faltaT: 90,
-    entregas: [{ id: "e2", previstaT: 30, situacao: "a_caminho", recebimento: null }],
+    entregas: [{ id: "e2", previstaT: 30, situacao: "a_caminho", recebimento: null, comNota: false }],
   }],
   ...extra,
 });

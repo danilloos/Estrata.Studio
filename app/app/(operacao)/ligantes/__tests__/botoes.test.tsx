@@ -28,7 +28,7 @@ import { PainelLigantes } from "../PainelLigantes";
 
 const recebimento = { numero: 1, pesoT: 29.6, anulado: false, notaNumero: "131", notaSerie: "1", tanqueId: null, chegouEm: "2026-12-16T12:20:00Z", densidade20: 1010.5 };
 const entrega = (id: string, extra: Partial<EntregaVista> = {}): EntregaVista => ({
-  id, previstaT: 30, situacao: "a_caminho", recebimento: null, ...extra,
+  id, previstaT: 30, situacao: "a_caminho", recebimento: null, comNota: false, ...extra,
 });
 const pedido = (numero: number, extra: Partial<PedidoVista> = {}): PedidoVista => ({
   id: `p${numero}`, numero, obraId: "o1", obraNome: "Obra Norte", fornecedorNome: "Fornecedor Exemplo", quantidadeT: 120, previstoPara: null, observacao: null,
@@ -128,6 +128,32 @@ describe("confirmar chegada", () => {
     }
     expect((screen.getByLabelText("Chegou em") as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     expect(within(screen.getByRole("dialog")).queryByText(/saldo/i)).toBeNull();
+  });
+});
+
+describe("confirmar chegada: entrega com nota", () => {
+  it("chegada de entrega com nota mostra o aviso de conferência; sem nota não mostra", () => {
+    const contas = [conta([pedido(12, { entregas: [entrega("e1", { comNota: true }), entrega("e2")] })])];
+    render(<PainelLigantes contas={contas} opcoesPedido={null} opcoesChegada={opcoesDeChegada(contas)} podeReceber />);
+    fireEvent.click(botao("Confirmar chegada")!);
+    const radios = screen.getAllByRole("radio");
+    expect(screen.getByTestId("chegada-com-nota")).toHaveTextContent("Esta entrega tem nota fiscal ligada. Digite o número e a série do papel: o sistema confere com a nota.");
+    fireEvent.click(radios[1]);
+    expect(screen.queryByTestId("chegada-com-nota")).toBeNull();
+  });
+});
+
+describe("novo pedido: fornecedor homologado", () => {
+  it("sem fornecedor homologado o pedido mostra a frase", () => {
+    render(<PainelLigantes contas={[conta()]} opcoesPedido={{ ...opcoesPedido, fornecedores: [] }} opcoesChegada={[]} podeReceber />);
+    fireEvent.click(botao("Novo pedido")!);
+    expect(screen.getByRole("dialog")).toHaveTextContent("Nenhum fornecedor homologado para ligante. Peça ao administrador da empresa para homologar em Fornecedores.");
+  });
+
+  it("com fornecedor homologado a frase não aparece", () => {
+    render(<PainelLigantes contas={[conta()]} opcoesPedido={opcoesPedido} opcoesChegada={[]} podeReceber />);
+    fireEvent.click(botao("Novo pedido")!);
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("Nenhum fornecedor homologado");
   });
 });
 

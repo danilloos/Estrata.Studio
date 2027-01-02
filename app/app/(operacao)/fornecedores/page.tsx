@@ -7,13 +7,14 @@
 
 import { CadastroFlutuante } from "@/components/ui/CadastroFlutuante";
 import { FornecedorFormPanel } from "./FornecedorFormPanel";
-import { requireUser } from "@/lib/auth";
+import { autorizar, podeAdministrarCliente, requireUser } from "@/lib/auth";
 import { listFornecedores } from "@/lib/fornecedor/queries";
 import { FornecedorListagem } from "./FornecedorListagem";
 
 export default async function FornecedoresPage() {
   await requireUser();
-  const rows = await listFornecedores();
+  const [rows, ctx] = await Promise.all([listFornecedores(), autorizar()]);
+  const podeAdministrar = podeAdministrarCliente(ctx);
 
   return (
     <div className="p-4 lg:p-6 max-w-[1200px] mx-auto space-y-5" data-testid="fornecedores-page">
@@ -32,11 +33,11 @@ export default async function FornecedoresPage() {
           ctaLabel="+ Novo fornecedor"
           testId="fornecedores-cadastro"
         >
-          <FornecedorFormPanel />
+          <FornecedorFormPanel podeHomologar={podeAdministrar} />
         </CadastroFlutuante>
       </header>
 
-      <FornecedorListagem rows={rows} />
+      <FornecedorListagem rows={rows} podeAdministrar={podeAdministrar} />
     </div>
   );
 }

@@ -55,6 +55,12 @@ vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => revalidatePathMock(path),
 }));
 
+// Pedidos em aberto do fornecedor: módulo de outra tarefa, aqui de mentira.
+const lerPedidosMock = vi.fn();
+vi.mock("@/lib/ligante_conta/queries", () => ({
+  lerPedidosEmAberto: (...args: unknown[]) => lerPedidosMock(...args),
+}));
+
 // ----------------------------------------------------------------------------
 // Fixtures
 // ----------------------------------------------------------------------------
@@ -63,11 +69,13 @@ const USER = { id: "user-1" };
 const OBRA_ID = "obra-1";
 const TENANT_ID = "tenant-1";
 const NF_ID = "nf-new";
-const LIGANTE_ID = "550e8400-e29b-41d4-a716-446655440000";
+const PEDIDO_ID = "550e8400-e29b-41d4-a716-446655440000";
+const FORNECEDOR_ID = "550e8400-e29b-41d4-a716-446655440001";
 
 function buildFormData(overrides: {
   numero?: string;
-  liganteId?: string;
+  pedidoId?: string;
+  fornecedorId?: string;
   data_nf?: string;
   quantidade_t?: string;
   anexo?: File | null;
@@ -75,7 +83,8 @@ function buildFormData(overrides: {
   const fd = new FormData();
   fd.set("numero", overrides.numero ?? "NF-001");
   fd.set("data_nf", overrides.data_nf ?? "2026-07-16");
-  fd.set("ligante_id", overrides.liganteId ?? LIGANTE_ID);
+  fd.set("pedido_id", overrides.pedidoId ?? PEDIDO_ID);
+  fd.set("fornecedor_id", overrides.fornecedorId ?? FORNECEDOR_ID);
   fd.set("quantidade_t", overrides.quantidade_t ?? "25");
   // opcionais não preenchidos por padrão (testam o caminho mínimo)
   if (overrides.anexo) {
@@ -110,6 +119,7 @@ describe("createNfeAction", () => {
     createNfeMock.mockResolvedValue({ id: NF_ID });
     attachNfePdfMock.mockResolvedValue({});
     revalidatePathMock.mockReturnValue(undefined);
+    lerPedidosMock.mockResolvedValue({ ok: true, pedidos: [{ id: PEDIDO_ID, fornecedorId: FORNECEDOR_ID }] });
   });
 
   // ------------------------------------------------------------------------
@@ -125,8 +135,13 @@ describe("createNfeAction", () => {
     expect(createNfeMock).toHaveBeenCalledTimes(1);
     expect(createNfeMock).toHaveBeenCalledWith(
       OBRA_ID,
-      expect.objectContaining({ numero: "NF-001" })
+      expect.objectContaining({ numero: "NF-001", pedido_id: PEDIDO_ID })
     );
+    // Ligante e usina saem do pedido, no banco: a action não os manda.
+    const payload = createNfeMock.mock.calls[0][1];
+    expect(payload).not.toHaveProperty("ligante_id");
+    expect(payload).not.toHaveProperty("usina_id");
+    expect(lerPedidosMock).toHaveBeenCalledWith(OBRA_ID, [FORNECEDOR_ID]);
     expect(attachNfePdfMock).not.toHaveBeenCalled();
     expect(revalidatePathMock).toHaveBeenCalledWith("/nfe");
   });
@@ -176,13 +191,53 @@ describe("createNfeAction", () => {
     expect(attachNfePdfMock).not.toHaveBeenCalled();
   });
 
-  it("FormData inválido (ligante_id não-UUID): retorna fieldError", async () => {
-    const fd = buildFormData({ liganteId: "not-a-uuid" });
+  it("FormData inválido (pedido_id não-UUID): retorna fieldError", async () => {
+    const fd = buildFormData({ pedidoId: "not-a-uuid" });
 
     const state = await createNfeAction(null, fd);
 
     const failure = expectFailure(state);
-    expect(failure.fieldErrors?.ligante_id).toBeTruthy();
+    expect(failure.fieldErrors?.pedido_id).toBeTruthy();
+    expect(createNfeMock).not.toHaveBeenCalled();
+  });
+
+  it("sem pedido: erro no campo do pedido, NÃO chama createNfe", async () => {
+    const fd = buildFormData({ pedidoId: "" });
+
+    const state = await createNfeAction(null, fd);
+
+    const failure = expectFailure(state);
+    expect(failure.fieldErrors?.pedido_id).toBe("Escolha o pedido de ligante desta nota.");
+    expect(createNfeMock).not.toHaveBeenCalled();
+  });
+
+  it("sem fornecedor: erro no campo do fornecedor, NÃO chama createNfe", async () => {
+    const fd = buildFormData({ fornecedorId: "" });
+
+    const state = await createNfeAction(null, fd);
+
+    const failure = expectFailure(state);
+    expect(failure.fieldErrors?.fornecedor_id).toBe("Escolha o fornecedor.");
+    expect(createNfeMock).not.toHaveBeenCalled();
+  });
+
+  it("pedido que não está em aberto para o fornecedor é recusado sem chamar createNfe", async () => {
+    lerPedidosMock.mockResolvedValue({ ok: true, pedidos: [] });
+    const fd = buildFormData({});
+
+    const state = await createNfeAction(null, fd);
+
+    const failure = expectFailure(state);
+    expect(failure.fieldErrors?.pedido_id).toBe("Escolha um pedido em aberto deste fornecedor.");
+    expect(createNfeMock).not.toHaveBeenCalled();
+    expect(attachNfePdfMock).not.toHaveBeenCalled();
+  });
+
+  it("falha ao ler os pedidos: volta a frase da leitura, NÃO chama createNfe", async () => {
+    lerPedidosMock.mockResolvedValue({ ok: false, error: "Não foi possível ler os pedidos." });
+    const state = await createNfeAction(null, buildFormData({}));
+
+    expect(expectFailure(state).error).toBe("Não foi possível ler os pedidos.");
     expect(createNfeMock).not.toHaveBeenCalled();
   });
 

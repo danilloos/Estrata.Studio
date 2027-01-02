@@ -4,6 +4,7 @@
 
 export const CNPJ_EMITENTE = "11222333000181";
 export const CNPJ_TRANSPORTADORA = "11444777000161";
+export const CNPJ_DESTINATARIO = "11444777000161";
 
 /** Dígito verificador (módulo 11, pesos 2 a 9 da direita para a esquerda) dos 43 primeiros dígitos. */
 export function dv43(c43: string): string {
@@ -44,6 +45,8 @@ export interface OpcoesNfe {
   transporte?: boolean;
   tpAmb?: string;
   emitenteSemCnpj?: boolean;
+  /** "ausente" = sem o grupo dest; "cpf" = destinatário pessoa física. Padrão: CNPJ de exemplo. */
+  destinatario?: "padrao" | "ausente" | "cpf";
   /** Valor do campo vNF e dos totais, em texto, para testar vírgula. */
   vNF?: string;
   encoding?: string;
@@ -72,6 +75,10 @@ export function nfeXml(o: OpcoesNfe = {}): string {
   const itens = (o.itens ?? [{}]).map((i, k) => item(i, k + 1)).join("");
   const vNF = o.vNF ?? "91500.00";
   const emit = o.emitenteSemCnpj ? `<CPF>12345678909</CPF>` : `<CNPJ>${CNPJ_EMITENTE}</CNPJ>`;
+  const dest =
+    o.destinatario === "ausente"
+      ? ""
+      : `<dest>${o.destinatario === "cpf" ? "<CPF>12345678909</CPF>" : `<CNPJ>${CNPJ_DESTINATARIO}</CNPJ>`}<xNome>Concessionaria Exemplo</xNome><indIEDest>1</indIEDest></dest>`;
   const transp = o.transporte === false
     ? `<transp><modFrete>9</modFrete></transp>`
     : `<transp><modFrete>0</modFrete><transporta><CNPJ>${CNPJ_TRANSPORTADORA}</CNPJ><xNome>Transportes Exemplo Ltda</xNome></transporta><veicTransp><placa>ABC1D23</placa><UF>SP</UF></veicTransp><vol><qVol>1</qVol><pesoL>30500.000</pesoL><pesoB>45000.000</pesoB></vol></transp>`;
@@ -79,7 +86,7 @@ export function nfeXml(o: OpcoesNfe = {}): string {
     `<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe versao="4.00" Id="NFe${chave}">` +
     `<ide><cUF>35</cUF><cNF>12345678</cNF><natOp>Venda de producao do estabelecimento</natOp><mod>${o.mod ?? "55"}</mod><serie>1</serie><nNF>1234</nNF><dhEmi>2026-12-15T10:30:00-03:00</dhEmi><tpNF>1</tpNF><idDest>1</idDest><cMunFG>3550308</cMunFG><tpImp>1</tpImp><tpEmis>1</tpEmis><cDV>${chave.slice(43)}</cDV><tpAmb>${o.tpAmb ?? "1"}</tpAmb><finNFe>1</finNFe></ide>` +
     `<emit>${emit}<xNome>Distribuidora Exemplo de Ligantes Ltda</xNome><xFant>Exemplo Ligantes</xFant><enderEmit><xLgr>Rua Exemplo</xLgr><nro>1</nro><xBairro>Centro</xBairro><cMun>3550308</cMun><xMun>Sao Paulo</xMun><UF>SP</UF></enderEmit><IE>111111111111</IE><CRT>3</CRT></emit>` +
-    `<dest><CNPJ>11444777000161</CNPJ><xNome>Concessionaria Exemplo</xNome><indIEDest>1</indIEDest></dest>` +
+    dest +
     itens +
     `<total><ICMSTot><vBC>91500.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>12.34</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>91500.00</vProd><vFrete>1500.00</vFrete><vSeg>10.00</vSeg><vDesc>5.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>594.75</vPIS><vCOFINS>2745.00</vCOFINS><vOutro>7.00</vOutro><vNF>${vNF}</vNF></ICMSTot></total>` +
     transp +

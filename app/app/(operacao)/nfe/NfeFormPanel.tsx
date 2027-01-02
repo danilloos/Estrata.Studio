@@ -1,14 +1,21 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { SalvarIcon } from "@/components/icons/acao";
 import { useForm } from "react-hook-form";
 import clsx from "clsx";
 import { FormPanel } from "@/components/ui/FormPanel";
 import { Dropzone } from "@/components/ui/Dropzone";
 import { TipBasic } from "@/components/ui/TipBasic";
+import { passaDoQueFalta } from "@/lib/domain/ligante/pedido";
+import { formatNumeroPtBr } from "@/lib/form/parse-form-value";
+import type { PedidoEmAberto } from "@/lib/ligante_conta/schema";
 import {
+  AVISO_CAMINHAO_SEM_NOTA,
   NFE_FORM_SCHEMA,
+  avisoQuantidadeAcima,
+  msgSemPedidoEmAberto,
+  rotuloPedidoNota,
   type NfeFormValues,
 } from "@/lib/nfe/schema";
 import { zodResolver } from "@/lib/rhf/zodResolver";
@@ -32,26 +39,32 @@ import { mensagemDeCampo } from "@/lib/form/field-errors";
  *   4. State local armazena retorno da action (success/error/nfId)
  *   5. Se ok: reset RHF + limpa File + mostra mensagem
  *
+ * A nota se liga a um pedido em aberto: a pessoa escolhe o fornecedor (só os
+ * homologados para ligante) e o pedido dele; usina e ligante vêm do pedido e
+ * aparecem só para leitura. Quantidade acima do que falta avisa e não bloqueia.
+ *
  * Props: listas de options vindas da page.tsx (server-side, já filtradas
  * por RLS).
  */
 export interface NfeFormPanelProps {
-  ligantes: { id: string; nome: string; codigo?: string | null }[];
+  /** Só fornecedores homologados para ligante. */
   fornecedores: { id: string; nome: string; cnpj?: string | null }[];
+  /** Pedidos em aberto da obra; a tela mostra os do fornecedor escolhido. */
+  pedidos: PedidoEmAberto[];
+  /** Frase da falha ao ler os pedidos: aparece no lugar da escolha do pedido. */
+  pedidosErro?: string;
   locais: { id: string; nome: string }[];
-  /** T-Fase1: usina de destino — opcional. */
-  usinas?: { id: string; nome: string }[];
-  /** T-104: tanques ativos da obra — filtrados client-side por usina+ligante escolhidos. */
+  /** Tanques ativos da obra — filtrados client-side pela usina e o ligante do pedido escolhido. */
   tanques?: { id: string; codigo: string; usina_id: string; ligante_id: string }[];
   /** Controla estado aberto/fechado do FormPanel externamente (opcional). */
   defaultOpen?: boolean;
 }
 
 export function NfeFormPanel({
-  ligantes,
   fornecedores,
+  pedidos,
+  pedidosErro,
   locais,
-  usinas = [],
   tanques = [],
   defaultOpen = false,
 }: NfeFormPanelProps) {
@@ -71,11 +84,10 @@ export function NfeFormPanel({
     defaultValues: {
       numero: "",
       data_nf: "",
-      ligante_id: "",
+      pedido_id: "",
       quantidade_t: undefined,
       fornecedor_id: "",
       local_entrega_id: "",
-      usina_id: "",
       tanque_id: "",
       data_chegada: "",
       ensaios: "",
@@ -83,24 +95,39 @@ export function NfeFormPanel({
     },
   });
 
-  // T-104: tanque só faz sentido depois de escolher usina + ligante — troca
-  // de qualquer um dos dois invalida uma seleção de tanque anterior.
-  const usinaIdSelecionada = watch("usina_id");
-  const liganteIdSelecionado = watch("ligante_id");
-  const tanquesDisponiveis = tanques.filter(
-    (t) => t.usina_id === usinaIdSelecionada && t.ligante_id === liganteIdSelecionado
-  );
+  // Pedidos do fornecedor escolhido; um só já vem escolhido, vários a pessoa escolhe.
+  const fornecedorSelecionado = watch("fornecedor_id");
+  const pedidoSelecionadoId = watch("pedido_id");
+  const quantidade = watch("quantidade_t");
+  const pedidosDoFornecedor = pedidos.filter((p) => p.fornecedorId === fornecedorSelecionado);
+  const pedido = pedidosDoFornecedor.find((p) => p.id === pedidoSelecionadoId);
+  const fornecedorNome = fornecedores.find((f) => f.id === fornecedorSelecionado)?.nome;
+
+  // Trocar o fornecedor refaz a escolha do pedido (depois de as opções novas estarem na tela).
+  useEffect(() => {
+    const lista = pedidos.filter((p) => p.fornecedorId === fornecedorSelecionado);
+    setValue("pedido_id", lista.length === 1 ? lista[0].id : "");
+    setValue("tanque_id", "");
+    // `pedidos` fica fora das dependências de propósito: a lista nova da página não deve desfazer a escolha da pessoa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fornecedorSelecionado, setValue]);
+
+  // Tanque só faz sentido depois de escolher o pedido (usina e ligante dele).
+  const tanquesDisponiveis = pedido
+    ? tanques.filter((t) => t.usina_id === pedido.usinaId && t.ligante_id === pedido.liganteId)
+    : [];
+
+  const acimaDoPedido = pedido && Number.isFinite(quantidade) && quantidade > 0 && passaDoQueFalta(quantidade, pedido.faltaT);
 
   const onSubmit = handleSubmit((values) => {
     const fd = new FormData();
     fd.append("numero", values.numero);
     fd.append("data_nf", values.data_nf);
-    fd.append("ligante_id", values.ligante_id);
+    fd.append("pedido_id", values.pedido_id);
+    fd.append("fornecedor_id", values.fornecedor_id);
     fd.append("quantidade_t", String(values.quantidade_t));
-    if (values.fornecedor_id) fd.append("fornecedor_id", values.fornecedor_id);
     if (values.local_entrega_id)
       fd.append("local_entrega_id", values.local_entrega_id);
-    if (values.usina_id) fd.append("usina_id", values.usina_id);
     if (values.tanque_id) fd.append("tanque_id", values.tanque_id);
     if (values.data_chegada) fd.append("data_chegada", values.data_chegada);
     if (values.valor_unitario !== undefined)
@@ -187,7 +214,7 @@ ctaLabel="+ Nova NF-e"
           </Field>
 
           <Field
-            label="Fornecedor"
+            label="Fornecedor *"
             error={fieldError("fornecedor_id")}
             htmlFor="fornecedor_id"
           >
@@ -212,31 +239,75 @@ ctaLabel="+ Nova NF-e"
             label={
               <span className="inline-flex items-center gap-1">
                 <TipBasic
-                  label="Ligante *"
-                  text="CAP = Cimento Asfáltico de Petróleo (ligante mais comum). Emulsão = ligante asfáltico emulsionado com água (usado em microrrevestimento e tratamentos superficiais). A escolha impacta faixas de dosagem e ensaios aplicáveis."
+                  label="Pedido *"
+                  text="A nota se liga a um pedido de ligante em aberto do fornecedor. A usina e o ligante vêm do pedido. Sem pedido em aberto, a nota não grava."
                 />
               </span>
             }
-            error={fieldError("ligante_id")}
-            htmlFor="ligante_id"
+            error={fieldError("pedido_id")}
+            htmlFor="pedido_id"
           >
             <select
-              id="ligante_id"
-              data-testid="nfe-ligante_id"
+              id="pedido_id"
+              data-testid="nfe-pedido_id"
               defaultValue=""
-              {...register("ligante_id", {
+              disabled={pedidosDoFornecedor.length === 0}
+              {...register("pedido_id", {
                 onChange: () => setValue("tanque_id", ""),
               })}
-              className={inputCls(!!fieldError("ligante_id"))}
+              className={inputCls(!!fieldError("pedido_id"))}
             >
               <option value="">— Selecionar —</option>
-              {ligantes.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.codigo ? `${l.codigo} · ${l.nome}` : l.nome}
+              {pedidosDoFornecedor.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {rotuloPedidoNota(p)}
                 </option>
               ))}
             </select>
           </Field>
+
+          {pedidosErro ? (
+            <p
+              role="alert"
+              className="md:col-span-3 text-body-sm text-status-block-text"
+              data-testid="nfe-pedidos-erro"
+            >
+              {pedidosErro}
+            </p>
+          ) : (
+            fornecedorSelecionado &&
+            pedidosDoFornecedor.length === 0 && (
+              <p
+                role="status"
+                className="md:col-span-3 text-body-sm text-status-warn-text"
+                data-testid="nfe-sem-pedido"
+              >
+                {msgSemPedidoEmAberto(fornecedorNome ?? "")}
+              </p>
+            )
+          )}
+
+          {pedido && (
+            <>
+              <p className="text-body-sm text-forest-ink">
+                <span className="block text-label-sm font-semibold text-lichen mb-1.5">Usina</span>
+                <span data-testid="nfe-usina">{pedido.usinaNome}</span>
+              </p>
+              <p className="text-body-sm text-forest-ink">
+                <span className="block text-label-sm font-semibold text-lichen mb-1.5">Ligante</span>
+                <span data-testid="nfe-ligante">{pedido.liganteNome}</span>
+              </p>
+              {pedido.aCaminhoSemNota && (
+                <p
+                  role="status"
+                  className="md:col-span-3 text-body-sm text-status-warn-text"
+                  data-testid="nfe-aviso-caminhao"
+                >
+                  {AVISO_CAMINHAO_SEM_NOTA}
+                </p>
+              )}
+            </>
+          )}
 
           <Field
             label="Quantidade (t) *"
@@ -253,6 +324,15 @@ ctaLabel="+ Nova NF-e"
               placeholder="Ex.: 19,200"
               className={inputCls(!!fieldError("quantidade_t"))}
             />
+            {pedido && acimaDoPedido && (
+              <p
+                role="status"
+                className="mt-1 text-caption text-status-warn-text"
+                data-testid="nfe-aviso-quantidade"
+              >
+                {avisoQuantidadeAcima(formatNumeroPtBr(quantidade), formatNumeroPtBr(pedido.faltaT))}
+              </p>
+            )}
           </Field>
 
           <Field
@@ -293,36 +373,6 @@ ctaLabel="+ Nova NF-e"
               {locais.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.nome}
-                </option>
-              ))}
-            </select>
-          </Field>
-
-          <Field
-            label={
-              <span className="inline-flex items-center gap-1">
-                <TipBasic
-                  label="Usina de destino"
-                  text="Onde o ligante entrou fisicamente. A nota sozinha não entra no saldo: a chegada se confirma em Ligantes."
-                />
-              </span>
-            }
-            error={fieldError("usina_id")}
-            htmlFor="usina_id"
-          >
-            <select
-              id="usina_id"
-              data-testid="nfe-usina_id"
-              defaultValue=""
-              {...register("usina_id", {
-                onChange: () => setValue("tanque_id", ""),
-              })}
-              className={inputCls(!!fieldError("usina_id"))}
-            >
-              <option value="">— Selecionar —</option>
-              {usinas.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nome}
                 </option>
               ))}
             </select>

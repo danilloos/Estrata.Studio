@@ -94,6 +94,24 @@ describe("lerNfeXml: nota completa", () => {
     expect(ler(nfeXml({ tpAmb: "2" })).cabecalho.homologacao).toBe(true);
   });
 
+  it("lê CNPJ e razão social do destinatário", () => {
+    const n = ler(nfeXml());
+    expect(n.destinatario).toEqual({ destinatario_cnpj: "11444777000161", destinatario_nome: "Concessionaria Exemplo" });
+  });
+
+  it("destinatário com CPF fica nulo e entra nos campos não lidos", () => {
+    const n = ler(nfeXml({ destinatario: "cpf" }));
+    expect(n.destinatario.destinatario_cnpj).toBeNull();
+    expect(n.destinatario.destinatario_nome).toBe("Concessionaria Exemplo");
+    expect(n.camposNaoLidos).toContain("destinatario_cnpj");
+  });
+
+  it("nota sem grupo do destinatário não acusa campo não lido", () => {
+    const n = ler(nfeXml({ destinatario: "ausente" }));
+    expect(n.destinatario).toEqual({ destinatario_cnpj: null, destinatario_nome: null });
+    expect(n.camposNaoLidos).not.toContain("destinatario_cnpj");
+  });
+
   it("emitente com CPF: deixa o CNPJ em branco e avisa", () => {
     const n = ler(nfeXml({ emitenteSemCnpj: true }));
     expect(n.emitente.emitente_cnpj).toBeNull();

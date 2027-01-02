@@ -10,6 +10,7 @@ import {
   type GravarArquivoNfeResultado,
 } from "@/lib/nfe/schema";
 import { createNfe, attachNfePdf } from "@/lib/nfe/queries";
+import { lerPedidosEmAberto } from "@/lib/ligante_conta/queries";
 import { analisarArquivoNfe, gravarArquivoNfe } from "@/lib/nfe/arquivo/importar";
 import { PDF_MAX_BYTES } from "@/lib/nfe/arquivo/leitura";
 import { parseFormNumber } from "@/lib/form/parse-form-value";
@@ -58,11 +59,10 @@ export async function createNfeAction(
   const raw = {
     numero: String(formData.get("numero") ?? "").trim(),
     data_nf: String(formData.get("data_nf") ?? "").trim(),
-    ligante_id: String(formData.get("ligante_id") ?? "").trim(),
+    pedido_id: String(formData.get("pedido_id") ?? "").trim(),
     quantidade_t: parseFormNumber(formData.get("quantidade_t")),
     fornecedor_id: String(formData.get("fornecedor_id") ?? "").trim(),
     local_entrega_id: String(formData.get("local_entrega_id") ?? "").trim(),
-    usina_id: String(formData.get("usina_id") ?? "").trim(),
     tanque_id: String(formData.get("tanque_id") ?? "").trim(),
     data_chegada: String(formData.get("data_chegada") ?? "").trim(),
     valor_unitario: parseFormNumber(formData.get("valor_unitario")),
@@ -93,7 +93,16 @@ export async function createNfeAction(
     }
   }
 
-  // 5. Insert NF-e
+  // 5. O pedido tem de estar em aberto para o fornecedor escolhido (o banco confere de novo; aqui a frase sai antes de criar).
+  const { fornecedor_id: fornecedorId, ...dados } = parsed.data;
+  const pedidos = await lerPedidosEmAberto(obraId, [fornecedorId]);
+  if (!pedidos.ok) return { ok: false, error: pedidos.error };
+  if (!pedidos.pedidos.some((p) => p.id === dados.pedido_id)) {
+    const error = "Escolha um pedido em aberto deste fornecedor.";
+    return { ok: false, error, fieldErrors: { pedido_id: error } };
+  }
+
+  // 6. Cria a NF-e ligada ao pedido
   const supabase = await createServerClient();
   const { data: appUser } = await supabase
     .from("app_user")
@@ -106,22 +115,20 @@ export async function createNfeAction(
   }
 
   const created = await createNfe(obraId, {
-    ...parsed.data,
-    fornecedor_id: parsed.data.fornecedor_id ?? null,
-    local_entrega_id: parsed.data.local_entrega_id ?? null,
-    usina_id: parsed.data.usina_id ?? null,
-    tanque_id: parsed.data.tanque_id ?? null,
-    data_chegada: parsed.data.data_chegada ?? null,
-    valor_unitario: parsed.data.valor_unitario ?? null,
-    ensaios: parsed.data.ensaios ?? null,
-    observacao: parsed.data.observacao ?? null,
+    ...dados,
+    local_entrega_id: dados.local_entrega_id ?? null,
+    tanque_id: dados.tanque_id ?? null,
+    data_chegada: dados.data_chegada ?? null,
+    valor_unitario: dados.valor_unitario ?? null,
+    ensaios: dados.ensaios ?? null,
+    observacao: dados.observacao ?? null,
   });
 
   if (created.error || !created.id) {
     return { ok: false, error: created.error ?? "Falha ao criar NF-e." };
   }
 
-  // 6. Upload PDF (se veio) — já validado no passo 4
+  // 7. Upload PDF (se veio) — já validado no passo 4
   if (file instanceof File && file.size > 0 && file.name) {
     const attached = await attachNfePdf({
       nfId: created.id,
@@ -139,7 +146,7 @@ export async function createNfeAction(
     }
   }
 
-  // 7. Revalida lista
+  // 8. Revalida lista
   revalidatePath("/nfe");
   return { ok: true, nfId: created.id };
 }
@@ -227,8 +234,8 @@ export async function analisarArquivoNfeAction(formData: FormData): Promise<Anal
 
 /**
  * Grava a nota do arquivo. O arquivo é reenviado e relido; só o `hash` da conferência vale. `acao` = `criar` ou `completar`
- * (`nota_id` da nota existente). Além do arquivo: o que a pessoa escolheu (`ligante_id`, `usina_id`, `tanque_id`,
- * `local_entrega_id`, `fornecedor_id`, `quantidade_t`) e o que digitou (`valor_unitario`, `data_chegada`, `observacao` e, onde o
+ * (`nota_id` da nota existente). Além do arquivo: o que a pessoa escolheu (`pedido_id` ao criar, `tanque_id`,
+ * `local_entrega_id`, `quantidade_t`, `destinatario_confirmado`) e o que digitou (`valor_unitario`, `data_chegada`, `observacao` e, onde o
  * arquivo não trouxe: `numero`, `data_nf`, `serie`, `chave_acesso`, `emitente_cnpj`, `emitente_nome`). "Recusar" não chama o servidor.
  */
 export async function gravarArquivoNfeAction(formData: FormData): Promise<GravarArquivoNfeResultado> {
@@ -240,11 +247,10 @@ export async function gravarArquivoNfeAction(formData: FormData): Promise<Gravar
     acao: campo(formData, "acao"),
     hash: campo(formData, "hash"),
     nota_id: campo(formData, "nota_id"),
-    ligante_id: campo(formData, "ligante_id"),
-    usina_id: campo(formData, "usina_id"),
+    pedido_id: campo(formData, "pedido_id"),
     tanque_id: campo(formData, "tanque_id"),
     local_entrega_id: campo(formData, "local_entrega_id"),
-    fornecedor_id: campo(formData, "fornecedor_id"),
+    destinatario_confirmado: campo(formData, "destinatario_confirmado") === "true",
     quantidade_t: parseFormNumber(formData.get("quantidade_t")),
     valor_unitario: parseFormNumber(formData.get("valor_unitario")),
     data_chegada: campo(formData, "data_chegada"),

@@ -229,12 +229,16 @@ Leitura e auditoria:
 | Ver relatórios, fator de pagamento do lote | PA, G, O, V |
 | Nota fiscal com preço e PDF | PA, G, O, V |
 | Enviar arquivo XML ou PDF de nota fiscal, conferir e gravar ou completar a nota (`/nfe/importar`) | PA, G, O |
+| Gravar nota fiscal de ligante ligada a pedido em aberto (cria a entrega a caminho) | PA, G, O |
+| Homologar fornecedor de ligante e emulsão; manter a lista de CNPJ aceitos como destinatário da nota (Minha empresa) | PA |
 | Número da nota sem preço, lista e detalhe do lote | PA, G, O, V, F |
 | Situação do laboratório | F |
 | Trilha de auditoria inteira | AC |
 | Histórico de tarefa, limite ou fresagem que já enxerga | PA, G, O, V, F, Ap |
 
 Nota fiscal por arquivo (`0274`): o arquivo original e os itens têm as mesmas regras de acesso da nota (ver relatórios para ler, `podeEscrever` para gravar). O fiscal da usina não vê preço, item nem arquivo: só a visão `vw_nota_fiscal_usina`, que não mudou. O visualizador vê a nota e o arquivo, mas não tem o botão "Enviar arquivos" e, pelo endereço direto, recebe o aviso de só consulta. O arquivo é lido pelo servidor, sem serviço de terceiros, e guardado na pasta `nfe-anexos` do armazenamento do cliente, com endereço assinado para baixar. A nota traz dado de empresa (CNPJ, razão social) e de transportador, não de pessoa; emitente com CPF (pessoa física) não é lido: o CNPJ fica em branco e a tela pede o dado à mão.
+
+Homologação e CNPJ aceitos (`0275`): só o administrador do cliente muda a marca `fornecedor.homologado_ligante` e mantém a lista `tenant_cnpj_aceito`. A regra mora no banco (`is_tenant_admin()`: gatilho do fornecedor e políticas da lista) e na tela, por `podeAdministrarCliente` (`app/lib/auth.ts`). Quem não é administrador e cadastra um fornecedor o cria sem homologação, e quem tenta mudar a marca recebe recusa. Gestor, operador e leitor leem a lista; o laboratório não a lê; um cliente não vê a lista do outro. Ao gravar a nota ligada ao pedido, a entrega a caminho sai pela função `ligante_entrega_da_nota`, que refaz o papel (gestor da usina, ou quem escreve em obra ligada a ela). A lista guarda CNPJ e razão social de empresa, não dado de pessoa.
 
 A tela afirma que a matriz é documental. A regra real mora nas funções SQL e em `app/lib/auth.ts`.
 
