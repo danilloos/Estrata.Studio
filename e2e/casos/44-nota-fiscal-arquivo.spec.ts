@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { chaveExemplo, pdfExemplo, xmlExemplo } from "../lib/nfe_exemplo";
-import { consultarBanco, semearCampo, semearLigante } from "../lib/semente";
+import { CNPJ_DESTINATARIO, CNPJ_EMITENTE, DESTINATARIO_NOME, chaveExemplo, pdfExemplo, xmlExemplo } from "../lib/nfe_exemplo";
+import { consultarBanco, semearCampo, semearCnpjAceito, semearLigante, semearPedidoLigante } from "../lib/semente";
 import { entrar, irPara, paginaInterativa } from "../lib/sessao";
 import { convidarEAtivar, entrarNaObra } from "../lib/usuarios";
 
-// Nota fiscal por arquivo: o gestor envia dois XML e um PDF com texto, confere (ligante, usina, quantidade), grava; as três notas entram
-// na listagem e o detalhe de uma mostra itens, impostos, transporte, origem e o arquivo original. Ao reenviar um dos arquivos a linha
+// Nota fiscal por arquivo: o fornecedor (com CNPJ), um pedido de 100 t e o CNPJ aceito do destinatário já estão cadastrados (0275). O gestor
+// envia dois XML e um PDF com texto, confere (pedido, quantidade), grava; cada nota cria a entrega a caminho do pedido, ligada à nota; as três
+// notas entram na listagem e o detalhe de uma mostra itens, impostos, transporte, origem e o arquivo original. Ao reenviar um dos arquivos a linha
 // vem "Repetida" e "Completar a nota" a deixa gravada. O leitor não vê o botão e, pelo endereço direto, vê o aviso de só consulta. O
 // fiscal da usina continua sem acesso à tela. Empresa, CNPJ e chave inventados; os arquivos são gerados no próprio caso.
 
@@ -33,7 +34,9 @@ const abrir = async (page: Page, rota: string) => {
 test("Nota fiscal por arquivo: gestor envia XML e PDF, confere e grava; reenvio pede completar; leitor e fiscal da usina sem o envio", async ({ browser }) => {
   test.setTimeout(600_000);
   const campo = await semearCampo(browser, { cargas: 0, previas: 0, gestor: true, fiscal: true });
-  const { ligante } = await semearLigante(campo);
+  const { ligante, fornecedor } = await semearLigante(campo, { cnpj: CNPJ_EMITENTE });
+  const { pedidoId } = await semearPedidoLigante(campo, { ligante, fornecedor, toneladas: 100 });
+  await semearCnpjAceito(campo, CNPJ_DESTINATARIO, DESTINATARIO_NOME);
   const [liganteId] = await consultarBanco(`select id from public.ligante where nome = '${ligante}'`);
   expect(liganteId, `Esperava achar o ligante ${ligante} no banco.`).toBeTruthy();
   const leitor = await convidarEAtivar(browser, campo.admin.page, { rotulo: "leit", papel: "Visualizador" });
@@ -63,16 +66,22 @@ test("Nota fiscal por arquivo: gestor envia XML e PDF, confere e grava; reenvio 
     await expect(l).toContainText("Distribuidora Exemplo de Ligantes Ltda".toUpperCase().slice(0, 12), { ignoreCase: true });
     await expect(l.getByLabel("Quantidade (t)"), `A quantidade de ${n.arquivo} devia vir do arquivo.`).toHaveValue(n.toneladas);
   }
-  await expect(linhas.first().getByTestId("nfe-fornecedor"), "O emitente ainda não tem cadastro: a tela devia avisar que será criado.").toContainText("Fornecedor novo");
-
-  // Conferência: a pessoa escolhe o ligante e a usina (o arquivo não diz) e confirma a quantidade.
+  // Conferência: o emitente já é fornecedor homologado, e o pedido em aberto dele (um só) já vem escolhido; usina e ligante saem do pedido.
   for (let i = 0; i < 3; i++) {
     const l = linhas.nth(i);
-    await l.getByLabel("Ligante").selectOption(liganteId!);
-    await l.getByLabel("Usina").selectOption({ label: "Usina Exemplo" });
+    await expect(l.getByTestId("nfe-fornecedor"), "O emitente devia ser achado como fornecedor cadastrado e homologado.").toContainText("Fornecedor homologado");
+    await expect(l.getByLabel("Pedido", { exact: true }), "O único pedido em aberto do fornecedor devia vir escolhido.").toHaveValue(pedidoId);
+    await expect(l.getByTestId("nfe-usina")).toContainText("Usina Exemplo");
+    await expect(l.getByTestId("nfe-ligante")).toContainText(ligante);
   }
   await g.getByRole("button", { name: "Gravar conferidas" }).click();
   await expect(g.locator('[data-testid="nfe-linha"][data-situacao="gravada"]'), "Esperava as três notas gravadas.").toHaveCount(3, { timeout: 120_000 });
+  // Cada nota gravada criou uma entrega a caminho do pedido, ligada à nota.
+  expect(
+    await consultarBanco(`select count(*) from public.ligante_entrega e join public.nota_fiscal n on n.id = e.nota_fiscal_id
+      where e.pedido_id = '${pedidoId}' and e.cancelada_em is null and n.numero in ('1001', '1002', '1003')`),
+    "Esperava três entregas a caminho no pedido, cada uma com a sua nota.",
+  ).toEqual(["3"]);
   const verNotas = g.getByRole("link", { name: "Ver a nota" });
   await expect(verNotas).toHaveCount(3);
   const hrefPdf = await verNotas.nth(2).getAttribute("href");

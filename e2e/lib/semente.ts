@@ -144,13 +144,51 @@ export async function semearNcs(
   return ids;
 }
 
-/** Um ligante (cadastro global) e um fornecedor do cliente, fictícios, para a conta de ligante da usina da semente. Devolve os nomes que a tela mostra. */
-export async function semearLigante(campo: Campo): Promise<{ ligante: string; fornecedor: string }> {
+/**
+ * Um ligante (cadastro global) e um fornecedor do cliente, fictícios, para a conta de ligante da usina da semente. Devolve os nomes que a tela
+ * mostra. O fornecedor nasce homologado (a semente é do dono do banco); com `cnpj` (14 dígitos) ele é achado pelo emitente da nota.
+ */
+export async function semearLigante(campo: Campo, opcoes: { cnpj?: string } = {}): Promise<{ ligante: string; fornecedor: string }> {
   const ligante = `Emulsão ${unico("l")}`;
   const fornecedor = `Fornecedor ${unico("f")}`;
   await consultarBanco(`insert into public.ligante (codigo, nome, categoria) values ('E2E-${unico("c").toUpperCase()}', '${ligante}', 'emulsao_convencional')`);
-  await consultarBanco(`insert into public.fornecedor (tenant_id, nome) select tenant_id, '${fornecedor}' from obra where id = '${campo.ids.obra}'`);
+  await consultarBanco(`insert into public.fornecedor (tenant_id, nome, cnpj) select tenant_id, '${fornecedor}', ${opcoes.cnpj ? `'${opcoes.cnpj}'` : "null"} from obra where id = '${campo.ids.obra}'`);
   return { ligante, fornecedor };
+}
+
+/**
+ * Pedido de ligante da obra da semente, pelo dono do banco: cria a conta da usina da semente se faltar e o pedido, com número = maior do
+ * cliente + 1. Só para preparar o caso; o caminho da tela (gestor, "Novo pedido") é o caso 32.
+ */
+export async function semearPedidoLigante(
+  campo: Campo,
+  v: { ligante: string; fornecedor: string; toneladas: number },
+): Promise<{ pedidoId: string; numero: number }> {
+  await consultarBanco(`insert into public.ligante_conta (tenant_id, usina_id, ligante_id)
+    select o.tenant_id, '${campo.ids.usina}', l.id from public.obra o, public.ligante l where o.id = '${campo.ids.obra}' and l.nome = '${v.ligante}'
+    on conflict (usina_id, ligante_id) do nothing`);
+  const [linha] = await consultarBanco(`insert into public.ligante_pedido (numero, tenant_id, conta_id, obra_id, fornecedor_id, quantidade_t)
+    select (select coalesce(max(p.numero), 0) + 1 from public.ligante_pedido p where p.tenant_id = o.tenant_id), o.tenant_id, c.id, o.id, f.id, ${v.toneladas}
+    from public.obra o
+    join public.ligante l on l.nome = '${v.ligante}'
+    join public.ligante_conta c on c.usina_id = '${campo.ids.usina}' and c.ligante_id = l.id
+    join public.fornecedor f on f.tenant_id = o.tenant_id and f.nome = '${v.fornecedor}'
+    where o.id = '${campo.ids.obra}' returning id || '|' || numero`);
+  if (!linha) throw new Error(`Não consegui semear o pedido de ${v.toneladas} t do fornecedor ${v.fornecedor}.`);
+  const [pedidoId, numero] = linha.split("|");
+  return { pedidoId, numero: Number(numero) };
+}
+
+/** CNPJ aceito como destinatário da nota fiscal do cliente da semente (troca a razão social se o CNPJ já estiver na lista). */
+export async function semearCnpjAceito(campo: Campo, cnpj: string, razaoSocial: string): Promise<void> {
+  await consultarBanco(`insert into public.tenant_cnpj_aceito (tenant_id, cnpj, razao_social)
+    select tenant_id, '${cnpj}', '${razaoSocial}' from public.obra where id = '${campo.ids.obra}'
+    on conflict (tenant_id, cnpj) do update set razao_social = excluded.razao_social`);
+}
+
+/** Tira a homologação de ligante de um fornecedor pelo dono do banco (só para preparar caso; pela tela é o administrador do cliente). */
+export async function desmarcarHomologacao(fornecedor: string): Promise<void> {
+  await consultarBanco(`update public.fornecedor set homologado_ligante = false where nome = '${fornecedor}'`);
 }
 
 export const LARGURA_CELULAR = 360;
