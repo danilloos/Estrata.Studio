@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser, requireActiveObra, podeEscrever, podeReabrirPeriodo, podeVerValor, SO_CONSULTA } from "@/lib/auth";
+import { z } from "@/lib/zod";
 import {
   PRODUCAO_ETAPA_FORM_SCHEMA,
+  VALOR_UNITARIO_NUMERO,
   buildProducaoInsert,
 } from "@/lib/trecho/producao/schema";
 import { PERIODO_STATUS_UPDATE_SCHEMA } from "@/lib/trecho/periodo/schema";
@@ -17,7 +19,7 @@ import {
   type PeriodoMedicaoStatus,
   type ProducaoUnidade,
 } from "@/lib/trecho/status";
-import { createProducaoEtapa } from "@/lib/trecho/producao/queries";
+import { createProducaoEtapa, definirValorProducao } from "@/lib/trecho/producao/queries";
 import { updatePeriodoStatus } from "@/lib/trecho/periodo/queries";
 import { parseFormNumber } from "@/lib/form/parse-form-value";
 import { getGateEfetivo } from "@/lib/gate/queries";
@@ -148,6 +150,51 @@ export async function createProducaoEtapaAction(
   // 6. Revalidação para a listagem refletir o insert. `aviso` = salvo sem o valor (a RPC do valor falhou): segue como sucesso.
   revalidatePath(`/producao/${d.periodo_medicao_id}`);
   return { ok: true, producaoId: result.id, ...(result.aviso ? { aviso: result.aviso } : {}) };
+}
+
+// ============================================================================
+// "Informar valor" — valor em reais de um lançamento que já existe (migration 0271)
+// ============================================================================
+
+export type DefinirValorProducaoState = { ok: true } | { ok: false; error: string } | null;
+
+const DEFINIR_VALOR_SCHEMA = z.object({
+  producaoId: z.string().trim().guid("Lançamento inválido."),
+  periodoId: z.string().trim().guid("Período inválido."),
+  valor: VALOR_UNITARIO_NUMERO,
+});
+
+/**
+ * Server Action — informa ou troca o valor unitário de uma produção. Só quem vê valor (`podeVerValor`, a mesma função
+ * que mostra o botão na lista); o banco confere de novo (`producao_definir_valor`: permissão, período aberto, 2 casas).
+ */
+export async function definirValorProducaoAction(
+  _prev: DefinirValorProducaoState,
+  formData: FormData
+): Promise<DefinirValorProducaoState> {
+  await requireUser();
+  const obraId = await requireActiveObra();
+  if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+  if (!(await podeVerValor(obraId))) {
+    return { ok: false, error: "Você não tem permissão para informar o valor em reais." };
+  }
+
+  const parsed = DEFINIR_VALOR_SCHEMA.safeParse({
+    producaoId: String(formData.get("producaoId") ?? ""),
+    periodoId: String(formData.get("periodoId") ?? ""),
+    valor: parseFormNumber(formData.get("valor_unitario")),
+  });
+  if (!parsed.success) {
+    const valorInvalido = parsed.error.issues.find((i) => i.path[0] === "valor");
+    return { ok: false, error: valorInvalido ? valorInvalido.message : "Lançamento ou período inválido." };
+  }
+
+  const { producaoId, periodoId, valor } = parsed.data;
+  const result = await definirValorProducao(producaoId, valor);
+  if (result.error) return { ok: false, error: result.error };
+
+  revalidatePath(`/producao/${periodoId}`);
+  return { ok: true };
 }
 
 // ============================================================================

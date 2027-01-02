@@ -22,6 +22,14 @@ import { TRECHO_BASE_FIELDS, trechoKmRefine } from "../schema";
 // T-29 form schema — PRODUCAO_ETAPA_FORM_SCHEMA
 // ----------------------------------------------------------------------------
 
+/** Valor unitário em reais: usado no formulário de lançamento e no "Informar valor" da lista. */
+export const VALOR_UNITARIO_NUMERO = z
+  .number({ error: msgTipo("Valor unitário deve ser numérico") })
+  .nonnegative("Valor unitário deve ser ≥ 0")
+  .max(1_000_000, "Valor unitário máximo: 1.000.000")
+  // O banco (`producao_definir_valor`) recusa mais de 2 casas; tolerância para o ruído de ponto flutuante.
+  .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Valor unitário aceita no máximo 2 casas decimais");
+
 /**
  * Schema do form de Produção por Etapa (T-29).
  *
@@ -56,14 +64,7 @@ export const PRODUCAO_ETAPA_FORM_SCHEMA = TRECHO_BASE_FIELDS.extend({
     .trim()
     .min(1, "Unidade é obrigatória")
     .refine(isProducaoUnidade, "Unidade inválida"),
-  valor_unitario: z
-    .number({ error: msgTipo("Valor unitário deve ser numérico") })
-    .nonnegative("Valor unitário deve ser ≥ 0")
-    .max(1_000_000, "Valor unitário máximo: 1.000.000")
-    // O banco (`producao_definir_valor`) recusa mais de 2 casas; tolerância para o ruído de ponto flutuante.
-    .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Valor unitário aceita no máximo 2 casas decimais")
-    .optional()
-    .or(z.literal("").transform(() => undefined)),
+  valor_unitario: VALOR_UNITARIO_NUMERO.optional().or(z.literal("").transform(() => undefined)),
 })
   .refine(trechoKmRefine, {
     message: "KM final deve ser maior ou igual ao inicial",

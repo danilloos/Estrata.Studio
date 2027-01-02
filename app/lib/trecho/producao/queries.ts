@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger";
 import { createServerClient } from "@/lib/supabase-server";
 import { resolveTenantId } from "@/lib/tenant";
 import { requireUser } from "@/lib/auth";
+import { mensagemErroBanco, type MensagensErroBanco } from "@/lib/db/erro";
 import {
   isEtapaServico,
   isProducaoUnidade,
@@ -20,8 +21,14 @@ import type { TrechoInsertPayload } from "../schema";
 import { PRODUCAO_KPIS_ZERO } from "./schema";
 import { fetchTrechoMap, translatePgError, type TrechoJoinRow } from "../_shared";
 
-// A RPC `producao_definir_valor` falhou depois da inserção (o app não tem edição de valor; quem corrige é o administrador).
-const AVISO_SEM_VALOR = "O lançamento foi salvo sem o valor em reais. Avise o administrador.";
+// A RPC `producao_definir_valor` falhou depois da inserção: quem vê valor informa na lista de produção ("Informar valor").
+const AVISO_SEM_VALOR = "O lançamento foi salvo sem o valor em reais. O gestor ou o administrador informa o valor na lista de produção.";
+
+const MSG_ERRO_VALOR: MensagensErroBanco = {
+  rls: "Você não tem permissão para informar o valor em reais desta produção.",
+  checagem: "O valor não pode ser gravado: o período não está aberto ou o valor é inválido.",
+  padrao: "Não foi possível gravar o valor. Tente de novo.",
+};
 
 /**
  * Queries server-only de Produção por Etapa (T-29).
@@ -219,6 +226,20 @@ export async function createProducaoEtapa(
   }
 
   return { id: producaoRow.id };
+}
+
+/**
+ * Grava (ou troca) o valor unitário de uma produção já lançada. A RPC confere permissão (`pode_ver_valor_obra`),
+ * período aberto e o limite de 2 casas; a action já checou `podeVerValor`. Erro volta como frase em português.
+ */
+export async function definirValorProducao(producaoId: string, valor: number): Promise<{ error?: string }> {
+  const supabase = await createServerClient();
+  const { error } = await supabase.rpc("producao_definir_valor", { p_id: producaoId, p_valor: valor });
+  if (!error) return {};
+  logger.warn({ err: error }, "[trecho.definirValorProducao]");
+  // 22023 (mais de 2 casas) não tem classe própria em `classificarErroBanco`: o SQLSTATE decide.
+  if (error.code === "22023") return { error: "O valor aceita no máximo 2 casas decimais." };
+  return { error: mensagemErroBanco(error, MSG_ERRO_VALOR) };
 }
 
 function normalizeProducaoRow(

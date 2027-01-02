@@ -1,7 +1,7 @@
 import { getActiveObraId, listAccessibleObras, podeVerContratos, podeVerPreco, requireUser } from "@/lib/auth";
 import { listarContratos, listarEmpresas, type ContratoComServicos } from "@/lib/contratos/queries";
 import type { Empresa } from "@/lib/contratos/schema";
-import { formatTotal, rotuloValor, situacaoContrato, totalContrato } from "@/lib/domain/contrato";
+import { FUSO_CONTRATO, formatTotal, rotuloValor, situacaoContrato, totalContrato } from "@/lib/domain/contrato";
 import { formatDate, hojeLocal } from "@/lib/domain/format";
 import { ContratoForm } from "@/components/contratos/AcoesContrato";
 import { ContratosTabela, type LinhaContrato } from "@/components/contratos/ContratosTabela";
@@ -14,8 +14,6 @@ import { ErrorState } from "@/components/ui/ErrorState";
  * concessão (administrador e gestor) lê e cadastra; a pessoa ligada a uma empresa lê só os contratos dela, sem cadastrar. A RLS
  * decide o que cada um recebe; esta tela só escolhe o que mostrar.
  */
-
-const FUSO_CONTRATO = "America/Bahia";
 
 async function carregar(projetoId: string | null): Promise<{ contratos: ContratoComServicos[]; empresas: Empresa[] } | null> {
   try {

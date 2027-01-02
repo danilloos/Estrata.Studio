@@ -194,6 +194,29 @@ test("Contratos: gestor cadastra e importa preços com data-base nova; pessoa da
   await abrirPainel(o, "+ Nova produção");
   await expect(o.locator("#quantidade"), "O painel de produção devia abrir para o operador.").toBeVisible();
   await expect(o.locator("#valor_unitario"), "O operador não devia ver o campo de valor unitário.").toHaveCount(0);
+
+  // O operador lança a produção sem valor; o gestor informa o valor na lista. O operador não vê o botão.
+  await o.getByTestId("producao-trecho-rodovia").fill("BR-999");
+  await o.getByTestId("producao-trecho-km_inicial").fill("1");
+  await o.getByTestId("producao-trecho-km_final").fill("2");
+  await o.getByTestId("producao-trecho-latitude").fill("-12.5");
+  await o.getByTestId("producao-trecho-longitude").fill("-38.5");
+  await o.getByTestId("producao-empreiteira_id").selectOption({ index: 1 });
+  await o.getByTestId("producao-quantidade").fill("100");
+  await o.getByTestId("producao-submit").click();
+  await expect(o.getByTestId("producao-form-success"), "Esperava a produção do operador salva.").toBeVisible({ timeout: 30_000 });
+  await expect(o.getByText(/Informar valor|Alterar valor/), "O operador não devia ver 'Informar valor' na lista.").toHaveCount(0);
   await operador.ctx.close();
+
+  await abrir(g, urlPeriodo);
+  const listaProducao = g.getByTestId("producao-listagem");
+  await expect(listaProducao.getByRole("button", { name: "Informar valor" }), "O gestor devia ver 'Informar valor' na linha sem valor.").toBeVisible({ timeout: 30_000 });
+  await listaProducao.getByRole("button", { name: "Informar valor" }).click();
+  const valorDialogo = g.getByRole("dialog");
+  await valorDialogo.getByLabel("Valor unitário (R$)").fill("12,50");
+  await valorDialogo.getByRole("button", { name: "Gravar valor" }).click();
+  // 100 x 12,50 = 1.250,00
+  await expect(listaProducao, "A linha devia mostrar o valor depois de informar.").toContainText("R$ 1.250,00", { timeout: 30_000 });
+  await expect(listaProducao.getByRole("button", { name: "Alterar valor" })).toBeVisible();
   await gestor.ctx.close();
 });

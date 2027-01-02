@@ -104,7 +104,7 @@ describe("lerPlanilhaServicos", () => {
     expect(r.problemas[4].mensagem).toMatch(/preço.*4 casas/i);
   });
 
-  it("casas dentro do limite passam sem mudar o valor, inclusive número com ruído de ponto flutuante", async () => {
+  it("casas dentro do limite passam; o ruído de ponto flutuante sai antes de enviar ao banco (que recusa mais de 3 e 4 casas)", async () => {
     const bytes = await xlsx([
       CABECALHO,
       ["S-01", "Serviço de teste um", "m", 1.234, 12.3456, null], // exatamente 3 e 4 casas
@@ -117,8 +117,8 @@ describe("lerPlanilhaServicos", () => {
     expect(r.linhas.map((l) => [l.quantidade, l.preco])).toEqual([
       [1.234, 12.3456],
       [1234.567, 12.35],
-      [1, 12.350000000000001],
-      [0.30000000000000004, 0.30000000000000004],
+      [1, 12.35],
+      [0.3, 0.3],
     ]);
   });
 

@@ -19,6 +19,8 @@ import {
   formatMoeda,
   formatQuantidade,
 } from "@/lib/trecho/format";
+import type { PeriodoMedicaoStatus } from "@/lib/trecho/status";
+import { InformarValorProducao } from "./InformarValorProducao";
 import {
   TRECHO_SENTIDO_LABEL,
   TRECHO_PISTA_LABEL,
@@ -42,9 +44,11 @@ export interface ProducaoListagemProps {
   rows: ProducaoEtapaRow[];
   /** `podeVerValor` (lib/auth.ts), calculado na página. Sem ele, as colunas de valor não existem. */
   podeVerValor?: boolean;
+  /** Status do período. "Informar valor" só aparece com `aberto` (o banco só grava valor em período aberto). */
+  periodoStatus?: PeriodoMedicaoStatus;
 }
 
-export function ProducaoListagem({ rows, podeVerValor = false }: ProducaoListagemProps) {
+export function ProducaoListagem({ rows, podeVerValor = false, periodoStatus }: ProducaoListagemProps) {
   const [filtroEtapa, setFiltroEtapa] = useState<EtapaServicoFilterValue>(
     "todos"
   );
@@ -133,8 +137,22 @@ export function ProducaoListagem({ rows, podeVerValor = false }: ProducaoListage
             },
           ]
         : []),
+      // "Informar valor": mesma função que decide a coluna de valor (`podeVerValor`), e só com o período aberto.
+      ...(podeVerValor && periodoStatus === "aberto"
+        ? [
+            {
+              key: "acoes",
+              header: "Ações",
+              accessor: (r: ProducaoEtapaRow) => (
+                <InformarValorProducao producaoId={r.id} periodoId={r.periodo_medicao_id} valorAtual={r.valor_unitario} />
+              ),
+              align: "right" as const,
+              width: "190px",
+            },
+          ]
+        : []),
     ],
-    [podeVerValor]
+    [podeVerValor, periodoStatus]
   );
 
   return (

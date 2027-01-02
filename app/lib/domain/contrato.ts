@@ -13,6 +13,9 @@ export const SITUACAO_CONTRATO_BADGE: Record<SituacaoContrato, { status: StatusB
   encerrado: { status: "obsoleto", label: "Encerrado" },
 };
 
+/** Fuso em que "hoje" vale para a vigência do contrato. */
+export const FUSO_CONTRATO = "America/Bahia";
+
 const DIAS_AVISO = 60;
 
 function dias(iso: string): number {

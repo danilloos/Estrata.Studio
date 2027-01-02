@@ -80,7 +80,7 @@ describe("createProducaoEtapaAction — valor unitário", () => {
 
   it("lançamento salvo sem valor (RPC falhou): sucesso com aviso e a lista é revalidada", async () => {
     podeVerValorMock.mockResolvedValue(true);
-    const aviso = "O lançamento foi salvo sem o valor em reais. Avise o administrador.";
+    const aviso = "O lançamento foi salvo sem o valor em reais. O gestor ou o administrador informa o valor na lista de produção.";
     createProducaoEtapaMock.mockResolvedValue({ id: "pe1", aviso });
     const r = await createProducaoEtapaAction(null, fd({ valor_unitario: "12.5" }));
     expect(r).toEqual({ ok: true, producaoId: "pe1", aviso });

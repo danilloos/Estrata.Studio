@@ -97,8 +97,6 @@ function fraseDaFuncao(error: { code?: string | null; message?: string | null } 
   return /^\p{Lu}.*\.$/su.test(m) ? m : null;
 }
 
-const numero = (v: unknown): number => Number(v);
-
 /** Contratos que a pessoa lê (a RLS decide), com os serviços no preço vigente para o total. `null` = todas as concessões legíveis. */
 export async function listarContratos(projetoId: string | null): Promise<ContratoComServicos[]> {
   const supabase = await createServerClient();
@@ -118,7 +116,7 @@ export async function listarContratos(projetoId: string | null): Promise<Contrat
   const porContrato = new Map<string, ContratoComServicos["servicos"]>();
   for (const s of servicos.rows) {
     const lista = porContrato.get(s.contrato_id) ?? [];
-    lista.push({ quantidade: numero(s.quantidade), preco: s.preco == null ? null : numero(s.preco) });
+    lista.push({ quantidade: Number(s.quantidade), preco: s.preco == null ? null : Number(s.preco) });
     porContrato.set(s.contrato_id, lista);
   }
   return contratos.rows.map((c) => ({ ...c, servicos: porContrato.get(c.id) ?? [] }));
@@ -155,15 +153,15 @@ export async function obterContrato(id: string): Promise<ContratoDetalhe | null>
   const historico = new Map<string, PrecoHistorico[]>();
   for (const p of precos.rows) {
     const lista = historico.get(p.servico_id) ?? [];
-    lista.push({ data_base: p.data_base, preco: numero(p.preco) });
+    lista.push({ data_base: p.data_base, preco: Number(p.preco) });
     historico.set(p.servico_id, lista);
   }
   return {
     contrato,
     servicos: servicos.rows.map((s) => ({
       ...s,
-      quantidade: numero(s.quantidade),
-      preco: s.preco == null ? null : numero(s.preco),
+      quantidade: Number(s.quantidade),
+      preco: s.preco == null ? null : Number(s.preco),
       precos: historico.get(s.id) ?? [],
     })),
   };

@@ -1,5 +1,6 @@
 import "server-only";
 import { detectarMimeArquivo, MIME_XLSX } from "@/lib/anexo/tipo";
+import { semAcento } from "@/lib/domain/format";
 import { parseNumeroPtBr } from "@/lib/form/parse-form-value";
 import { logger } from "@/lib/logger";
 import { lerXlsx, type ValorXlsx } from "@/lib/planilha/ler_xlsx";
@@ -30,13 +31,6 @@ export interface PlanilhaServicos {
 const OBRIGATORIAS = ["codigo", "descricao", "unidade", "quantidade", "preco"] as const;
 
 const falha = (erro: string): PlanilhaServicos => ({ linhas: [], problemas: [], erro });
-
-const semAcento = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .trim()
-    .toLowerCase();
 
 function texto(v: ValorXlsx | undefined): string {
   if (v == null || typeof v === "object") return "";
@@ -156,8 +150,9 @@ export async function lerPlanilhaServicos(bytes: Buffer, nome: string): Promise<
       codigo,
       descricao,
       unidade: un as UnidadeServico,
-      quantidade: qtd as number,
-      preco: preco as number,
+      // Só tira o ruído de ponto flutuante que a conferência aceitou: o banco recusa mais de 3 e 4 casas.
+      quantidade: Number((qtd as number).toFixed(3)),
+      preco: Number((preco as number).toFixed(4)),
       aditivo: aditivo === "" ? null : aditivo,
       linha: l.numero,
     });

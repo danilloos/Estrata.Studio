@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { podeVerContratos, podeVerPreco, requireUser } from "@/lib/auth";
 import { listarEmpresas, obterContrato, type ContratoDetalhe } from "@/lib/contratos/queries";
 import { ID_SCHEMA, type Empresa } from "@/lib/contratos/schema";
-import { SITUACAO_CONTRATO_BADGE, formatTotal, rotuloValor, situacaoContrato, totalContrato } from "@/lib/domain/contrato";
+import { FUSO_CONTRATO, SITUACAO_CONTRATO_BADGE, formatTotal, rotuloValor, situacaoContrato, totalContrato } from "@/lib/domain/contrato";
 import { formatDate, formatTimestamp, hojeLocal } from "@/lib/domain/format";
 import { ContratoForm, EncerrarContrato, NovoPreco, NovoServico } from "@/components/contratos/AcoesContrato";
 import { ImportarServicos } from "@/components/contratos/ImportarServicos";
@@ -19,8 +19,6 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
  * concessão do contrato cadastra serviço e preço, importa a planilha, edita e encerra; a pessoa ligada à empresa só lê.
  * Contrato que não existe ou que a RLS esconde dá 404.
  */
-
-const FUSO_CONTRATO = "America/Bahia";
 
 async function carregar(id: string): Promise<{ detalhe: ContratoDetalhe | null; empresas: Empresa[] } | null> {
   try {

@@ -69,7 +69,7 @@ vi.mock("../../_shared", async (orig) => {
   };
 });
 
-import { createProducaoEtapa, listProducaoByPeriodo } from "../queries";
+import { createProducaoEtapa, definirValorProducao, listProducaoByPeriodo } from "../queries";
 import type { ProducaoEtapaInsertPayload } from "../schema";
 
 const linha = {
@@ -171,6 +171,30 @@ describe("createProducaoEtapa — valor só pela RPC", () => {
     const r = await createProducaoEtapa("o1", trechoPayload, producaoPayload(12.5));
     expect(r.id).toBe("producao_etapa-novo");
     expect(r.error).toBeUndefined();
-    expect(r.aviso).toBe("O lançamento foi salvo sem o valor em reais. Avise o administrador.");
+    expect(r.aviso).toBe("O lançamento foi salvo sem o valor em reais. O gestor ou o administrador informa o valor na lista de produção.");
+  });
+});
+
+describe("definirValorProducao — valor depois do lançamento, pela RPC", () => {
+  it("chama producao_definir_valor com o id e o valor", async () => {
+    const r = await definirValorProducao("pe1", 12.5);
+    expect(r).toEqual({});
+    expect(h.rpc).toHaveBeenCalledWith("producao_definir_valor", { p_id: "pe1", p_valor: 12.5 });
+  });
+
+  it.each([
+    ["42501", /permiss/i],
+    ["23514", /fechado|aberto|inv/i],
+    ["22023", /2 casas/i],
+  ])("erro %s do banco vira frase em português", async (code, frase) => {
+    h.rpcResult.error = { code, message: "x" };
+    const r = await definirValorProducao("pe1", 12.5);
+    expect(r.error).toMatch(frase);
+  });
+
+  it("erro desconhecido: frase padrão", async () => {
+    h.rpcResult.error = { code: "XX000", message: "x" };
+    const r = await definirValorProducao("pe1", 12.5);
+    expect(r.error).toMatch(/não foi possível/i);
   });
 });

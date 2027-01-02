@@ -279,7 +279,7 @@ describe("ProducaoFormPanel", () => {
     });
 
     it("salvo sem valor (aviso): mostra o aviso, limpa o formulário e um segundo Salvar não envia de novo", async () => {
-      const aviso = "O lançamento foi salvo sem o valor em reais. Avise o administrador.";
+      const aviso = "O lançamento foi salvo sem o valor em reais. O gestor ou o administrador informa o valor na lista de produção.";
       createProducaoEtapaActionMock.mockResolvedValueOnce({ ok: true, producaoId: "pe-new", aviso });
       renderAberto(<ProducaoFormPanel {...DEFAULT_PROPS} podeVerValor />);
       await fillValidForm();

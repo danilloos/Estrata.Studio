@@ -123,13 +123,14 @@ export default async function PeriodoDetalhePage(
         podeReabrir={podeReabrir}
         aplicacoesAbertas={aplicacoesAbertas.length}
         podeVerValor={verValor}
+        lancamentosSemValor={verValor ? rows.filter((r) => r.valor_unitario === null).length : 0}
       />
       <AplicacoesAbertasDoPeriodo aplicacoes={aplicacoesAbertas} />
 
       {/* Form de nova produção (desabilita se período não-aberto) */}
 
       {/* Listagem agrupada por etapa */}
-      <ProducaoListagem rows={rows} podeVerValor={verValor} />
+      <ProducaoListagem rows={rows} podeVerValor={verValor} periodoStatus={periodo.status} />
     </div>
   );
 }

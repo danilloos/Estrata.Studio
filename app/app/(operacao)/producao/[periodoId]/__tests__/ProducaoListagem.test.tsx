@@ -1,6 +1,11 @@
-import { describe, it, expect } from "vitest";
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { ProducaoListagem } from "../ProducaoListagem";
+
+const definirValorProducaoActionMock = vi.fn();
+vi.mock("../actions", () => ({
+  definirValorProducaoAction: (prev: unknown, fd: FormData) => definirValorProducaoActionMock(prev, fd),
+}));
 import type { ProducaoEtapaRow } from "@/lib/trecho/producao/schema";
 
 /**
@@ -192,5 +197,60 @@ describe("ProducaoListagem", () => {
     expect(
       screen.getByText(/Nenhuma produção para "Capa asfáltica"/)
     ).toBeInTheDocument();
+  });
+});
+
+describe("ProducaoListagem — Informar valor", () => {
+  beforeEach(() => {
+    definirValorProducaoActionMock.mockReset();
+    definirValorProducaoActionMock.mockResolvedValue({ ok: true });
+  });
+
+  it("gestor, período aberto: 'Informar valor' na linha sem valor e 'Alterar valor' na que tem", () => {
+    render(
+      <ProducaoListagem
+        rows={[buildRow({ id: "pe-1", valor_unitario: null }), buildRow({ id: "pe-2", valor_unitario: 10 })]}
+        podeVerValor
+        periodoStatus="aberto"
+      />
+    );
+    expect(screen.getByTestId("producao-valor-abrir-pe-1")).toHaveTextContent("Informar valor");
+    expect(screen.getByTestId("producao-valor-abrir-pe-2")).toHaveTextContent("Alterar valor");
+  });
+
+  it("operador: sem botão", () => {
+    render(<ProducaoListagem rows={[buildRow({ valor_unitario: null })]} periodoStatus="aberto" />);
+    expect(screen.queryByTestId("producao-valor-abrir-pe-1")).toBeNull();
+    expect(screen.queryByText(/informar valor|alterar valor/i)).toBeNull();
+  });
+
+  it.each(["fechado", "cancelado", "em_fechamento"] as const)("período %s: sem botão", (status) => {
+    render(<ProducaoListagem rows={[buildRow({ valor_unitario: null })]} podeVerValor periodoStatus={status} />);
+    expect(screen.queryByTestId("producao-valor-abrir-pe-1")).toBeNull();
+  });
+
+  it("envia o valor digitado com o id do lançamento e do período e fecha o diálogo", async () => {
+    render(
+      <ProducaoListagem rows={[buildRow({ valor_unitario: null })]} podeVerValor periodoStatus="aberto" />
+    );
+    fireEvent.click(screen.getByTestId("producao-valor-abrir-pe-1"));
+    fireEvent.change(screen.getByLabelText("Valor unitário (R$)"), { target: { value: "12,50" } });
+    fireEvent.click(screen.getByTestId("producao-valor-salvar"));
+    await waitFor(() => expect(definirValorProducaoActionMock).toHaveBeenCalledTimes(1));
+    const fd = definirValorProducaoActionMock.mock.calls[0][1] as FormData;
+    expect(fd.get("producaoId")).toBe("pe-1");
+    expect(fd.get("periodoId")).toBe("p-1");
+    expect(fd.get("valor_unitario")).toBe("12,50");
+    await waitFor(() => expect(screen.queryByLabelText("Valor unitário (R$)")).toBeNull());
+  });
+
+  it("recusa da action: mostra a frase e mantém o diálogo aberto", async () => {
+    definirValorProducaoActionMock.mockResolvedValue({ ok: false, error: "O período não está aberto." });
+    render(<ProducaoListagem rows={[buildRow({ valor_unitario: null })]} podeVerValor periodoStatus="aberto" />);
+    fireEvent.click(screen.getByTestId("producao-valor-abrir-pe-1"));
+    fireEvent.change(screen.getByLabelText("Valor unitário (R$)"), { target: { value: "5" } });
+    fireEvent.click(screen.getByTestId("producao-valor-salvar"));
+    expect(await screen.findByText("O período não está aberto.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Valor unitário (R$)")).toBeInTheDocument();
   });
 });
