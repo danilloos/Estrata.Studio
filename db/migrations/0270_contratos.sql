@@ -23,8 +23,12 @@
 -- compostas mantêm os três iguais. A chave do preço para o serviço não tem ação de cascata: apagar serviço com preço dá 23503.
 --
 -- Desfazer: apagar a função `contrato_importar_servicos`, a visão `contrato_servico_vigente`, as funções `contrato_vigente` (duas),
--- `contratos_da_empresa`, `projetos_ve_preco`, `fn_contrato_imutavel`, `fn_contrato_preco_imutavel` e `fn_contrato_mesmo_cliente`, e as quatro tabelas, nesta
--- ordem: preço, serviço, contrato, usuario_empresa.
+-- `contratos_da_empresa`, `projetos_ve_preco`, `fn_contrato_imutavel`, `fn_contrato_preco_imutavel`, `fn_contrato_servico_chave_imutavel`, `fn_contrato_mesmo_cliente` e
+-- `usinas_da_pessoa`, a política `usina_select_empresa` em `usina`, e as quatro tabelas, nesta ordem: preço, serviço, contrato, usuario_empresa.
+--
+-- Além do acima: a pessoa ligada a uma usina lê a linha da própria usina (política `usina_select_empresa`, aditiva); o vínculo
+-- pessoa-empresa é único e auditado; código, unidade e aditivo do serviço não mudam depois que ele tem preço; a importação recusa preço
+-- com mais de 4 casas e quantidade com mais de 3, em vez de arredondar.
 
 -- ---------------------------------------------------------------------------
 -- 1. Vínculo pessoa-empresa
@@ -35,7 +39,8 @@ create table public.usuario_empresa (
   user_id uuid not null references public.app_user(id) on delete cascade,
   empreiteira_id uuid references public.empreiteira(id) on delete cascade,
   usina_id uuid references public.usina(id) on delete cascade,
-  constraint usuario_empresa_uma_empresa_check check (num_nonnulls(empreiteira_id, usina_id) = 1)
+  constraint usuario_empresa_uma_empresa_check check (num_nonnulls(empreiteira_id, usina_id) = 1),
+  constraint usuario_empresa_uk unique nulls not distinct (user_id, empreiteira_id, usina_id)
 );
 create index ix_usuario_empresa_tenant on public.usuario_empresa (tenant_id);
 create index ix_usuario_empresa_user on public.usuario_empresa (user_id);
@@ -170,6 +175,23 @@ $$;
 revoke all on function public.contratos_da_empresa() from public, anon;
 grant execute on function public.contratos_da_empresa() to authenticated, service_role;
 
+-- Usinas às quais a pessoa está ligada em `usuario_empresa`. Definer: a política de `usina` chama esta função.
+create function public.usinas_da_pessoa() returns setof uuid
+    language sql stable security definer
+    set search_path to 'public'
+    as $$
+  select ue.usina_id
+    from public.usuario_empresa ue
+   where ue.user_id = (select auth.uid()) and ue.usina_id is not null
+     and ue.tenant_id = (select public.current_tenant_id())
+$$;
+revoke all on function public.usinas_da_pessoa() from public, anon;
+grant execute on function public.usinas_da_pessoa() to authenticated, service_role;
+
+-- A pessoa ligada a uma usina lê a linha dela (o nome no contrato). Política aditiva: não tira nem dá leitura de outras usinas.
+create policy usina_select_empresa on public.usina for select to authenticated
+  using (tenant_id = (select public.current_tenant_id()) and excluido_em is null and id in (select public.usinas_da_pessoa()));
+
 alter table public.usuario_empresa enable row level security;
 alter table public.contrato enable row level security;
 alter table public.contrato_servico enable row level security;
@@ -285,6 +307,25 @@ create trigger trg_contrato_imutavel before update on public.contrato
 create trigger trg_contrato_servico_imutavel before update on public.contrato_servico
   for each row execute function public.fn_contrato_imutavel();
 
+-- Depois que o serviço tem preço, código, unidade e aditivo não mudam (a descrição e a quantidade seguem editáveis). Quem precisa de
+-- outro código ou unidade cria o serviço de novo, por aditivo. O chamador privilegiado passa (migração, cascata).
+-- Invoker de propósito, como `fn_contrato_imutavel`: `fn_chamador_privilegiado` precisa ver quem chama. Quem altera o serviço já lê os preços dele.
+create function public.fn_contrato_servico_chave_imutavel() returns trigger
+    language plpgsql
+    set search_path to ''
+    as $$
+begin
+  if (new.codigo is distinct from old.codigo or new.unidade is distinct from old.unidade or new.aditivo is distinct from old.aditivo)
+     and exists (select 1 from public.contrato_servico_preco p where p.servico_id = old.id)
+     and not public.fn_chamador_privilegiado(tg_relid) then
+    raise exception 'Código, unidade e aditivo do serviço não mudam depois que ele tem preço.' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+revoke all on function public.fn_contrato_servico_chave_imutavel() from public, anon, authenticated;
+create trigger trg_contrato_servico_chave_imutavel before update on public.contrato_servico
+  for each row execute function public.fn_contrato_servico_chave_imutavel();
+
 -- A empresa (empreiteira ou usina) e a pessoa do vínculo são do mesmo cliente da linha. As chaves estrangeiras simples não olham o
 -- cliente e rodam sem RLS, então a checagem é aqui. Definer: lê as tabelas sem depender do acesso de quem grava.
 create function public.fn_contrato_mesmo_cliente() returns trigger
@@ -323,6 +364,9 @@ create trigger trg_contrato_servico_preco_imutavel before update or delete on pu
   for each row execute function public.fn_contrato_preco_imutavel();
 
 -- Auditoria: a `fn_auditoria_pavimento` (0268) lê a concessão de `projeto_id` e guarda o valor anterior.
+-- O vínculo dá acesso a preço: quem ligou quem fica na trilha. A função comum (`fn_auditoria`) serve: a tabela não tem concessão.
+create trigger trg_audit_usuario_empresa after insert or delete or update on public.usuario_empresa
+  for each row execute function public.fn_auditoria();
 create trigger trg_audit_contrato after insert or delete or update on public.contrato
   for each row execute function public.fn_auditoria_pavimento();
 create trigger trg_audit_contrato_servico after insert or delete or update on public.contrato_servico
@@ -406,6 +450,13 @@ begin
     v_preco := (l ->> 'preco')::numeric;
     if v_cod is null or v_cod = '' then
       raise exception 'Serviço sem código.' using errcode = '22023';
+    end if;
+    -- Casas a mais não se arredondam em silêncio: a coluna aceita 4 casas no preço e 3 na quantidade.
+    if v_preco is not null and v_preco <> round(v_preco, 4) then
+      raise exception 'Preço com casas demais para o serviço %: no máximo 4 casas decimais.', v_cod using errcode = '22023';
+    end if;
+    if v_qtd is not null and v_qtd <> round(v_qtd, 3) then
+      raise exception 'Quantidade com casas demais para o serviço %: no máximo 3 casas decimais.', v_cod using errcode = '22023';
     end if;
     if v_un is null or v_un not in ('m', 'm2', 'm3', 't', 'tkm', 'vb') then
       raise exception 'Unidade inválida para o serviço %: use m, m2, m3, t, tkm ou vb.', v_cod using errcode = '22023';

@@ -36387,7 +36387,8 @@ create function pg_temp.ct_u(p_l text) returns text language sql as $$
   select case p_l when 'A' then '00000000-0000-0000-0000-0000000a0100' when 'G' then '00000000-0000-0000-0000-0000000a0f03'
                   when 'O' then '00000000-0000-0000-0000-0000000a0f04' when 'R' then '00000000-0000-0000-0000-0000000a0f05'
                   when 'F' then '00000000-0000-0000-0000-0000000a0f06' when 'L' then '00000000-0000-0000-0000-0000000a0226'
-                  when 'PA' then '00000000-0000-0000-0000-0000000a0270' when 'PB' then '00000000-0000-0000-0000-0000000a0271' end $$;
+                  when 'PA' then '00000000-0000-0000-0000-0000000a0270' when 'PB' then '00000000-0000-0000-0000-0000000a0271'
+                  when 'PC' then '00000000-0000-0000-0000-0000000a0272' when 'PD' then '00000000-0000-0000-0000-0000000a0273' end $$;
 -- Roda o comando como o papel (cliente A); devolve o texto do primeiro valor ou 'E:<SQLSTATE>:<mensagem>'.
 create function pg_temp.ct_msg(p_l text, p_sql text) returns text language plpgsql as $$
 declare v text;
@@ -36463,11 +36464,14 @@ end $$;
 
 -- C1656:operador, laboratório, leitor e fiscalização leem zero linhas de contrato, serviço, preço e da visão.
 do $$
-declare r text; ok boolean;
+declare r text; n_memb int; ok boolean;
 begin
-  select string_agg(l || '=' || pg_temp.ct_cont(l, '00000000-0000-0000-0000-00000000c950'), ' ' order by l) into r from unnest(array['O', 'L', 'R', 'F']) l;
-  ok := r = 'F=0/0/0/0 L=0/0/0/0 O=0/0/0/0 R=0/0/0/0';
-  perform pg_temp.tp_res('C1656_0270_outros_papeis_nao_leem', coalesce(ok, false), r);
+  -- Controle positivo: o gestor (G) lê as mesmas linhas, e leitor e laboratório têm vínculo na concessão; sem isso o zero poderia valer por falta de vínculo.
+  select string_agg(l || '=' || pg_temp.ct_cont(l, '00000000-0000-0000-0000-00000000c950'), ' ' order by l) into r from unnest(array['O', 'L', 'R', 'F', 'G']) l;
+  select count(*) into n_memb from public.projeto_membership where projeto_id = '00000000-0000-0000-0000-00000000c950'
+     and user_id in (pg_temp.ct_u('O')::uuid, pg_temp.ct_u('L')::uuid, pg_temp.ct_u('R')::uuid, pg_temp.ct_u('F')::uuid, pg_temp.ct_u('G')::uuid);
+  ok := r = 'F=0/0/0/0 G=4/2/2/2 L=0/0/0/0 O=0/0/0/0 R=0/0/0/0' and n_memb = 5;
+  perform pg_temp.tp_res('C1656_0270_outros_papeis_nao_leem', coalesce(ok, false), r || ' · vínculos=' || n_memb);
 exception when others then perform pg_temp.tp_res('C1656_0270_outros_papeis_nao_leem', false, 'erro: ' || sqlerrm);
 end $$;
 
@@ -36617,6 +36621,73 @@ begin
     format('contrato/empreiteira B=%s · contrato/usina B=%s · vínculo/empreiteira B=%s · vínculo/usina B=%s · pessoa de B=%s · contratos gravados=%s · vínculos=%s',
       left(c1, 30), left(c2, 30), left(u1, 30), left(u2, 30), left(u3, 30), n_c, n_u));
 exception when others then perform pg_temp.tp_res('C1664_0270_empresa_e_pessoa_do_mesmo_cliente', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1665:o vínculo pessoa-empresa deixa rastro na auditoria (quem ligou quem) e a mesma pessoa não liga duas vezes à mesma empresa (23505).
+do $$
+declare pc text := '00000000-0000-0000-0000-0000000a0272'; dup text; n_aud int; autor text; ok boolean;
+begin
+  dup := pg_temp.ct_msg('A', format($q$insert into public.usuario_empresa (tenant_id, user_id, empreiteira_id) values ('00000000-0000-0000-0000-0000000000a1', %L, %L) returning id::text$q$, pc, pg_temp.ct_id(2)));
+  select count(*), max(user_id::text) into n_aud, autor from public.auditoria
+   where entidade_tipo = 'usuario_empresa' and acao = 'INSERT' and depois ->> 'user_id' = pc and tenant_id = '00000000-0000-0000-0000-0000000000a1';
+  ok := dup like 'E:23505:%' and n_aud = 1 and autor = pg_temp.ct_u('A');
+  perform pg_temp.tp_res('C1665_0270_vinculo_auditado_e_unico', coalesce(ok, false), format('repetido=%s · linhas na auditoria=%s · autor=%s', left(dup, 40), n_aud, autor));
+exception when others then perform pg_temp.tp_res('C1665_0270_vinculo_auditado_e_unico', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1666:a pessoa ligada a uma usina lê a linha da própria usina (o nome) e o contrato dela, e zero outras usinas.
+do $$
+declare ua uuid := '00000000-0000-0000-0000-000000171fa1'; propria text; outras text; contrato text; n_usinas int; ok boolean;
+begin
+  insert into public.app_user (id, tenant_id, nome, email, is_tenant_admin)
+  values (pg_temp.ct_u('PD')::uuid, '00000000-0000-0000-0000-0000000000a1', 'TESTE pessoa usina', 'ct-pd@pavicycle.test', false);
+  insert into public.usuario_empresa (tenant_id, user_id, usina_id) values ('00000000-0000-0000-0000-0000000000a1', pg_temp.ct_u('PD')::uuid, ua);
+  insert into public.contrato (tenant_id, projeto_id, numero, vig_ini, vig_fim, usina_id)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', 'TESTE-USI', '2027-01-01', '2027-12-31', ua);
+  select count(*) into n_usinas from public.usina where tenant_id = '00000000-0000-0000-0000-0000000000a1' and id <> ua and excluido_em is null;
+  propria := pg_temp.ct_msg('PD', format('select count(*)::text from public.usina where id = %L', ua));
+  outras := pg_temp.ct_msg('PD', format('select count(*)::text from public.usina where id <> %L', ua));
+  contrato := pg_temp.ct_msg('PD', 'select count(*)::text from public.contrato');
+  ok := propria = '1' and outras = '0' and contrato = '1' and n_usinas > 0;
+  perform pg_temp.tp_res('C1666_0270_pessoa_da_usina_le_a_propria_usina', coalesce(ok, false),
+    format('própria=%s · outras=%s (existem %s) · contratos=%s', propria, outras, n_usinas, contrato));
+exception when others then perform pg_temp.tp_res('C1666_0270_pessoa_da_usina_le_a_propria_usina', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1667:depois que o serviço tem preço, código, unidade e aditivo não mudam (23514); descrição e quantidade seguem editáveis; antes do preço tudo muda; o dono da tabela passa.
+do $$
+declare s uuid := pg_temp.ct_id(23); antes text; cod text; un text; adt text; descr text; qtd text; dono text; ok boolean;
+begin
+  insert into public.contrato_servico (id, tenant_id, projeto_id, contrato_id, codigo, descricao, unidade, quantidade)
+  values (s, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000c950', pg_temp.ct_id(10), 'Z1', 'TESTE Z', 'm2', 10);
+  antes := pg_temp.ct_msg('G', format($q$update public.contrato_servico set codigo = 'Z0', unidade = 'm3' where id = %L returning id::text$q$, s));
+  perform pg_temp.ct_preco('G', s, '2027-01-01', 5);
+  cod := pg_temp.ct_msg('G', format($q$update public.contrato_servico set codigo = 'Z9' where id = %L returning id::text$q$, s));
+  un := pg_temp.ct_msg('G', format($q$update public.contrato_servico set unidade = 't' where id = %L returning id::text$q$, s));
+  adt := pg_temp.ct_msg('G', format($q$update public.contrato_servico set aditivo = 'ADT 9' where id = %L returning id::text$q$, s));
+  descr := pg_temp.ct_msg('G', format($q$update public.contrato_servico set descricao = 'TESTE Z novo' where id = %L returning id::text$q$, s));
+  qtd := pg_temp.ct_msg('G', format($q$update public.contrato_servico set quantidade = 11 where id = %L returning id::text$q$, s));
+  update public.contrato_servico set codigo = 'Z8' where id = s;
+  dono := (select codigo from public.contrato_servico where id = s);
+  ok := pg_temp.pv_ok(antes) and cod like 'E:23514:%' and un like 'E:23514:%' and adt like 'E:23514:%' and pg_temp.pv_ok(descr) and pg_temp.pv_ok(qtd) and dono = 'Z8';
+  perform pg_temp.tp_res('C1667_0270_servico_com_preco_nao_muda_codigo_unidade_aditivo', coalesce(ok, false),
+    format('antes do preço=%s · código=%s · unidade=%s · aditivo=%s · descrição=%s · quantidade=%s · dono=%s', left(antes, 8), left(cod, 30), left(un, 30), left(adt, 30), left(descr, 8), left(qtd, 8), dono));
+exception when others then perform pg_temp.tp_res('C1667_0270_servico_com_preco_nao_muda_codigo_unidade_aditivo', false, 'erro: ' || sqlerrm);
+end $$;
+
+-- C1668:a importação recusa (22023, com o código) preço com mais de 4 casas e quantidade com mais de 3, sem arredondar; 4 e 3 casas entram.
+do $$
+declare ci uuid := pg_temp.ct_id(14); p5 text; q4 text; pmin text; bom text; n_ruim int; ok boolean;
+begin
+  p5 := pg_temp.ct_importar('G', '2028-01-01', jsonb_build_array(pg_temp.ct_linha('R1', 'm', 1.00005)));
+  q4 := pg_temp.ct_importar('G', '2028-01-01', jsonb_build_array(jsonb_set(pg_temp.ct_linha('R2', 'm', 1), '{quantidade}', '1.0005'::jsonb)));
+  pmin := pg_temp.ct_importar('G', '2028-01-01', jsonb_build_array(pg_temp.ct_linha('R3', 'm', 0.00001)));
+  select count(*) into n_ruim from public.contrato_servico where contrato_id = ci and codigo in ('R1', 'R2', 'R3');
+  bom := pg_temp.ct_importar('G', '2028-01-01', jsonb_build_array(jsonb_set(pg_temp.ct_linha('R4', 'm', 10.1234), '{quantidade}', '5.123'::jsonb)));
+  ok := p5 like 'E:22023:%R1%' and q4 like 'E:22023:%R2%' and pmin like 'E:22023:%R3%' and n_ruim = 0 and bom::jsonb = '{"criados": 1, "precos": 1}'::jsonb;
+  perform pg_temp.tp_res('C1668_0270_importar_recusa_casas_demais', coalesce(ok, false),
+    format('preço 5 casas=%s · quantidade 4 casas=%s · preço 0,00001=%s · gravados=%s · 4 e 3 casas=%s', left(p5, 60), left(q4, 60), left(pmin, 60), n_ruim, left(bom, 40)));
+exception when others then perform pg_temp.tp_res('C1668_0270_importar_recusa_casas_demais', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------
