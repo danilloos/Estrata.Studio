@@ -83,4 +83,59 @@ describe("lerPlanilhaServicos", () => {
     const r = await lerPlanilhaServicos(await xlsx([CABECALHO]), "teste.xlsx");
     expect(r.erro).toMatch(/nenhum serviço/i);
   });
+
+  // A planilha não arredonda: o que o banco recusaria aparece na prévia, com a linha.
+  it("mais de 4 casas no preço e mais de 3 na quantidade viram problema com a linha (célula número e texto com vírgula)", async () => {
+    const bytes = await xlsx([
+      CABECALHO,
+      ["S-01", "Serviço de teste um", "m", 10, 1.00005, null], // linha 2: número, 5 casas
+      ["S-02", "Serviço de teste dois", "m", 10, "1,00005", null], // linha 3: texto com vírgula, 5 casas
+      ["S-03", "Serviço de teste três", "m", 0.0004, 5, null], // linha 4: quantidade 4 casas
+      ["S-04", "Serviço de teste quatro", "m", "2,5005", 5, null], // linha 5: quantidade texto 4 casas
+      ["S-05", "Serviço de teste cinco", "m", 10, 0.00001, null], // linha 6: preço 5 casas (não passa como zero)
+    ]);
+    const r = await lerPlanilhaServicos(bytes, "teste.xlsx");
+    expect(r.linhas).toEqual([]);
+    expect(r.problemas.map((p) => p.linha)).toEqual([2, 3, 4, 5, 6]);
+    expect(r.problemas[0].mensagem).toMatch(/preço.*4 casas/i);
+    expect(r.problemas[1].mensagem).toMatch(/preço.*4 casas/i);
+    expect(r.problemas[2].mensagem).toMatch(/quantidade.*3 casas/i);
+    expect(r.problemas[3].mensagem).toMatch(/quantidade.*3 casas/i);
+    expect(r.problemas[4].mensagem).toMatch(/preço.*4 casas/i);
+  });
+
+  it("casas dentro do limite passam sem mudar o valor, inclusive número com ruído de ponto flutuante", async () => {
+    const bytes = await xlsx([
+      CABECALHO,
+      ["S-01", "Serviço de teste um", "m", 1.234, 12.3456, null], // exatamente 3 e 4 casas
+      ["S-02", "Serviço de teste dois", "m", "1.234,567", "12,35", null], // texto com vírgula
+      ["S-03", "Serviço de teste três", "m", 1, 12.350000000000001, null], // ruído de float, ex.: resultado de fórmula
+      ["S-04", "Serviço de teste quatro", "m", 0.1 + 0.2, 0.1 + 0.2, null], // 0,30000000000000004
+    ]);
+    const r = await lerPlanilhaServicos(bytes, "teste.xlsx");
+    expect(r.problemas).toEqual([]);
+    expect(r.linhas.map((l) => [l.quantidade, l.preco])).toEqual([
+      [1.234, 12.3456],
+      [1234.567, 12.35],
+      [1, 12.350000000000001],
+      [0.30000000000000004, 0.30000000000000004],
+    ]);
+  });
+
+  it("valor acima do que cabe no banco vira problema com a linha; zero e negativo também", async () => {
+    const bytes = await xlsx([
+      CABECALHO,
+      ["S-01", "Serviço de teste um", "m", 10, 1e12, null], // linha 2: preço acima de PRECO_MAX
+      ["S-02", "Serviço de teste dois", "m", 1e11, 5, null], // linha 3: quantidade acima de QUANTIDADE_MAX
+      ["S-03", "Serviço de teste três", "m", 10, -1, null], // linha 4: negativo
+      ["S-04", "Serviço de teste quatro", "m", 10, 0, null], // linha 5: zero
+    ]);
+    const r = await lerPlanilhaServicos(bytes, "teste.xlsx");
+    expect(r.linhas).toEqual([]);
+    expect(r.problemas.map((p) => p.linha)).toEqual([2, 3, 4, 5]);
+    expect(r.problemas[0].mensagem).toMatch(/preço.*grande demais/i);
+    expect(r.problemas[1].mensagem).toMatch(/quantidade.*grande demais/i);
+    expect(r.problemas[2].mensagem).toMatch(/preço.*maior que zero/i);
+    expect(r.problemas[3].mensagem).toMatch(/preço.*maior que zero/i);
+  });
 });

@@ -21,10 +21,10 @@ import { ROTULO_UNIDADE, UNIDADES_SERVICO, type Empresa } from "@/lib/contratos/
  * (`podeVerPreco`, a mesma função da action); a action confere de novo e o banco também.
  */
 
-type Retorno = { ok: true; id?: string } | ErroAcao;
+type Retorno = { ok: true; id?: string; aviso?: string } | ErroAcao;
 
 /** Envio de um formulário para uma action: estado do retorno, espera e queda de conexão. */
-function useEnvio(action: (fd: FormData) => Promise<Retorno>, aoConcluir: (r: { ok: true; id?: string }) => void) {
+function useEnvio(action: (fd: FormData) => Promise<Retorno>, aoConcluir: (r: { ok: true; id?: string; aviso?: string }) => void) {
   const [estado, setEstado] = useState<Retorno | null>(null);
   const [pendente, setPendente] = useState(false);
   const erroDe = (campo: string) => (estado && !estado.ok ? estado.fieldErrors?.[campo] : undefined);
@@ -53,6 +53,11 @@ function Rodape({ estado, pendente, rotulo, pendenteRotulo }: { estado: Retorno 
       {estado && !estado.ok && estado.error && (
         <p role="alert" className="text-app-body text-status-block-text">
           {estado.error}
+        </p>
+      )}
+      {estado?.ok && estado.aviso && (
+        <p role="status" className="text-app-body">
+          {estado.aviso}
         </p>
       )}
       <button type="submit" disabled={pendente} className="btn btn-fill min-h-[44px] inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60">
@@ -153,8 +158,9 @@ export function ContratoForm({ empresas, contrato }: { empresas: Empresa[]; cont
 export function NovoServico({ contratoId }: { contratoId: string }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
-  const { estado, pendente, erroDe, enviar } = useEnvio(salvarServicoAction, () => {
-    setAberto(false);
+  const { estado, pendente, erroDe, enviar } = useEnvio(salvarServicoAction, (r) => {
+    // Com aviso (o serviço já existia), o painel fica aberto para a pessoa ler; a lista atrás já é atualizada.
+    if (!r.aviso) setAberto(false);
     router.refresh();
   });
   return (

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { autorizar, getActiveObraContext, podeAdministrar, podeVerPreco, requireUser } from "@/lib/auth";
+import { formatDate } from "@/lib/domain/format";
 import { fieldErrorsOf } from "@/lib/form/field-errors";
 import { parseFormNumber } from "@/lib/form/parse-form-value";
 import { logger } from "@/lib/logger";
@@ -36,7 +37,8 @@ import {
 
 export type ErroAcao = { ok: false; error?: string; fieldErrors?: Record<string, string> };
 export type SalvarContratoState = { ok: true; id: string } | ErroAcao;
-export type SimplesState = { ok: true } | ErroAcao;
+/** `aviso`: deu certo, mas há algo que a pessoa precisa saber (ex.: o serviço já existia e só o preço entrou). */
+export type SimplesState = { ok: true; aviso?: string } | ErroAcao;
 export type AnaliseServicosState = { ok: true; novos: number; precos: number; problemas: ProblemaPlanilha[] } | { ok: false; error: string };
 export type ImportarServicosState = { ok: true; criados: number; precos: number } | { ok: false; error: string; problemas?: ProblemaPlanilha[] };
 export type LigarEmpresaState = { ok: true } | { ok: false; error: string };
@@ -135,13 +137,27 @@ export async function salvarServicoAction(formData: FormData): Promise<SimplesSt
   if (!parsed.success) return { ok: false, error: "Verifique os campos.", fieldErrors: fieldErrorsOf(parsed.error) };
   const { contrato } = achado;
   const { codigo, descricao, unidade, quantidade, preco, aditivo } = parsed.data;
+  // A função do banco, para serviço que já existe, só acrescenta um preço. Então a conferência vem ANTES, sem gravar nada.
+  let atual;
+  try {
+    atual = await obterContrato(contrato.id);
+  } catch (e) {
+    logger.warn({ err: e, contratoId: contrato.id }, "[contratos.actions] obterContrato (serviço novo)");
+    return { ok: false, error: SEM_CONSULTA };
+  }
+  if (!atual) return { ok: false, error: NAO_ACHEI };
+  const chave = chaveServico(codigo, aditivo ?? null);
+  if (atual.servicos.some((s) => chaveServico(s.codigo, s.aditivo) === chave)) {
+    return { ok: false, error: "Já existe serviço com este código e aditivo neste contrato. Para outro preço, use Novo preço." };
+  }
   // Serviço e primeiro preço saem na mesma transação do banco (mesma função da importação, com uma linha só).
   const r = await importarServicos(contrato.id, parsed.data.data_base, [{ codigo, descricao, unidade, quantidade, preco, aditivo: aditivo ?? null }]);
   if (!r.ok) return { ok: false, error: r.error };
-  if (r.criados === 0) {
-    return { ok: false, error: "Já existe serviço com este código e aditivo neste contrato. Para outro preço, use Novo preço." };
-  }
   revalidar(contrato.id);
+  // Corrida: outro cadastro criou o serviço entre a conferência e a gravação. O preço entrou; a pessoa precisa saber.
+  if (r.criados === 0) {
+    return { ok: true, aviso: `O serviço já existia. O preço da data-base ${formatDate(parsed.data.data_base)} foi acrescentado ao histórico.` };
+  }
   return { ok: true };
 }
 

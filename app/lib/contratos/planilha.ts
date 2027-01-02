@@ -7,7 +7,7 @@ import { MENSAGEM_FORA_DOS_LIMITES, MENSAGEM_NAO_E_XLSX, verificarLimitesXlsx } 
 import { verificarZip } from "@/lib/planilha/zip";
 import { IMPORTACAO_MAX_BYTES } from "@/lib/sondagem/planilha_xlsx";
 import { MSG_IMPORTACAO_GRANDE } from "@/lib/sondagem/schema";
-import { UNIDADES_SERVICO, type LinhaImportacao, type ProblemaPlanilha, type UnidadeServico } from "./schema";
+import { PRECO_MAX, QUANTIDADE_MAX, UNIDADES_SERVICO, type LinhaImportacao, type ProblemaPlanilha, type UnidadeServico } from "./schema";
 
 /**
  * Leitura da planilha de serviços e preços de um contrato. Só lê e confere; quem grava é a função do banco.
@@ -59,7 +59,25 @@ function unidade(v: ValorXlsx | undefined): UnidadeServico | null {
   return (UNIDADES_SERVICO as readonly string[]).includes(u) ? (u as UnidadeServico) : null;
 }
 
-const arredondar = (n: number, casas: number) => Number(n.toFixed(casas));
+/**
+ * Tem mais casas decimais do que o banco guarda? Não arredonda: o valor da planilha segue como veio.
+ * Número de célula pode trazer ruído de ponto flutuante (12,35 lido como 12.350000000000001 ou 0,1+0,2): conta pela forma
+ * curta do número e, se passar do limite, só confirma quando o resto é maior que o ruído do tipo double.
+ */
+function temCasasDemais(n: number, casas: number): boolean {
+  const texto = String(n);
+  const mantissa = texto.includes("e") ? "" : texto;
+  if (mantissa && (mantissa.split(".")[1]?.length ?? 0) <= casas) return false;
+  const escalado = Math.abs(n) * 10 ** casas;
+  return Math.abs(escalado - Math.round(escalado)) > 1e-7 + escalado * 4.5e-16;
+}
+
+function problemaNumero(n: number | null, rotulo: "Quantidade" | "Preço", casas: number, max: number): string | null {
+  if (n === null || n <= 0) return `${rotulo} precisa ser um número maior que zero.`;
+  if (n > max) return `${rotulo} grande demais para o cadastro.`;
+  if (temCasasDemais(n, casas)) return `${rotulo} com mais de ${casas} casas decimais.`;
+  return null;
+}
 
 export async function lerPlanilhaServicos(bytes: Buffer, nome: string): Promise<PlanilhaServicos> {
   if (bytes.length === 0) return falha("O arquivo está vazio.");
@@ -120,8 +138,10 @@ export async function lerPlanilhaServicos(bytes: Buffer, nome: string): Promise<
     else if (descricao.length > 500) msgs.push("Descrição com mais de 500 caracteres.");
     if (aditivo.length > 60) msgs.push("Aditivo com mais de 60 caracteres.");
     if (!un) msgs.push(`Unidade fora da lista (use ${UNIDADES_SERVICO.join(", ")}).`);
-    if (qtd === null || qtd <= 0) msgs.push("Quantidade precisa ser um número maior que zero.");
-    if (preco === null || preco <= 0) msgs.push("Preço precisa ser um número maior que zero.");
+    const problemaQtd = problemaNumero(qtd, "Quantidade", 3, QUANTIDADE_MAX);
+    if (problemaQtd) msgs.push(problemaQtd);
+    const problemaPreco = problemaNumero(preco, "Preço", 4, PRECO_MAX);
+    if (problemaPreco) msgs.push(problemaPreco);
     if (msgs.length === 0) {
       const chave = JSON.stringify([codigo, aditivo]);
       const anterior = chaves.get(chave);
@@ -136,8 +156,8 @@ export async function lerPlanilhaServicos(bytes: Buffer, nome: string): Promise<
       codigo,
       descricao,
       unidade: un as UnidadeServico,
-      quantidade: arredondar(qtd as number, 3),
-      preco: arredondar(preco as number, 4),
+      quantidade: qtd as number,
+      preco: preco as number,
       aditivo: aditivo === "" ? null : aditivo,
       linha: l.numero,
     });

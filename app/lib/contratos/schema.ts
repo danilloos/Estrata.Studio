@@ -30,8 +30,8 @@ const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const MSG_DATA = "Informe a data.";
 const data = z.string().trim().regex(DATA_ISO, MSG_DATA);
 
-const QUANTIDADE_MAX = 99_999_999_999.999; // numeric(14,3)
-const PRECO_MAX = 999_999_999_999.9999; // numeric(14,4)
+export const QUANTIDADE_MAX = 99_999_999_999.999; // numeric(14,3)
+export const PRECO_MAX = 999_999_999_999.9999; // numeric(14,4)
 
 /** Valor "tipo:uuid" do seletor de empresa. Vazio ou malformado → `null`. */
 export function lerEmpresa(valor: string | null | undefined): { tipo: TipoEmpresa; id: string } | null {

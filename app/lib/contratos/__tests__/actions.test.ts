@@ -90,7 +90,7 @@ const PRECO_FORM = () => form({ contratoId: CONTRATO, servicoId: SERVICO, data_b
 const ENCERRAR_FORM = () => form({ contratoId: CONTRATO, motivo: "Obra concluída" });
 
 describe("ações de contrato: permissão antes do banco", () => {
-  it("ação recusa papel sem permissão antes de chamar o banco", async () => {
+  it("ação recusa papel sem permissão antes de gravar (a leitura do contrato sob RLS vem antes, para achar a concessão)", async () => {
     h.podeVerPreco.mockResolvedValue(false);
     const arquivo = await planilha([["S-01", "Serviço de teste", "m", 1, 2]]);
     const resultados = [
@@ -106,7 +106,8 @@ describe("ações de contrato: permissão antes do banco", () => {
     for (const f of [h.gravarContrato, h.gravarPreco, h.encerrar, h.importarServicos]) expect(f).not.toHaveBeenCalled();
   });
 
-  it("a concessão do contrato vem do banco, nunca do formulário", async () => {
+  it("a concessão do contrato vem do banco, nunca do formulário nem da obra ativa", async () => {
+    h.contexto.mockResolvedValue({ obraId: "o9", projetoId: "00000000-0000-0000-0000-0000000000ee" });
     const f = SERVICO_FORM();
     f.set("projetoId", "00000000-0000-0000-0000-0000000000ff");
     await salvarServicoAction(f);
@@ -118,11 +119,41 @@ describe("ações de contrato: permissão antes do banco", () => {
     ]);
   });
 
-  it("serviço que já existe (nada criado) é recusado com frase, sem somar preço em silêncio", async () => {
-    h.importarServicos.mockResolvedValue({ ok: true, criados: 0, precos: 1 });
+  it("serviço que já existe no contrato é recusado ANTES do banco: nada é gravado", async () => {
+    h.obterContrato.mockResolvedValue({
+      contrato: { id: CONTRATO, projeto_id: PROJETO, encerrado_em: null },
+      servicos: [{ id: SERVICO, codigo: "S-01", aditivo: null, unidade: "m2", precos: [] }],
+    });
     const r = await salvarServicoAction(SERVICO_FORM());
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/já existe serviço com este código/i);
+    expect(h.importarServicos).not.toHaveBeenCalled();
+    expect(h.revalidate).not.toHaveBeenCalled();
+  });
+
+  it("mesmo código com outro aditivo não é o mesmo serviço: segue para o banco", async () => {
+    h.obterContrato.mockResolvedValue({
+      contrato: { id: CONTRATO, projeto_id: PROJETO, encerrado_em: null },
+      servicos: [{ id: SERVICO, codigo: "S-01", aditivo: "Aditivo 1", unidade: "m2", precos: [] }],
+    });
+    const r = await salvarServicoAction(SERVICO_FORM());
+    expect(r).toEqual({ ok: true });
+    expect(h.importarServicos).toHaveBeenCalledTimes(1);
+  });
+
+  it("não consegui conferir se o serviço existe: recusa sem gravar", async () => {
+    h.obterContrato.mockRejectedValue(new Error("falhou"));
+    const r = await salvarServicoAction(SERVICO_FORM());
+    expect(r.ok).toBe(false);
+    expect(h.importarServicos).not.toHaveBeenCalled();
+  });
+
+  it("corrida: o banco devolve criados 0 (serviço surgiu no meio) e o preço FOI gravado: sucesso com aviso e tela atualizada", async () => {
+    h.importarServicos.mockResolvedValue({ ok: true, criados: 0, precos: 1 });
+    const r = await salvarServicoAction(SERVICO_FORM());
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.aviso).toMatch(/já existia.*preço.*01\/01\/2027/i);
+    expect(h.revalidate).toHaveBeenCalledWith(`/contratos/${CONTRATO}`);
   });
 
   it("erro do banco ao cadastrar serviço volta como frase", async () => {
