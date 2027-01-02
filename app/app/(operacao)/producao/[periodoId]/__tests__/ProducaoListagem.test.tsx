@@ -96,6 +96,7 @@ describe("ProducaoListagem", () => {
             unidade: "t",
           }),
         ]}
+        podeVerValor
       />
     );
     // 100 × 50 = 5000 → "R$ 5.000,00"
@@ -106,11 +107,20 @@ describe("ProducaoListagem", () => {
     render(
       <ProducaoListagem
         rows={[buildRow({ valor_unitario: null })]}
+        podeVerValor
       />
     );
     // Múltiplas células podem ter "—" (valor unit + valor total).
     const listagem = screen.getByTestId("producao-listagem");
     expect(within(listagem).getAllByText("—").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("operador não vê as colunas de valor nem 'R$'", () => {
+    render(<ProducaoListagem rows={[buildRow({ valor_unitario: null })]} />);
+    const listagem = screen.getByTestId("producao-listagem");
+    expect(within(listagem).queryByText("Valor unit.")).toBeNull();
+    expect(within(listagem).queryByText("Valor total")).toBeNull();
+    expect(within(listagem).queryByText(/R\$/)).toBeNull();
   });
 
   it("renderiza SegmentedControl de filtro com 9 opções (todas + 8 etapas)", () => {

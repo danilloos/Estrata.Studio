@@ -40,9 +40,11 @@ import {
  */
 export interface ProducaoListagemProps {
   rows: ProducaoEtapaRow[];
+  /** `podeVerValor` (lib/auth.ts), calculado na página. Sem ele, as colunas de valor não existem. */
+  podeVerValor?: boolean;
 }
 
-export function ProducaoListagem({ rows }: ProducaoListagemProps) {
+export function ProducaoListagem({ rows, podeVerValor = false }: ProducaoListagemProps) {
   const [filtroEtapa, setFiltroEtapa] = useState<EtapaServicoFilterValue>(
     "todos"
   );
@@ -109,25 +111,30 @@ export function ProducaoListagem({ rows }: ProducaoListagemProps) {
         accessor: (r) => r.empreiteira_nome,
         width: "150px",
       },
-      {
-        key: "valor_unitario",
-        header: "Valor unit.",
-        accessor: (r) => formatMoeda(r.valor_unitario),
-        align: "right",
-        width: "130px",
-      },
-      {
-        key: "valor_total",
-        header: "Valor total",
-        accessor: (r) =>
-          r.valor_unitario !== null
-            ? formatMoeda(r.quantidade * r.valor_unitario)
-            : "—",
-        align: "right",
-        width: "140px",
-      },
+      // Valor em reais (migration 0271): só admin e gestor. Para os demais a coluna não existe (nem vazia).
+      ...(podeVerValor
+        ? [
+            {
+              key: "valor_unitario",
+              header: "Valor unit.",
+              accessor: (r: ProducaoEtapaRow) => formatMoeda(r.valor_unitario),
+              align: "right" as const,
+              width: "130px",
+            },
+            {
+              key: "valor_total",
+              header: "Valor total",
+              accessor: (r: ProducaoEtapaRow) =>
+                r.valor_unitario !== null
+                  ? formatMoeda(r.quantidade * r.valor_unitario)
+                  : "—",
+              align: "right" as const,
+              width: "140px",
+            },
+          ]
+        : []),
     ],
-    []
+    [podeVerValor]
   );
 
   return (

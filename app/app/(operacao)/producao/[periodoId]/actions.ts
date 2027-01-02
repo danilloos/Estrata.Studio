@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser, requireActiveObra, podeEscrever, podeReabrirPeriodo, SO_CONSULTA } from "@/lib/auth";
+import { requireUser, requireActiveObra, podeEscrever, podeReabrirPeriodo, podeVerValor, SO_CONSULTA } from "@/lib/auth";
 import {
   PRODUCAO_ETAPA_FORM_SCHEMA,
   buildProducaoInsert,
@@ -53,6 +53,12 @@ export async function createProducaoEtapaAction(
   await requireUser();
   const obraId = await requireActiveObra();
   if (!(await podeEscrever())) return { ok: false, error: SO_CONSULTA };
+
+  // Valor em reais (migration 0271): só administrador e gestor informam. Recusa antes de qualquer chamada ao banco.
+  const valorEnviado = String(formData.get("valor_unitario") ?? "").trim() !== "";
+  if (valorEnviado && !(await podeVerValor(obraId))) {
+    return { ok: false, error: "Você não tem permissão para informar o valor em reais. Salve o lançamento sem valor." };
+  }
 
   // 2. Extrai valores do FormData
   const raw = {
@@ -133,6 +139,8 @@ export async function createProducaoEtapaAction(
     producaoPayload
   );
   if (result.error || !result.id) {
+    // Salvo sem valor (a RPC do valor falhou depois da inserção): a listagem já tem a linha.
+    if (result.id) revalidatePath(`/producao/${d.periodo_medicao_id}`);
     return {
       ok: false,
       error: result.error ?? "Falha ao salvar produção.",
@@ -162,12 +170,12 @@ export async function createProducaoEtapaAction(
  *   6. revalidatePath("/producao/[periodoId]") — UI reflete novo status.
  *
  * Retorna (UpdatePeriodoStatusState):
- *   { ok: true; valor_acumulado?: number | null } | { ok: false; error? } | null
+ *   { ok: true } | { ok: false; error? } | null
  *
  * `null` inicial corresponde ao estado "nunca submetido".
  */
 export type UpdatePeriodoStatusState =
-  | { ok: true; valor_acumulado?: number | null }
+  | { ok: true }
   | { ok: false; error?: string; fieldErrors?: Record<string, string> }
   | null;
 
@@ -253,7 +261,7 @@ export async function updatePeriodoStatusAction(
     };
   }
 
-  // 6. Revalidação para refletir novo status + valor_acumulado
+  // 6. Revalidação para refletir novo status (o valor acumulado vem da view, só para quem vê valor)
   revalidatePath(`/producao/${periodoId}`);
-  return { ok: true, valor_acumulado: result.valor_acumulado };
+  return { ok: true };
 }

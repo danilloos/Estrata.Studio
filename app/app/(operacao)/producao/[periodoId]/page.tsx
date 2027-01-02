@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/ui/BackLink";
-import { getActiveObraContext, podeReabrirPeriodo } from "@/lib/auth";
+import { getActiveObraContext, podeReabrirPeriodo, podeVerValor } from "@/lib/auth";
 import { getPeriodoMedicao, listAplicacoesAbertasDoPeriodo } from "@/lib/trecho/periodo/queries";
 import { listProducaoByPeriodo } from "@/lib/trecho/producao/queries";
 import { listEmpreiteirasForProducaoSelect } from "@/lib/empreiteira/queries";
@@ -39,13 +39,15 @@ export default async function PeriodoDetalhePage(
 ) {
   const params = await props.params;
   const { obraId } = await getActiveObraContext();
-  const periodo = await getPeriodoMedicao(params.periodoId, obraId);
+  // Valor em reais (migration 0271): só admin e gestor. Decide o que as consultas leem e o que a tela mostra.
+  const verValor = await podeVerValor(obraId);
+  const periodo = await getPeriodoMedicao(params.periodoId, obraId, verValor);
   if (!periodo) notFound();
 
   const isAberto = periodo.status === "aberto";
 
   const [{ rows, kpis }, empreiteiras, podeReabrir, aplicacoesAbertas] = await Promise.all([
-    listProducaoByPeriodo(periodo.id, obraId),
+    listProducaoByPeriodo(periodo.id, obraId, verValor),
     listEmpreiteirasForProducaoSelect(obraId),
     podeReabrirPeriodo(obraId),
     // T-272 F8: só importa ao sair de `aberto`; nos outros status a lista fica vazia sem consultar.
@@ -76,6 +78,7 @@ export default async function PeriodoDetalhePage(
               periodo={periodo}
               empreiteiras={empreiteiras}
               disabled={false}
+              podeVerValor={verValor}
             />
           )}
         </header>
@@ -83,7 +86,7 @@ export default async function PeriodoDetalhePage(
 
       {/* KPIs por unidade */}
       <div
-        className="grid grid-cols-2 md:grid-cols-5 gap-3"
+        className={`grid grid-cols-2 gap-3 ${verValor ? "md:grid-cols-5" : "md:grid-cols-4"}`}
         data-testid="periodo-kpis"
       >
         <KpiTile label="Total de etapas" value={String(kpis.total_etapas)} />
@@ -93,10 +96,12 @@ export default async function PeriodoDetalhePage(
         />
         <KpiTile label="Área (m²)" value={fmt(kpis.quantidade_total.m2)} />
         <KpiTile label="Massa (t)" value={fmt(kpis.quantidade_total.t)} />
-        <KpiTile
-          label="Valor total"
-          value={formatMoeda(kpis.valor_total)}
-        />
+        {verValor && (
+          <KpiTile
+            label="Valor total"
+            value={formatMoeda(kpis.valor_total)}
+          />
+        )}
       </div>
 
       {/* Banner quando período não-aberto — leitura somente */}
@@ -117,13 +122,14 @@ export default async function PeriodoDetalhePage(
         periodo={periodo}
         podeReabrir={podeReabrir}
         aplicacoesAbertas={aplicacoesAbertas.length}
+        podeVerValor={verValor}
       />
       <AplicacoesAbertasDoPeriodo aplicacoes={aplicacoesAbertas} />
 
       {/* Form de nova produção (desabilita se período não-aberto) */}
 
       {/* Listagem agrupada por etapa */}
-      <ProducaoListagem rows={rows} />
+      <ProducaoListagem rows={rows} podeVerValor={verValor} />
     </div>
   );
 }

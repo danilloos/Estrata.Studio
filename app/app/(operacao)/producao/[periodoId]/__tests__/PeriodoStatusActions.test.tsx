@@ -57,8 +57,8 @@ function buildPeriodo(
   };
 }
 
-function renderWith(periodo: PeriodoMedicaoDetalhe, podeReabrir?: boolean) {
-  const props: PeriodoStatusActionsProps = { periodo, podeReabrir };
+function renderWith(periodo: PeriodoMedicaoDetalhe, podeReabrir?: boolean, podeVerValor = false) {
+  const props: PeriodoStatusActionsProps = { periodo, podeReabrir, podeVerValor };
   return render(<PeriodoStatusActions {...props} />);
 }
 
@@ -106,10 +106,26 @@ describe("PeriodoStatusActions", () => {
         status: "fechado",
         valor_acumulado: 12345.67,
         fechado_em: "2026-07-29T15:30:00Z",
-      })
+      }),
+      undefined,
+      true
     );
     // 12345.67 → formatado pt-BR: "12.345,67"
     expect(screen.getByText(/12\.345,67/)).toBeInTheDocument();
+  });
+
+  it("operador não vê o valor acumulado do período fechado", () => {
+    renderWith(
+      buildPeriodo({ status: "fechado", valor_acumulado: null, fechado_em: "2026-07-29T15:30:00Z" })
+    );
+    expect(screen.getByText(/fechado em/)).toBeInTheDocument();
+    expect(screen.queryByText(/valor acumulado/i)).toBeNull();
+    expect(screen.queryByText(/R\$/)).toBeNull();
+  });
+
+  it("sem permissão de valor, mesmo um valor que chegue na prop não aparece", () => {
+    renderWith(buildPeriodo({ status: "fechado", valor_acumulado: 999, fechado_em: "2026-07-29T15:30:00Z" }));
+    expect(screen.queryByText(/999/)).toBeNull();
   });
 
   // -------------------------------------------------------------------------

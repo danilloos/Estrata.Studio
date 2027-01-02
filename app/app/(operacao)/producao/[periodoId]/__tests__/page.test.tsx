@@ -10,20 +10,20 @@ const getPeriodoMedicao = vi.fn();
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("notFound"); } }));
 vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
+const podeVerValor = vi.fn();
 vi.mock("@/lib/auth", () => ({
   getActiveObraContext: async () => ({ obraId: "obra-1" }),
   podeReabrirPeriodo: async () => true,
+  podeVerValor: (...a: unknown[]) => podeVerValor(...a),
 }));
 const listAplicacoesAbertasDoPeriodo = vi.fn();
 vi.mock("@/lib/trecho/periodo/queries", () => ({
   getPeriodoMedicao: (...a: unknown[]) => getPeriodoMedicao(...a),
   listAplicacoesAbertasDoPeriodo: (...a: unknown[]) => listAplicacoesAbertasDoPeriodo(...a),
 }));
+const listProducaoByPeriodo = vi.fn();
 vi.mock("@/lib/trecho/producao/queries", () => ({
-  listProducaoByPeriodo: async () => ({
-    rows: [],
-    kpis: { total_etapas: 0, quantidade_total: { m3: 0, m2: 0, t: 0 }, valor_total: 0 },
-  }),
+  listProducaoByPeriodo: (...a: unknown[]) => listProducaoByPeriodo(...a),
 }));
 vi.mock("@/lib/empreiteira/queries", () => ({ listEmpreiteirasForProducaoSelect: async () => [] }));
 vi.mock("../ProducaoFormPanel", () => ({ ProducaoFormPanel: () => <div data-testid="producao-form-panel" /> }));
@@ -60,6 +60,29 @@ describe("/producao/[periodoId] — gatilho de cadastro por status", () => {
     getPeriodoMedicao.mockReset();
     listAplicacoesAbertasDoPeriodo.mockReset();
     listAplicacoesAbertasDoPeriodo.mockResolvedValue([]);
+    podeVerValor.mockReset();
+    podeVerValor.mockResolvedValue(false);
+    listProducaoByPeriodo.mockReset();
+    listProducaoByPeriodo.mockResolvedValue({
+      rows: [],
+      kpis: { total_etapas: 0, quantidade_total: { m3: 0, m2: 0, t: 0 }, valor_total: 0 },
+    });
+  });
+
+  it("operador não vê o cartão 'Valor total' e as consultas vão sem valor", async () => {
+    await renderPage("aberto");
+    expect(podeVerValor).toHaveBeenCalledWith("obra-1");
+    expect(screen.queryByText("Valor total")).toBeNull();
+    expect(getPeriodoMedicao).toHaveBeenCalledWith("p-1", "obra-1", false);
+    expect(listProducaoByPeriodo).toHaveBeenCalledWith("p-1", "obra-1", false);
+  });
+
+  it("gestor vê o cartão 'Valor total' e as consultas pedem o valor", async () => {
+    podeVerValor.mockResolvedValue(true);
+    await renderPage("aberto");
+    expect(screen.getByText("Valor total")).toBeInTheDocument();
+    expect(getPeriodoMedicao).toHaveBeenCalledWith("p-1", "obra-1", true);
+    expect(listProducaoByPeriodo).toHaveBeenCalledWith("p-1", "obra-1", true);
   });
 
   it("período aberto com aplicação aberta: mostra a lista e consulta pelo período e pela obra", async () => {

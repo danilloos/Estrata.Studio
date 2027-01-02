@@ -155,6 +155,31 @@ describe("ProducaoFormPanel", () => {
     });
   });
 
+  describe("valor unitário (migration 0271)", () => {
+    it("operador não vê campo nem colunas de valor: sem o campo e sem valor_unitario no envio", async () => {
+      renderAberto(<ProducaoFormPanel {...DEFAULT_PROPS} />);
+      expect(screen.queryByTestId("producao-valor_unitario")).toBeNull();
+      expect(screen.queryByText(/Valor unitário/i)).toBeNull();
+      await fillValidForm();
+      fireEvent.click(screen.getByTestId("producao-submit"));
+      await waitFor(() => expect(createProducaoEtapaActionMock).toHaveBeenCalledTimes(1));
+      const formData = createProducaoEtapaActionMock.mock.calls[0][1] as FormData;
+      expect(formData.has("valor_unitario")).toBe(false);
+    });
+
+    it("gestor vê e grava valor: campo aparece e o valor vai no envio", async () => {
+      renderAberto(<ProducaoFormPanel {...DEFAULT_PROPS} podeVerValor />);
+      const campo = screen.getByTestId("producao-valor_unitario");
+      expect(campo).toBeInTheDocument();
+      await fillValidForm();
+      fireEvent.change(campo, { target: { value: "12.5" } });
+      fireEvent.click(screen.getByTestId("producao-submit"));
+      await waitFor(() => expect(createProducaoEtapaActionMock).toHaveBeenCalledTimes(1));
+      const formData = createProducaoEtapaActionMock.mock.calls[0][1] as FormData;
+      expect(formData.get("valor_unitario")).toBe("12.5");
+    });
+  });
+
   describe("gate de status (crítico)", () => {
     it("NÃO desabilita submit quando periodo.status='aberto'", () => {
       renderAberto(<ProducaoFormPanel {...DEFAULT_PROPS} disabled={false} />);

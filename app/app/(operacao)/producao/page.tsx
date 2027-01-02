@@ -1,4 +1,4 @@
-import { getActiveObraContext } from "@/lib/auth";
+import { getActiveObraContext, podeVerValor } from "@/lib/auth";
 import { CadastrosPendentes } from "@/components/cadastro/CadastrosPendentes";
 import { cadastrosPendentes } from "@/lib/cadastro/pendentes";
 import { listPeriodosMedicao } from "@/lib/trecho/periodo/queries";
@@ -20,8 +20,9 @@ import { NovoPeriodoPanel } from "./NovoPeriodoPanel";
  */
 export default async function ProducaoPage() {
   const { obraId } = await getActiveObraContext();
+  const verValor = await podeVerValor(obraId);
   const [periodos, empreiteiras] = await Promise.all([
-    listPeriodosMedicao(obraId),
+    listPeriodosMedicao(obraId, verValor),
     listEmpreiteirasForProducaoSelect(obraId),
   ]);
   const cadastros = empreiteiras.length === 0 ? await cadastrosPendentes(obraId) : [];
@@ -42,7 +43,7 @@ export default async function ProducaoPage() {
       </header>
 
       <CadastrosPendentes pendencias={cadastros} obraId={obraId} tipos={["sem_empreiteira"]} />
-      <PeriodoListagem rows={periodos} />
+      <PeriodoListagem rows={periodos} podeVerValor={verValor} />
     </div>
   );
 }

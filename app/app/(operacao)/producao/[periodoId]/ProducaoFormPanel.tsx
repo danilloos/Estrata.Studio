@@ -51,12 +51,15 @@ export interface ProducaoFormPanelProps {
   periodo: PeriodoMedicaoListRow;
   empreiteiras: EmpreiteiraOption[];
   disabled?: boolean;
+  /** `podeVerValor` (lib/auth.ts), calculado na página. Sem ele, o campo de valor não existe e nada de valor é enviado. */
+  podeVerValor?: boolean;
 }
 
 export function ProducaoFormPanel({
   periodo,
   empreiteiras,
   disabled = false,
+  podeVerValor = false,
 }: ProducaoFormPanelProps) {
   // T-61.2 (padrão NfeFormPanel): pending manual — React 18 não sustenta
   // isPending de useTransition através de await.
@@ -115,7 +118,7 @@ export function ProducaoFormPanel({
     }
     fd.append("quantidade", String(values.quantidade));
     fd.append("unidade", values.unidade);
-    if (values.valor_unitario !== undefined) {
+    if (podeVerValor && values.valor_unitario !== undefined) {
       fd.append("valor_unitario", String(values.valor_unitario));
     }
 
@@ -372,6 +375,7 @@ export function ProducaoFormPanel({
             />
           </FieldGroup>
 
+          {podeVerValor && (
           <FieldGroup
             label={
               <span className="inline-flex items-center gap-1">
@@ -398,6 +402,7 @@ export function ProducaoFormPanel({
               })}
             />
           </FieldGroup>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-2 border-t border-subtle">

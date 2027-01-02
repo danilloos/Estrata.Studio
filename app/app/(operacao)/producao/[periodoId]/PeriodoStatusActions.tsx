@@ -59,9 +59,11 @@ export interface PeriodoStatusActionsProps {
   podeReabrir?: boolean;
   /** T-272 F8: aplicações abertas do período. Com `aberto` e > 0, as ações que saem de `aberto` ficam desabilitadas. */
   aplicacoesAbertas?: number;
+  /** `podeVerValor` (lib/auth.ts), calculado na página. Sem ele, o valor acumulado não aparece. */
+  podeVerValor?: boolean;
 }
 
-export function PeriodoStatusActions({ periodo, podeReabrir = false, aplicacoesAbertas = 0 }: PeriodoStatusActionsProps) {
+export function PeriodoStatusActions({ periodo, podeReabrir = false, aplicacoesAbertas = 0, podeVerValor = false }: PeriodoStatusActionsProps) {
   const statusAtual: PeriodoMedicaoStatus = periodo.status;
   const bloqueado = statusAtual === "aberto" && aplicacoesAbertas > 0;
   const permitted = PERIODO_TRANSICOES[statusAtual].filter(
@@ -91,7 +93,7 @@ export function PeriodoStatusActions({ periodo, podeReabrir = false, aplicacoesA
             · fechado em {formatTimestamp(periodo.fechado_em)}
           </span>
         )}
-        {periodo.valor_acumulado !== null && (
+        {podeVerValor && periodo.valor_acumulado !== null && (
           <span className="text-app-label text-lichen">
             · valor acumulado R${" "}
             {periodo.valor_acumulado.toLocaleString("pt-BR", {

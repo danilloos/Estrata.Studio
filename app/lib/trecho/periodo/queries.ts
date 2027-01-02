@@ -53,7 +53,8 @@ const MSG_REABERTURA_REPETIDA = "Use uma justificativa diferente da reabertura a
  * e juntamos client-side. Espelha padrão 2-query de listAplicacoes.
  */
 export async function listPeriodosMedicao(
-  obraId: string
+  obraId: string,
+  podeVerValor = false
 ): Promise<PeriodoMedicaoListRow[]> {
   const supabase = await createServerClient();
 
@@ -63,7 +64,7 @@ export async function listPeriodosMedicao(
     .select(
       `
       id, mes_referencia, numero, status,
-      aberto_em, fechado_em, valor_acumulado,
+      aberto_em, fechado_em,
       empreiteira_id, criado_em,
       empreiteira!inner ( id, nome )
       `
@@ -98,9 +99,32 @@ export async function listPeriodosMedicao(
     counts.set(pid, (counts.get(pid) ?? 0) + 1);
   }
 
+  const valores = podeVerValor ? await lerValoresAcumulados(obraId) : new Map<string, number>();
+
   return data
     .map((row) => normalizePeriodoRow(row, counts))
-    .filter((r): r is PeriodoMedicaoListRow => r !== null);
+    .filter((r): r is PeriodoMedicaoListRow => r !== null)
+    .map((r) => ({ ...r, valor_acumulado: valores.get(r.id) ?? null }));
+}
+
+/**
+ * Valor acumulado por período (migration 0271): a coluna não é legível pela tabela; a view `vw_periodo_valor` só devolve
+ * linhas a quem vê valor. Erro de leitura deixa o valor de fora (a tela mostra o período sem ele).
+ */
+async function lerValoresAcumulados(obraId: string, periodoId?: string): Promise<Map<string, number>> {
+  const supabase = await createServerClient();
+  let q = supabase.from("vw_periodo_valor").select("id, valor_acumulado").eq("obra_id", obraId);
+  if (periodoId) q = q.eq("id", periodoId);
+  const { data, error } = await q;
+  const mapa = new Map<string, number>();
+  if (error) {
+    logger.warn({ err: error }, "[trecho.lerValoresAcumulados]");
+    return mapa;
+  }
+  for (const v of (data ?? []) as Array<{ id: string; valor_acumulado: number | string | null }>) {
+    if (v.valor_acumulado !== null && v.valor_acumulado !== undefined) mapa.set(v.id, Number(v.valor_acumulado));
+  }
+  return mapa;
 }
 
 /**
@@ -112,7 +136,8 @@ export async function listPeriodosMedicao(
  */
 export async function getPeriodoMedicao(
   periodoId: string,
-  obraId: string
+  obraId: string,
+  podeVerValor = false
 ): Promise<PeriodoMedicaoDetalhe | null> {
   const supabase = await createServerClient();
 
@@ -121,7 +146,7 @@ export async function getPeriodoMedicao(
     .select(
       `
       id, mes_referencia, numero, status,
-      aberto_em, fechado_em, valor_acumulado,
+      aberto_em, fechado_em,
       empreiteira_id, criado_em, atualizado_em,
       empreiteira!inner ( id, nome )
       `
@@ -154,8 +179,11 @@ export async function getPeriodoMedicao(
   const base = normalizePeriodoRow(data, counts);
   if (!base) return null;
 
+  const valores = podeVerValor ? await lerValoresAcumulados(obraId, periodoId) : new Map<string, number>();
+
   return {
     ...base,
+    valor_acumulado: valores.get(periodoId) ?? null,
     atualizado_em: ((data as { atualizado_em?: string }).atualizado_em) ?? null,
   };
 }
@@ -241,10 +269,8 @@ export async function createPeriodoMedicao(
  * `→ cancelado`), mas este check app-side fecha a brecha entre leitura e
  * escrita e surfaca erro pt-BR antes do Postgres rejeitar a operação.
  *
- * **Cálculo de `valor_acumulado` (destino='fechado'):** soma de
- * `(quantidade × valor_unitario)` em `producao_etapa` do período. Produções
- * com `valor_unitario = null` contribuem com 0 (não bloqueiam fechamento —
- * o valor contratual pode não ter sido preenchido no lançamento).
+ * **`valor_acumulado` (migration 0271):** o app não lê produção nem grava a coluna; uma trigger do banco
+ * calcula e guarda o valor ao fechar e o limpa ao reabrir. Quem vê valor lê `vw_periodo_valor`.
  *
  * **Timestamp `fechado_em`:** seta `now()` ao fechar; limpa (NULL) ao reabrir
  * para `aberto`. Outros status não tocam o timestamp.
@@ -252,7 +278,7 @@ export async function createPeriodoMedicao(
  * **Reabrir período fechado (T-272 F7):** grava `justificativa_reabertura` (>= `JUSTIFICATIVA_MIN`
  * caracteres); a trigger da 0163 exige admin/gestor e texto diferente do anterior.
  *
- * Retorna `{ id, valor_acumulado? }` em sucesso ou `{ error }` em falha.
+ * Retorna `{ id }` em sucesso ou `{ error }` em falha.
  */
 export async function updatePeriodoStatus(
   periodoId: string,
@@ -262,7 +288,6 @@ export async function updatePeriodoStatus(
 ): Promise<{
   id?: string;
   error?: string;
-  valor_acumulado?: number | null;
 }> {
   const supabase = await createServerClient();
   await requireUser();
@@ -306,38 +331,6 @@ export async function updatePeriodoStatus(
     if (abertas.length > 0) return { error: msgAplicacoesAbertas(abertas.length) };
   }
 
-  // 2. Calcula valor_acumulado quando destino='fechado'.
-  let valorAcumulado: number | null = null;
-  if (novoStatus === "fechado") {
-    const { data: producoes, error: prodErr } = await supabase
-      .from("producao_etapa")
-      .select("quantidade, valor_unitario")
-      .eq("periodo_medicao_id", periodoId)
-      .is("excluido_em", null);
-
-    if (prodErr) {
-      logger.warn({ err: prodErr }, "[trecho.updatePeriodoStatus.kpis]");
-      return { error: "Falha ao calcular o valor acumulado do período. Tente novamente; se persistir, contate o suporte." };
-    }
-
-    let total = 0;
-    for (const r of (producoes ?? []) as Array<{
-      quantidade: number | string;
-      valor_unitario: number | string | null;
-    }>) {
-      const q = Number(r.quantidade);
-      const vu =
-        r.valor_unitario !== null && r.valor_unitario !== undefined
-          ? Number(r.valor_unitario)
-          : null;
-      if (Number.isFinite(q) && vu !== null && Number.isFinite(vu)) {
-        total += q * vu;
-      }
-    }
-    // Arredonda para 2 casas (precisão da coluna numeric(16,2)).
-    valorAcumulado = Math.round(total * 100) / 100;
-  }
-
   // 3. UPDATE do período.
   // T-61.1 (LWW hardening): base do patch carimba client_updated_at (hora do
   // SERVER) — escrita online participa da arbitragem LWW da RPC de sync
@@ -348,12 +341,9 @@ export async function updatePeriodoStatus(
   };
   if (novoStatus === "fechado") {
     patch.fechado_em = new Date().toISOString();
-    patch.valor_acumulado = valorAcumulado;
   } else if (novoStatus === "aberto") {
-    // Reabrindo — limpa timestamp e valor_acumulado (será recalculado ao
-    // fechar novamente). Era um snapshot, não representa mais o estado atual.
+    // Reabrindo — limpa o timestamp. O valor acumulado (snapshot do fechamento) é limpo pelo banco (0271).
     patch.fechado_em = null;
-    patch.valor_acumulado = null;
     if (reabreFechado) patch.justificativa_reabertura = justificativaReabertura;
   }
 
@@ -373,7 +363,7 @@ export async function updatePeriodoStatus(
     return { error: mensagemErroBanco(updateErr, MSG_ERRO_STATUS) };
   }
 
-  return { id: periodoId, valor_acumulado: valorAcumulado };
+  return { id: periodoId };
 }
 
 /**

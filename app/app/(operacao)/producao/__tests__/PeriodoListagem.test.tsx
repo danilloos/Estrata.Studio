@@ -61,6 +61,7 @@ describe("PeriodoListagem", () => {
     render(
       <PeriodoListagem
         rows={[buildRow({ valor_acumulado: 12345.5 })]}
+        podeVerValor
       />
     );
     // pt-BR: "R$ 12.345,50"
@@ -68,8 +69,14 @@ describe("PeriodoListagem", () => {
   });
 
   it("exibe '—' para valor acumulado null", () => {
-    render(<PeriodoListagem rows={[buildRow({ valor_acumulado: null })]} />);
+    render(<PeriodoListagem rows={[buildRow({ valor_acumulado: null })]} podeVerValor />);
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("operador não vê a coluna de valor acumulado nem 'R$ 0,00'", () => {
+    render(<PeriodoListagem rows={[buildRow({ valor_acumulado: null })]} />);
+    expect(screen.queryByText(/Valor acumulado/i)).toBeNull();
+    expect(screen.queryByText(/R\$/)).toBeNull();
   });
 
   // T-272 F8 (D8): o rótulo vem do mapa do módulo (o mesmo do detalhe do período), não do selo genérico

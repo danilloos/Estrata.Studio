@@ -482,8 +482,27 @@ export async function podeVerRelatoriosConcessao(projetoId: string): Promise<boo
   return obra ? podeVerRelatorios(obra) : false;
 }
 
+/**
+ * "Ver e informar valor em reais da produção e da medição" (migration 0271): administrador do cliente e gestor da obra,
+ * o mesmo conjunto que fecha o período. Espelha `pode_ver_valor_obra(p_obra)`; erro ou obra vazia nega.
+ */
+export async function podeVerValor(obraId: string): Promise<boolean> {
+  if (!obraId) return false;
+  return lerPodeVerValor(obraId);
+}
+
+const lerPodeVerValor = cache(async (obra: string): Promise<boolean> => {
+  const supabase = await createServerClient();
+  const { data, error } = await supabase.rpc("pode_ver_valor_obra", { p_obra: obra });
+  if (error) {
+    logger.warn({ err: error }, "[auth.podeVerValor]");
+    return false;
+  }
+  return Boolean(data);
+});
+
 /** Uma resposta por obra e por pedido (`cache()` do React, nunca entre pedidos). */
-const lerPodeVerRelatorios = cache(async (obra: string): Promise<boolean> => {
+const lerPodeVerRelatorios =cache(async (obra: string): Promise<boolean> => {
   const supabase = await createServerClient();
   const { data, error } = await supabase.rpc("pode_ver_relatorios", { p_obra: obra });
   if (!error) return Boolean(data);

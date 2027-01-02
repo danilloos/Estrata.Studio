@@ -485,6 +485,14 @@ describe("/admin/permissoes: administrador do cliente", () => {
     expect(marcas(/ligar a pessoa a uma empresa/i)).toEqual(["✓", ...USER_ROLES.map(() => "—")]);
   });
 
+  it("linha nova na matriz de permissões: valor em reais da produção e da medição (0271) é do administrador e do gestor", () => {
+    render(<AdminPermissoesPage />);
+    const cab = cabecalho();
+    const ve = marcas(/ver e informar valor em reais da produção e da medição/i);
+    for (const p of [CLIENTE, ROLE_LABEL.admin, "Gestor"]) expect(ve[cab.indexOf(p)]).toBe("✓");
+    for (const p of ["Operador", "Visualizador", "Fiscal da usina", "Apontador", "Laboratório"]) expect(ve[cab.indexOf(p)]).toBe("—");
+  });
+
   it("equipamento, laboratório, tanque e ajuste de RAP: gestor e administrador; operador não", () => {
     render(<AdminPermissoesPage />);
     const cab = cabecalho();
