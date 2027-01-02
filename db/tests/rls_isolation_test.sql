@@ -36695,7 +36695,7 @@ exception when others then perform pg_temp.tp_res('C1668_0270_importar_recusa_ca
 end $$;
 
 -- ----------------------------------------------------------------------------
--- C1669–C1680 (0271 e 0272; DECISÃO-542) — valor em reais da produção (`producao_etapa.valor_unitario`) e da medição
+-- C1669–C1679 (0271; DECISÃO-542) — valor em reais da produção (`producao_etapa.valor_unitario`) e da medição
 -- (`periodo_medicao.valor_acumulado`) só para administrador do cliente e gestor da obra.
 -- Arranjo como dono do banco (obra A1 a100 do gestor a0401; obra A2 170a2 de outra concessão; obra B1 b200 de outro cliente):
 --   períodos: 1 aberto (produção 11 e 17) · 2 fechado com 999,99 (produção 14) · 3 fechado da A2 com 555,55 (produção 15)
@@ -36753,27 +36753,22 @@ insert into public.producao_etapa (id, tenant_id, obra_id, periodo_medicao_id, t
   (pg_temp.vp_id(21), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000170a2', pg_temp.vp_id(7), pg_temp.vp_id(42), pg_temp.vp_id(31), 'base_pavimentacao', 1, 'm3', 8, null),
   (pg_temp.vp_id(22), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', pg_temp.vp_id(8), pg_temp.vp_id(41), pg_temp.vp_id(31), 'base_pavimentacao', 2, 'm3', 3.5, null);
 
--- C1669:o operador lê a quantidade da produção e o status do período, mas `valor_unitario` e `valor_acumulado` dão 42501 (também com `select *`); o gestor e o administrador também recebem 42501 pela tabela.
+-- C1669:o operador lê a quantidade da produção e o status do período, mas as visões de valor não lhe devolvem linha; o gestor lê o valor pelas visões.
+-- (O 42501 de `valor_unitario`/`valor_acumulado` lidos pela tabela vem com a 0272, em outra entrega.)
 do $$
 declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; pe uuid := pg_temp.vp_id(11); pm uuid := pg_temp.vp_id(2);
-        q text; v text; todas text; st text; acum text; gv text; ga text; av text; aa text; ok boolean;
+        q text; st text; ov text; op text; gv text; gp text; ok boolean;
 begin
-  -- nem o gestor nem o administrador leem o valor pela tabela: eles leem pelas visões
-  gv := pg_temp.vp_msg('00000000-0000-0000-0000-0000000a0401', format('select valor_unitario::text from public.producao_etapa where id = %L', pe));
-  ga := pg_temp.vp_msg('00000000-0000-0000-0000-0000000a0401', format('select valor_acumulado::text from public.periodo_medicao where id = %L', pm));
-  av := pg_temp.vp_msg('00000000-0000-0000-0000-0000000a0100', format('select valor_unitario::text from public.producao_etapa where id = %L', pe));
-  aa := pg_temp.vp_msg('00000000-0000-0000-0000-0000000a0100', format('select valor_acumulado::text from public.periodo_medicao where id = %L', pm));
   q := pg_temp.vp_msg(o, format('select (quantidade = 5)::text from public.producao_etapa where id = %L', pe));
-  v := pg_temp.vp_msg(o, format('select valor_unitario::text from public.producao_etapa where id = %L', pe));
-  todas := pg_temp.vp_msg(o, format('select id::text from (select * from public.producao_etapa where id = %L) x', pe));
   st := pg_temp.vp_msg(o, format('select status from public.periodo_medicao where id = %L', pm));
-  acum := pg_temp.vp_msg(o, format('select valor_acumulado::text from public.periodo_medicao where id = %L', pm));
-  ok := q = 'true' and v like 'E:42501:%' and todas like 'E:42501:%' and st = 'fechado' and acum like 'E:42501:%'
-    and gv like 'E:42501:%' and ga like 'E:42501:%' and av like 'E:42501:%' and aa like 'E:42501:%';
-  perform pg_temp.tp_res('C1669_0271_operador_sem_coluna_de_valor', coalesce(ok, false),
-    format('quantidade=%s · valor_unitario=%s · select *=%s · status=%s · valor_acumulado=%s · gestor=%s/%s · administrador=%s/%s',
-      q, left(v, 30), left(todas, 30), st, left(acum, 30), left(gv, 12), left(ga, 12), left(av, 12), left(aa, 12)));
-exception when others then perform pg_temp.tp_res('C1669_0271_operador_sem_coluna_de_valor', false, 'erro: ' || sqlerrm);
+  ov := pg_temp.vp_msg(o, format('select valor_unitario::text from public.vw_producao_valor where id = %L', pe));
+  op := pg_temp.vp_msg(o, format('select valor_acumulado::text from public.vw_periodo_valor where id = %L', pm));
+  gv := pg_temp.vp_msg('00000000-0000-0000-0000-0000000a0401', format('select (valor_unitario = 20)::text from public.vw_producao_valor where id = %L', pe));
+  gp := pg_temp.vp_msg('00000000-0000-0000-0000-0000000a0401', format('select (valor_acumulado = 999.99)::text from public.vw_periodo_valor where id = %L', pm));
+  ok := q = 'true' and st = 'fechado' and ov = 'nulo' and op = 'nulo' and gv = 'true' and gp = 'true';
+  perform pg_temp.tp_res('C1669_0271_operador_sem_valor_nas_visoes', coalesce(ok, false),
+    format('quantidade=%s · status=%s · visões do operador=%s/%s · visões do gestor=%s/%s', q, st, left(ov, 12), left(op, 12), left(gv, 12), left(gp, 12)));
+exception when others then perform pg_temp.tp_res('C1669_0271_operador_sem_valor_nas_visoes', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- C1670:o operador lê zero linhas das duas visões de valor.
@@ -36830,30 +36825,21 @@ begin
 exception when others then perform pg_temp.tp_res('C1672_0271_administrador_le_o_valor_do_proprio_cliente', false, 'erro: ' || sqlerrm);
 end $$;
 
--- C1673:o operador insere produção com quantidade e sem valor (passa; o valor fica nulo) e com `valor_unitario` dá 42501; nem o gestor grava o valor pela tabela (insert e update dão 42501).
+-- C1673:o operador insere produção com quantidade e sem valor (passa; o valor fica nulo) e a linha nova não aparece na visão de valor para ele.
+-- (O bloqueio de `insert`/`update` da coluna pela tabela vem com a 0272, em outra entrega.)
 do $$
-declare o constant uuid := '00000000-0000-0000-0000-0000000a0300'; g constant uuid := '00000000-0000-0000-0000-0000000a0401';
-        sem text; com text; upd_o text; upd_g text; upd_p text; ins_g text; n int; v_valor numeric; ok boolean;
+declare o constant uuid := '00000000-0000-0000-0000-0000000a0300';
+        sem text; novo uuid; na_visao text; n int; v_valor numeric; ok boolean;
 begin
   sem := pg_temp.vp_msg(o, format($q$insert into public.producao_etapa (tenant_id, obra_id, periodo_medicao_id, trecho_id, empreiteira_id, etapa_servico, quantidade, unidade)
     values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', %L, %L, %L, 'corpo_aterro', 4, 'm3') returning id::text$q$,
     pg_temp.vp_id(1), pg_temp.vp_id(41), pg_temp.vp_id(31)));
-  com := pg_temp.vp_msg(o, format($q$insert into public.producao_etapa (tenant_id, obra_id, periodo_medicao_id, trecho_id, empreiteira_id, etapa_servico, quantidade, unidade, valor_unitario)
-    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', %L, %L, %L, 'capa_asfaltica', 4, 'm3', 10) returning id::text$q$,
-    pg_temp.vp_id(1), pg_temp.vp_id(41), pg_temp.vp_id(31)));
-  ins_g := pg_temp.vp_msg(g, format($q$insert into public.producao_etapa (tenant_id, obra_id, periodo_medicao_id, trecho_id, empreiteira_id, etapa_servico, quantidade, unidade, valor_unitario)
-    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000a100', %L, %L, %L, 'capa_asfaltica', 4, 'm3', 10) returning id::text$q$,
-    pg_temp.vp_id(1), pg_temp.vp_id(41), pg_temp.vp_id(31)));
-  upd_o := pg_temp.vp_msg(o, format('update public.producao_etapa set valor_unitario = 1 where id = %L returning id::text', pg_temp.vp_id(11)));
-  upd_g := pg_temp.vp_msg(g, format('update public.producao_etapa set valor_unitario = 1 where id = %L returning id::text', pg_temp.vp_id(11)));
-  upd_p := pg_temp.vp_msg(g, format('update public.periodo_medicao set valor_acumulado = 1 where id = %L returning id::text', pg_temp.vp_id(1)));
+  na_visao := pg_temp.vp_msg(o, format('select id::text from public.vw_producao_valor where periodo_id = %L', pg_temp.vp_id(1)));
   select count(*), max(valor_unitario) into n, v_valor from public.producao_etapa where periodo_medicao_id = pg_temp.vp_id(1) and etapa_servico in ('corpo_aterro', 'capa_asfaltica');
-  ok := pg_temp.pv_ok(sem) and com like 'E:42501:%' and ins_g like 'E:42501:%' and upd_o like 'E:42501:%' and upd_g like 'E:42501:%' and upd_p like 'E:42501:%'
-    and n = 1 and v_valor is null;
-  perform pg_temp.tp_res('C1673_0271_ninguem_grava_o_valor_pela_tabela', coalesce(ok, false),
-    format('operador sem valor=%s · com valor=%s · gestor insert=%s · update operador=%s · update gestor=%s · update período=%s · linhas novas=%s valor=%s',
-      left(sem, 8), left(com, 30), left(ins_g, 30), left(upd_o, 30), left(upd_g, 30), left(upd_p, 30), n, v_valor));
-exception when others then perform pg_temp.tp_res('C1673_0271_ninguem_grava_o_valor_pela_tabela', false, 'erro: ' || sqlerrm);
+  ok := pg_temp.pv_ok(sem) and na_visao = 'nulo' and n = 1 and v_valor is null;
+  perform pg_temp.tp_res('C1673_0271_operador_insere_sem_valor', coalesce(ok, false),
+    format('operador sem valor=%s · visão de valor para o operador=%s · linhas novas=%s valor=%s', left(sem, 8), left(na_visao, 30), n, v_valor));
+exception when others then perform pg_temp.tp_res('C1673_0271_operador_insere_sem_valor', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- C1674:`producao_definir_valor`: o gestor da obra e o administrador gravam; o operador, o gestor de outra concessão, a obra do outro cliente e o id que não existe dão 42501;
@@ -37013,29 +36999,6 @@ begin
     format('operador=%s status=%s · gestor de outra concessão=%s · antes=%s · gestor=%s valor=%s status=%s · trilha=%s/%s fechado · administrador na A2 valor=%s · sem produção valor=%s · outro cliente=%s valor=%s · período já fechado=%s valor=%s · quantidade mudada valor=%s · reabrir valor=%s fechado_em=%s · em fechamento -> aberto valor=%s',
       left(r_o, 10), st_o, left(r_g2, 10), antes, left(r_g, 8), v, st, n_upd, n_fechado, v_a, v_0, left(r_b, 10), v_b, left(r_f, 30), v_f, v_q, v_re, em_re, v_ef));
 exception when others then perform pg_temp.tp_res('C1679_0271_fechar_periodo_calcula_o_valor', false, 'erro: ' || sqlerrm);
-end $$;
-
--- C1680:privilégio efetivo nas colunas de valor (0272): `authenticated` e `anon` não têm `select`, `insert` nem `update` nelas (nem por `PUBLIC`, nem por papel herdado);
--- todas as outras colunas das duas tabelas continuam concedidas a `authenticated` (pega coluna futura sem `grant`); `service_role` segue com a coluna de valor.
-do $$
-declare ruim text; faltando text; service_ok boolean; ok boolean;
-begin
-  select string_agg(r.rol || ':' || t.tab || '.' || t.col || ':' || p.priv, ', ') into ruim
-    from (values ('authenticated'), ('anon')) r(rol),
-         (values ('producao_etapa', 'valor_unitario'), ('periodo_medicao', 'valor_acumulado')) t(tab, col),
-         (values ('SELECT'), ('INSERT'), ('UPDATE')) p(priv)
-   where has_column_privilege(r.rol, format('public.%I', t.tab), t.col, p.priv);
-  select string_agg(t.tab || '.' || a.attname || ':' || p.priv, ', ') into faltando
-    from (values ('producao_etapa', 'valor_unitario'), ('periodo_medicao', 'valor_acumulado')) t(tab, col)
-    join pg_catalog.pg_attribute a on a.attrelid = format('public.%I', t.tab)::regclass and a.attnum > 0 and not a.attisdropped and a.attname <> t.col,
-         (values ('SELECT'), ('INSERT'), ('UPDATE')) p(priv)
-   where not has_column_privilege('authenticated', a.attrelid, a.attname, p.priv);
-  service_ok := has_column_privilege('service_role', 'public.producao_etapa', 'valor_unitario', 'SELECT')
-            and has_column_privilege('service_role', 'public.periodo_medicao', 'valor_acumulado', 'UPDATE');
-  ok := ruim is null and faltando is null and service_ok;
-  perform pg_temp.tp_res('C1680_0272_privilegio_efetivo_nas_colunas_de_valor', coalesce(ok, false),
-    format('privilégio indevido=%s · coluna sem grant=%s · service_role mantém=%s', coalesce(ruim, 'nenhum'), coalesce(faltando, 'nenhuma'), service_ok));
-exception when others then perform pg_temp.tp_res('C1680_0272_privilegio_efetivo_nas_colunas_de_valor', false, 'erro: ' || sqlerrm);
 end $$;
 
 -- ----------------------------------------------------------------------------
